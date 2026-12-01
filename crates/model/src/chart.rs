@@ -1181,7 +1181,11 @@ mod tests {
         c.y_format = Some(r#"_-* #\ ##0\ "₽"_-;\-* #\ ##0\ "₽"_-;_-* "-"??\ "₽"_-;_-@_-"#.into());
         c.lang = Some("ru-RU".into());
         assert_eq!(c.axis_label(false, 800_000.0), "800\u{a0}000 ₽");
-        assert_eq!(c.axis_label(false, 0.0), "- ₽");
+        // The zero section is `_-* "-"??\ "₽"_-`: each `?` reserves room for an insignificant
+        // digit and renders a space, so the dash is followed by two of them and then the
+        // literal `\ ` before the sign. Excel documents `?` as adding "a space for
+        // insignificant zeros", which is what lines decimal points up in a column.
+        assert_eq!(c.axis_label(false, 0.0), "-   ₽");
         // No format: General.
         assert_eq!(c.axis_label(true, 2.5), "2,5");
         c.lang = None;
@@ -1190,7 +1194,8 @@ mod tests {
         c.lang = Some("ru-RU".into());
         c.series[0].number_format = Some(r#"#,##0\ "₽""#.into());
         assert_eq!(c.data_label(&c.series[0], 516_600_000.0), "516\u{a0}600\u{a0}000 ₽");
-        assert_eq!(c.data_label(&c.series[1], 0.0), "- ₽");
+        // Series 1 has no format of its own, so it falls back to the axis' zero section above.
+        assert_eq!(c.data_label(&c.series[1], 0.0), "-   ₽");
     }
 
     #[test]
