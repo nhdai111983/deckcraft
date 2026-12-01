@@ -187,3 +187,42 @@ reason = "Đồng bộ 2026-11-05: dữ liệu test dán ảnh từ trình duy�
 path = "{packaging/linux/flatpak/ai.storyteller.deckcraft.yml,packaging/linux/flatpak/ai.storyteller.deckcraft.bundle.yml}"
 pattern = '--filesystem=xdg-data/ArtCraft/versions:ro'
 reason = "Đồng bộ 2026-11-05: quyền đọc thư mục bộ ArtCraft trong manifest Flatpak của upstream; Flatpak Nexus chưa phát hành (NỢ trong BRANDING_PATCH.md)"
+
+# ---------------------------------------------------------------------------------------------
+# Đồng bộ 2026-12-01 (bước 1/2)
+# ---------------------------------------------------------------------------------------------
+
+[[allow]]
+path = "{apps/deckcraft/build.rs,apps/deckcraft/src/app_dirs.rs,apps/deckcraft/src/profile_root.rs,crates/ui-egui/src/app/commands.rs,crates/ui-egui/src/app/document_focus.rs,crates/ui-egui/src/framework.rs,crates/ui-egui/src/os_window.rs,crates/ui-egui/src/tests.rs}"
+pattern = '^\s*//.*'
+reason = "Chú thích Rust (//, ///, //!) trong các file upstream thêm/đổi ở đợt này: không biên dịch vào binary, người dùng không thấy"
+
+[[allow]]
+path = "apps/deckcraft/src/profile_root.rs"
+pattern = '(ArtCraft|DeckCraft)'
+reason = "Hàng rào hồ sơ nightly (craft-nightly) chặn CẢ thư mục/bộ cài của DeckCraft upstream ngoài thư mục Nexus Slide, để hồ sơ nightly không bao giờ trùng dữ liệu của bản ổn định nào trên máy; là đường dẫn bị chặn và test của nó, không hiện cho người dùng"
+
+[[allow]]
+path = "crates/ui-egui/src/tests.rs"
+pattern = 'alt=\\"DeckCraft icon\\"'
+reason = "Dữ liệu HTML giả trong test (#[cfg(test)]), không phát hành"
+
+[[allow]]
+path = "{.github/workflows/nightly.yml,.github/workflows/nightly-sign.yml,.github/workflows/nightly-macos.yml,.github/workflows/nightly-dispatch.yml,assets/app-icon/nightly-provenance.json,packaging/nightly-common.sh,packaging/nightly-release-tests.py,packaging/linux/nightly-launch.sh,packaging/linux/nightly-launch-test.sh,packaging/linux/nightly-package-launch.sh,packaging/linux/nightly-arch-tar.sh,packaging/linux/nightly-arch-tar-test.sh,packaging/macos/nightly.sh,packaging/macos/nightly-lib.sh,packaging/macos/nightly-sign.sh,packaging/macos/nightly-verify.sh,packaging/macos/nightly_plist.py,packaging/macos/nightly_plist_tests.py,packaging/macos/nightly_sign_tests.py,packaging/windows/nightly.ps1,packaging/windows/nightly-package-tests.ps1}"
+pattern = '.*'
+reason = "Công cụ đóng gói/ký cho kênh nightly của upstream (như gridcraft đợt 2026-11-26). Fork KHÔNG phát hành kênh nightly: các workflow nightly không nằm trong đường phát hành nexus-release.yml. Giữ nguyên để lần đồng bộ sau không xung đột; nếu một ngày fork phát hành nightly thì phải đổi nhãn các tệp này trước, rồi xoá mục này."
+
+[[allow]]
+path = "{packaging/linux/package.sh,packaging/linux/flatpak-bundle.sh,packaging/windows/package.ps1}"
+pattern = '.*DeckCraft Nightly.*'
+reason = "Nhánh chỉ chạy khi đóng gói kênh nightly của upstream (IS_NIGHTLY / ProductName nightly); bộ cài Nexus Slide không đi qua nhánh này"
+
+[[allow]]
+path = "Cargo.lock"
+pattern = 'github\.com/storytold/vectorcraft\.git'
+reason = "Nguồn build: crate dùng chung lấy từ repo storytold đã duyệt, ghim theo rev; không gọi mạng lúc chạy, người dùng không thấy"
+
+[[allow]]
+path = "xtask/src/parity.rs"
+pattern = 'github\.com/storytold/craft-contrib/blob/main/rfcs/0052-headless-reach\.md'
+reason = "Liên kết tới RFC tiêu chuẩn chung trong tài liệu parity sinh cho người bảo trì (docs/parity-checklist.md), không phát hành"

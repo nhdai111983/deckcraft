@@ -8,7 +8,9 @@ use craft_nightly::AppProfileSpec;
 /// Canonical application identifier for DeckCraft nightly profile isolation.
 pub const APP_ID: &str = "deckcraft";
 
-const STABLE_DIR_NAMES: &[&str] = &["DeckCraft", "deckcraft"];
+/// NexusOffice: the Nexus Slide folders, and upstream's, which a Nexus Slide build never writes but a
+/// stable DeckCraft on the same machine may.
+const STABLE_DIR_NAMES: &[&str] = &[deckcraft_engine::nexus::SETTINGS_DIR, deckcraft_engine::nexus::SETTINGS_DIR_XDG, "DeckCraft", "deckcraft"];
 const FOLDER_ONLY_ENTRIES: &[&str] = &["Recovery", "Dictionaries", crate::logging::LOG_DIR];
 
 /// Builds DeckCraft's [`AppProfileSpec`] for `craft-nightly`, preserving DeckCraft's exact
@@ -21,10 +23,10 @@ pub fn spec() -> AppProfileSpec {
 fn spec_with(env: impl Fn(&str) -> Option<OsString>) -> AppProfileSpec {
     AppProfileSpec {
         app_id: APP_ID,
-        display_name: "DeckCraft",
+        display_name: deckcraft_engine::nexus::APP_NAME,
         stable_dir_names: STABLE_DIR_NAMES,
-        stable_package_id: "ai.storyteller.deckcraft",
-        nightly_package_id: "ai.storyteller.deckcraft.nightly",
+        stable_package_id: deckcraft_engine::nexus::APP_ID,
+        nightly_package_id: "vn.sonnytech.nexus.slides.nightly",
         profile_root_env: None,
         forbidden_env_vars: &[],
         portable_markers: &crate::app_dirs::PORTABLE_MARKERS,
@@ -49,10 +51,12 @@ fn extra_forbidden_roots(env: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf>
         let mut roots = Vec::new();
         // The MSI's default per-user and per-machine folders (install-policy.wxi).
         if let Some(local) = non_empty_abs(&env, "LOCALAPPDATA") {
+            roots.push(local.join("Programs").join(deckcraft_engine::nexus::SUITE_NAME).join(deckcraft_engine::nexus::APP_NAME));
             roots.push(local.join("Programs").join("ArtCraft").join("DeckCraft"));
         }
         for key in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(base) = non_empty_abs(&env, key) {
+                roots.push(base.join(deckcraft_engine::nexus::SUITE_NAME).join(deckcraft_engine::nexus::APP_NAME));
                 roots.push(base.join("ArtCraft").join("DeckCraft"));
             }
         }
@@ -60,11 +64,12 @@ fn extra_forbidden_roots(env: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf>
     }
     #[cfg(target_os = "macos")]
     {
-        let mut roots = vec![PathBuf::from("/Applications/DeckCraft.app")];
+        let mut roots = vec![PathBuf::from(format!("/Applications/{}.app", deckcraft_engine::nexus::APP_NAME)), PathBuf::from("/Applications/DeckCraft.app")];
         if let Some(home) = non_empty_abs(&env, "HOME") {
             let library = home.join("Library");
             roots.push(library.join("Preferences/ai.storyteller.deckcraft.plist"));
             roots.push(library.join("Saved Application State/ai.storyteller.deckcraft.savedState"));
+            roots.push(home.join(format!("Applications/{}.app", deckcraft_engine::nexus::APP_NAME)));
             roots.push(home.join("Applications/DeckCraft.app"));
         }
         roots
@@ -130,10 +135,12 @@ mod tests {
     fn spec_preserves_deckcraft_isolation_constants() {
         let s = spec();
         assert_eq!(s.app_id, "deckcraft");
-        assert_eq!(s.display_name, "DeckCraft");
-        assert_eq!(s.stable_dir_names, &["DeckCraft", "deckcraft"]);
-        assert_eq!(s.stable_package_id, "ai.storyteller.deckcraft");
-        assert_eq!(s.nightly_package_id, "ai.storyteller.deckcraft.nightly");
+        assert_eq!(s.display_name, "Nexus Slide");
+        for name in ["Nexus Slides", "nexus-slides", "DeckCraft", "deckcraft"] {
+            assert!(s.stable_dir_names.contains(&name), "{name}");
+        }
+        assert_eq!(s.stable_package_id, "vn.sonnytech.nexus.slides");
+        assert_eq!(s.nightly_package_id, "vn.sonnytech.nexus.slides.nightly");
         assert_eq!(s.profile_root_env, None);
         assert!(s.forbidden_env_vars.is_empty());
         assert_eq!(s.portable_markers, &["portable.txt"]);
@@ -152,11 +159,13 @@ mod tests {
         let roots = extra_forbidden_roots(|key| env.get(key).cloned());
         #[cfg(target_os = "windows")]
         {
+            assert!(roots.contains(&PathBuf::from(r"C:\Users\me\AppData\Local\Programs\NexusOffice\Nexus Slide")));
             assert!(roots.contains(&PathBuf::from(r"C:\Users\me\AppData\Local\Programs\ArtCraft\DeckCraft")));
             assert!(roots.contains(&PathBuf::from(r"C:\Program Files\ArtCraft\DeckCraft")));
         }
         #[cfg(target_os = "macos")]
         {
+            assert!(roots.contains(&PathBuf::from("/Applications/Nexus Slide.app")));
             assert!(roots.contains(&PathBuf::from("/Applications/DeckCraft.app")));
             assert!(roots.contains(&PathBuf::from("/home/me/Applications/DeckCraft.app")));
             assert!(roots.contains(&PathBuf::from("/home/me/Library/Preferences/ai.storyteller.deckcraft.plist")));

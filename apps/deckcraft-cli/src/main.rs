@@ -48,7 +48,7 @@ fn main() -> ExitCode {
         .take_while(|arg| arg.as_str() != "--")
         .any(|arg| arg == "--launch-profile" || arg == "--profile-root" || arg.starts_with("--launch-profile=") || arg.starts_with("--profile-root="))
     {
-        eprintln!("nightly-v1 is supported only by the DeckCraft desktop launcher protocol");
+        eprintln!("nightly-v1 is supported only by the Nexus Slide desktop launcher protocol");
         return ExitCode::from(2);
     }
     let rest = args.get(1..).unwrap_or(&[]);
