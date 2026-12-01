@@ -51,14 +51,21 @@ fn harness(size: (f32, f32), lang: Language, sample: bool, setup: impl FnOnce(&m
     a.embedded = true;
     a.ui.language = lang;
     setup(&mut a);
-    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(size.0, size.1)).with_max_steps(64).build_ui_state(
-        |ui, app: &mut SlideApp| {
-            let ctx = ui.ctx().clone();
-            app.logic(&ctx);
-            app.ui(ui);
-        },
-        a,
-    );
+    // As the desktop app hosts it: the craft-ui runtime installed, and its close path run last in
+    // `logic` (`apps/deckcraft/src/main.rs`).
+    let mut h = egui_kittest::Harness::builder()
+        .with_context_setup(crate::framework::install_headless)
+        .with_size(egui::vec2(size.0, size.1))
+        .with_max_steps(64)
+        .build_ui_state(
+            |ui, app: &mut SlideApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.close_path(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
     // Fonts install on the first frames; stacks and the "…" fold settle over a few more.
     h.run_steps(16);
     h

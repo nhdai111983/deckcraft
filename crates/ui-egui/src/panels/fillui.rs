@@ -176,7 +176,7 @@ pub fn gradient_editor(ui: &mut Ui, id: &str, g: &Gradient, sc: &ColorScheme) ->
     ui.horizontal(|ui| {
         let field = ui.add_sized(vec2(70.0, 20.0), egui::Label::new(tl(ui, "Type")));
         let kinds = ["Linear", "Radial", "Rectangular", "Path"].map(|k| (k, tl(ui, k)));
-        let combo = craft_ui::ComboBox::from_id_salt((id, "kind")).selected_text(tl(ui, kind)).width(120.0).show_ui(ui, |ui| {
+        let combo = egui::ComboBox::from_id_salt((id, "kind")).selected_text(tl(ui, kind)).width(120.0).show_ui(ui, |ui| {
             for (k, shown) in kinds {
                 if ui.selectable_label(kind == k, shown).clicked() && kind != k {
                     let focus = match &g.shape {

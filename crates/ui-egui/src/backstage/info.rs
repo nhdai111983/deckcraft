@@ -161,7 +161,7 @@ pub(super) fn save_as(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage, out: 
     ui.add_space(14.0);
     let current = crate::i18n::tr(ui.ctx(), SAVE_TYPES.iter().find(|s| s.0 == bs.file_type).map_or(SAVE_TYPES[0].1, |s| s.1)).into_owned();
     ui.horizontal(|ui| {
-        craft_ui::ComboBox::from_id_salt("backstage_save_type")
+        egui::ComboBox::from_id_salt("backstage_save_type")
             .width(340.0)
             // Every type in view: at the default height the last ones were behind a scroll.
             .height(f32::INFINITY)
@@ -246,7 +246,7 @@ pub(super) fn about(app: &mut SlideApp, ui: &mut Ui) {
             heading(ui, "Appearance");
             let dark = app.ui.brightness == theme::Brightness::Dark;
             let current = crate::i18n::tr(ui.ctx(), if dark { "Dark" } else { "Light" }).into_owned();
-            craft_ui::ComboBox::from_id_salt("backstage_appearance")
+            egui::ComboBox::from_id_salt("backstage_appearance")
                 .width(260.0)
                 .selected_text(current)
                 .show_ui(ui, |ui| {
@@ -262,7 +262,7 @@ pub(super) fn about(app: &mut SlideApp, ui: &mut Ui) {
             // NexusOffice: the interface language.
             heading(ui, "Interface language");
             let current = app.ui.language;
-            craft_ui::ComboBox::from_id_salt("backstage_language").width(260.0).selected_text(current.name()).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("backstage_language").width(260.0).selected_text(current.name()).show_ui(ui, |ui| {
                 for l in crate::i18n::Language::ALL {
                     if ui.selectable_label(current == l, l.name()).clicked() {
                         app.ui.language = l;

@@ -75,7 +75,7 @@ fn album_choice(ui: &mut Ui, d: &mut Dialog, id: &str, name: &str, key: &str, de
     // NexusOffice: the choices in the interface's language (theme names stay names).
     let label = tl(ui, label).into_owned();
     let label = label.as_str();
-    let opened = craft_ui::ComboBox::from_id_salt(id).selected_text(label).width(220.0).show_ui(ui, |ui| {
+    let opened = egui::ComboBox::from_id_salt(id).selected_text(label).width(220.0).show_ui(ui, |ui| {
         for (k, l) in choices {
             if ui.selectable_label(cur == *k, tl(ui, l)).clicked() {
                 d.fields.insert(key.into(), (*k).to_string());

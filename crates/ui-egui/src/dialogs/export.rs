@@ -19,7 +19,7 @@ pub(super) fn gif_options(app: &SlideApp, ui: &mut Ui, d: &mut Dialog) -> Result
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let field = ui.add_sized(vec2(120.0, 20.0), egui::Label::new(tl(ui, "Size:")));
-        let combo = craft_ui::ComboBox::from_id_salt("gif_size").selected_text(tl(ui, size_label(&size))).show_ui(ui, |ui| {
+        let combo = egui::ComboBox::from_id_salt("gif_size").selected_text(tl(ui, size_label(&size))).show_ui(ui, |ui| {
             for k in SIZE_PRESETS.iter().map(|(k, _)| *k).chain(["custom"]) {
                 if ui.selectable_label(size == k, tl(ui, size_label(k))).clicked() {
                     d.fields.insert("gifSize".into(), k.into());
