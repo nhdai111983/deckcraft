@@ -9,7 +9,9 @@ pub(super) fn context_menu(app: &mut SlideApp, resp: &egui::Response) {
     {
         app.session.tool.edit_vertex = Some((path, index));
     }
-    resp.context_menu(|ui| canvas_menu(app, ui));
+    // Real clicks only: with the canvas focused, egui's own context menu would close on Enter and Space.
+    let open = if resp.secondary_clicked() { Some(true) } else { resp.clicked_by(egui::PointerButton::Primary).then_some(false) };
+    egui::Popup::context_menu(resp).open_memory(open.map(egui::SetOpenCommand::Bool)).show(|ui| canvas_menu(app, ui));
 }
 
 /// The canvas's context menu: Edit Points' point menu, a misspelt word's suggestions, then the

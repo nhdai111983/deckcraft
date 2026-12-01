@@ -100,7 +100,7 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                 },
             )
             .into_owned();
-            let combo = craft_ui::ComboBox::from_id_salt("backstage_print_scope").width(240.0).selected_text(scope).show_ui(ui, |ui| {
+            let combo = egui::ComboBox::from_id_salt("backstage_print_scope").width(240.0).selected_text(scope).show_ui(ui, |ui| {
                 for (s, label) in
                     [(PrintScope::All, "Print All Slides"), (PrintScope::Current, "Print Current Slide"), (PrintScope::Custom, "Custom Range")]
                 {
@@ -125,7 +125,7 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
             });
             ui.add_space(4.0);
             let layout = crate::i18n::tr(ui.ctx(), LAYOUTS.iter().find(|l| l.0 == bs.print_layout).map_or("Full Page Slides", |l| l.1)).into_owned();
-            let combo = craft_ui::ComboBox::from_id_salt("backstage_print_layout").width(240.0).selected_text(layout).show_ui(ui, |ui| {
+            let combo = egui::ComboBox::from_id_salt("backstage_print_layout").width(240.0).selected_text(layout).show_ui(ui, |ui| {
                 for (id, label) in LAYOUTS {
                     if ui.selectable_label(bs.print_layout == id, crate::i18n::tr(ui.ctx(), label)).clicked() {
                         bs.print_layout = id;
@@ -139,7 +139,7 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
             // for notes pages and handouts.
             ui.add_enabled_ui(bs.print_layout != "slides", |ui| {
                 let paper = deckcraft_engine::cmd::file::PAPERS.iter().find(|p| p.0 == bs.print_paper).map_or("Letter", |p| p.1);
-                craft_ui::ComboBox::from_id_salt("backstage_print_paper")
+                egui::ComboBox::from_id_salt("backstage_print_paper")
                     .width(240.0)
                     .selected_text(paper)
                     .show_ui(ui, |ui| {
@@ -154,7 +154,7 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                 ui.add_space(4.0);
                 let orient =
                     crate::i18n::tr(ui.ctx(), if bs.print_landscape { "Landscape Orientation" } else { "Portrait Orientation" }).into_owned();
-                craft_ui::ComboBox::from_id_salt("backstage_print_orientation")
+                egui::ComboBox::from_id_salt("backstage_print_orientation")
                     .width(240.0)
                     .selected_text(orient)
                     .show_ui(ui, |ui| {
@@ -330,7 +330,7 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                 ExportTask::Handouts => {
                     ui.label(RichText::new(crate::i18n::tr(ui.ctx(), "Create Handouts")).font(theme::font(16.0)).color(t.text));
                     bullets(ui, &["Several slides on each page of a PDF", "Three a page leaves lines for notes", "Print them for your audience"]);
-                    let combo = craft_ui::ComboBox::from_id_salt("backstage_handouts")
+                    let combo = egui::ComboBox::from_id_salt("backstage_handouts")
                         .width(240.0)
                         .selected_text(crate::i18n::current(ui.ctx()).fill("{n} slides per page", &[("n", &bs.handouts_per_page.to_string())]))
                         .show_ui(ui, |ui| {

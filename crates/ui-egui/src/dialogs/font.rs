@@ -88,7 +88,7 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
     }
     ui.horizontal(|ui| {
         let field = ui.add_sized(vec2(88.0, 20.0), egui::Label::new(tl(ui, "Font")));
-        let combo = craft_ui::ComboBox::from_id_salt("font_dialog_family")
+        let combo = egui::ComboBox::from_id_salt("font_dialog_family")
             .selected_text(if family.is_empty() { " " } else { family.as_str() })
             .width(300.0)
             .show_ui(ui, |ui| {
@@ -140,7 +140,7 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
         let lang = crate::i18n::current(ui.ctx());
         let presets = [("-3", "Very tight"), ("-1.5", "Tight"), ("0", "Normal"), ("3", "Loose"), ("6", "Very loose")]
             .map(|(v, l)| (units::localize(lang, v).into_owned(), tl(ui, l)));
-        let combo = craft_ui::ComboBox::from_id_salt("font_dialog_spacing")
+        let combo = egui::ComboBox::from_id_salt("font_dialog_spacing")
             .selected_text(presets.iter().find(|(v, _)| *v == spacing).map_or(spacing.as_str(), |(_, l)| l.as_ref()))
             .width(120.0)
             .show_ui(ui, |ui| {

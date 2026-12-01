@@ -70,7 +70,7 @@ pub(super) fn date_time_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
     let lang_label = lang_label.as_str();
     ui.horizontal(|ui| {
         nd::section(ui, "Language:");
-        let opened = craft_ui::ComboBox::from_id_salt("date-lang").selected_text(lang_label).width(220.0).show_ui(ui, |ui| {
+        let opened = egui::ComboBox::from_id_salt("date-lang").selected_text(lang_label).width(220.0).show_ui(ui, |ui| {
             for (k, l) in &langs {
                 if ui.selectable_label(lang == *k, tl(ui, l)).clicked() {
                     d.fields.insert("language".into(), (*k).to_string());

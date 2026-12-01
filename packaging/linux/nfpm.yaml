@@ -66,6 +66,9 @@ contents:
   - src: ${STAGE}/usr/bin/nexus-slide-cli
     dst: /usr/bin/nexus-slide-cli
     file_info: { mode: 0755 }
+  - src: ${STAGE}/usr/lib/
+    dst: /usr/lib/
+    type: tree
   - src: ${STAGE}/usr/share/
     dst: /usr/share/
     type: tree
