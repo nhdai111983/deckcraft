@@ -54,7 +54,10 @@ pub fn platform_dir(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     } else if cfg!(windows) {
         env("APPDATA").map(|a| PathBuf::from(a).join(deckcraft_engine::nexus::SETTINGS_DIR))
     } else {
-        env("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| env("HOME").map(|h| PathBuf::from(h).join(".config"))).map(|c| c.join(deckcraft_engine::nexus::SETTINGS_DIR_XDG))
+        env("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| env("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .map(|c| c.join(deckcraft_engine::nexus::SETTINGS_DIR_XDG))
     }
 }
 

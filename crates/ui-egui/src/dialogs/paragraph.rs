@@ -133,17 +133,14 @@ pub(super) fn paragraph_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
         ]
         .map(|(label, k, v)| (label, tl_in(ui, "lineSpacing", label, label), k, v));
         let current = line_preset_label(&kind, &value);
-        let combo = egui::ComboBox::from_id_salt("paragraph_line")
-            .selected_text(tl_in(ui, "lineSpacing", current, current))
-            .width(140.0)
-            .show_ui(ui, |ui| {
+        let combo =
+            egui::ComboBox::from_id_salt("paragraph_line").selected_text(tl_in(ui, "lineSpacing", current, current)).width(140.0).show_ui(ui, |ui| {
                 for (label, shown, k, v) in presets {
                     if ui.selectable_label(line_preset_label(&kind, &value) == label, shown).clicked() {
                         picked = Some((k, v));
                     }
                 }
-            }
-        });
+            });
         let _ = combo.response.labelled_by(field.id);
         ui.add_space(8.0);
         let _ = labeled_text(ui, d, "At", "lineValue", 64.0);

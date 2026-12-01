@@ -64,7 +64,8 @@ fn extra_forbidden_roots(env: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf>
     }
     #[cfg(target_os = "macos")]
     {
-        let mut roots = vec![PathBuf::from(format!("/Applications/{}.app", deckcraft_engine::nexus::APP_NAME)), PathBuf::from("/Applications/DeckCraft.app")];
+        let mut roots =
+            vec![PathBuf::from(format!("/Applications/{}.app", deckcraft_engine::nexus::APP_NAME)), PathBuf::from("/Applications/DeckCraft.app")];
         if let Some(home) = non_empty_abs(&env, "HOME") {
             let library = home.join("Library");
             roots.push(library.join("Preferences/ai.storyteller.deckcraft.plist"));

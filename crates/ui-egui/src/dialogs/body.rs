@@ -112,9 +112,8 @@ fn dlg_slide_size(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     let label = ui.label(tl(ui, "Slides sized for:"));
     let preset = d.get("preset", "");
-    let combo = egui::ComboBox::from_id_salt("sizes").selected_text(if preset.is_empty() { tl(ui, "Custom") } else { tl(ui, &preset) }).show_ui(
-        ui,
-        |ui| {
+    let combo =
+        egui::ComboBox::from_id_salt("sizes").selected_text(if preset.is_empty() { tl(ui, "Custom") } else { tl(ui, &preset) }).show_ui(ui, |ui| {
             for (label, w, h) in deckcraft_model::defaults::SLIDE_SIZES {
                 if ui.selectable_label(preset == *label, tl(ui, label)).clicked() {
                     d.fields.insert("preset".into(), label.to_string());
@@ -122,8 +121,7 @@ fn dlg_slide_size(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                     put_slide_dim(d, "h", *h, ppu);
                 }
             }
-        },
-    );
+        });
     let _ = combo.response.labelled_by(label.id);
     let abbr = unit_abbr(len);
     let (w_seed, h_seed) = (field_of(d, "w"), field_of(d, "h"));
