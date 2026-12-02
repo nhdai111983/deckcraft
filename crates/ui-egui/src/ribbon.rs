@@ -165,7 +165,7 @@ fn qat_menu(ui: &mut Ui, request: &RibbonMenuRequest, _cx: &mut BodyCx<'_>, item
     let Some(cmd) = &request.command else { return };
     let remove = items.iter().any(|item| item.same(&cmd.id, &cmd.params));
     let label = if remove { "Remove from Quick Access Toolbar" } else { "Add to Quick Access Toolbar" };
-    if MenuItem::new(label).show(ui).ran {
+    if MenuItem::new(crate::nexus_i18n::tr(label)).show(ui).ran {
         let resolved = commands::resolve(ui.ctx(), cmd.clone());
         let icon = resolved
             .icon

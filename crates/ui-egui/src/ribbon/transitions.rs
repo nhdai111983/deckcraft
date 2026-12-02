@@ -132,7 +132,7 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         entries.push(Entry::separator());
         let other = Entry::new(SoundChoice::Other, craft::i18n::Word::plain("Other Sound…")).stepped(false);
         entries.push(if app.host.files().can_pick() { other } else { other.disabled_reason("Choosing a sound file needs the desktop app") });
-        let mut field = Field::new("Sound").id_salt("sound").show(ui, |ui, _| {
+        let mut field = Field::new(craft::i18n::Word::plain("Sound")).id_salt("sound").show(ui, |ui, _| {
             Select::new(craft::i18n::Word::plain("Sound"), Bind::given(value.clone()), &entries)
                 .placeholder(name.clone())
                 .show(ui)
@@ -174,7 +174,7 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
 /// current transition `cur`.
 fn timing(app: &mut SlideApp, ui: &mut Ui, cur: Option<&deckcraft_model::Transition>) {
     let duration = cur.map(|t| t.duration_ms as f64 / 1000.0).unwrap_or(1.0);
-    let mut field = Field::new("Duration").id_salt("duration").show(ui, |ui, _| {
+    let mut field = Field::new(craft::i18n::Word::plain("Duration")).id_salt("duration").show(ui, |ui, _| {
         NumberField::new(craft::i18n::Word::plain("Duration"), Bind::given(Some(duration)))
             .range(0.0..=f64::MAX)
             .step(0.25)

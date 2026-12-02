@@ -116,7 +116,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 }
                 for (id, on) in marked_options(&["asOne", "byParagraph"], build) {
                     let label = if id == "byParagraph" { "By Paragraph" } else { "As One Object" };
-                    if MenuItem::new(label).radio_mark(on).show(ui).ran {
+                    if MenuItem::new(crate::nexus_i18n::tr(label)).radio_mark(on).show(ui).ran {
                         let _ = app.run("animation.options", json!({"textBuild": id}));
                     }
                 }
@@ -205,7 +205,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
 
 /// The Timing group's labelled Start, Duration and Delay fields over the current animation `cur`.
 fn timing(app: &mut SlideApp, ui: &mut Ui, cur: Option<&deckcraft_model::Animation>, starts: &[Entry<String>], start: &str) {
-    let mut field = Field::new("Start").id_salt("start").show(ui, |ui, _| {
+    let mut field = Field::new(craft::i18n::Word::plain("Start")).id_salt("start").show(ui, |ui, _| {
         Select::new(craft::i18n::Word::plain("Start"), Bind::given(start.to_owned()), starts)
             .enabled(cur.is_some())
             .show(ui)
@@ -220,8 +220,8 @@ fn timing(app: &mut SlideApp, ui: &mut Ui, cur: Option<&deckcraft_model::Animati
         ("Duration", "duration", cur.map(|c| c.duration_ms as f64 / 1000.0).unwrap_or(0.5)),
         ("Delay", "delay", cur.map(|c| c.delay_ms as f64 / 1000.0).unwrap_or(0.0)),
     ] {
-        let mut field = Field::new(label).id_salt(key).show(ui, |ui, _| {
-            NumberField::new(label, Bind::given(Some(seconds)))
+        let mut field = Field::new(crate::nexus_i18n::tr(label)).id_salt(key).show(ui, |ui, _| {
+            NumberField::new(crate::nexus_i18n::tr(label), Bind::given(Some(seconds)))
                 .range(0.0..=f64::MAX)
                 .step(0.25)
                 .unit("s")

@@ -111,11 +111,11 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
                     Entry::new(PrintScope::Current, craft::i18n::Word::plain("Print Current Slide")),
                     Entry::new(PrintScope::Custom, craft::i18n::Word::plain("Custom Range")),
                 ];
-                Field::new("Print range").show(ui, |ui, _| {
+                Field::new(craft::i18n::Word::plain("Print range")).show(ui, |ui, _| {
                     range_changed |=
                         Select::new(craft::i18n::Word::plain("Print range"), Bind::bound(&mut bs.print_scope), &scopes).show(ui).value().is_some();
                 });
-                Field::new("Slides").show(ui, |ui, _| {
+                Field::new(craft::i18n::Word::plain("Slides")).show(ui, |ui, _| {
                     let edit = TextField::new(craft::i18n::Word::plain("Slides"), Bind::bound(&mut bs.print_range))
                         .placeholder(craft::i18n::Word::plain("e.g. 1-3, 5"))
                         .show(ui);
@@ -125,11 +125,11 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
                     }
                 });
                 let layouts: Vec<_> = LAYOUTS.iter().map(|(id, label)| Entry::new(*id, *label)).collect();
-                Field::new("Print layout").show(ui, |ui, _| {
+                Field::new(craft::i18n::Word::plain("Print layout")).show(ui, |ui, _| {
                     Select::new(craft::i18n::Word::plain("Print layout"), Bind::bound(&mut bs.print_layout), &layouts).show(ui);
                 });
                 let paper: Vec<_> = deckcraft_engine::cmd::file::PAPERS.iter().map(|(id, label, _)| Entry::new(*id, *label)).collect();
-                Field::new("Paper size").show(ui, |ui, _| {
+                Field::new(craft::i18n::Word::plain("Paper size")).show(ui, |ui, _| {
                     Select::new(craft::i18n::Word::plain("Paper size"), Bind::bound(&mut bs.print_paper), &paper)
                         .enabled(bs.print_layout != "slides")
                         .show(ui);
@@ -138,7 +138,7 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
                     Entry::new(false, craft::i18n::Word::plain("Portrait Orientation")),
                     Entry::new(true, craft::i18n::Word::plain("Landscape Orientation")),
                 ];
-                Field::new("Orientation").show(ui, |ui, _| {
+                Field::new(craft::i18n::Word::plain("Orientation")).show(ui, |ui, _| {
                     Select::new(craft::i18n::Word::plain("Orientation"), Bind::bound(&mut bs.print_landscape), &orientations)
                         .enabled(bs.print_layout != "slides")
                         .show(ui);
@@ -366,7 +366,7 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: 
                         Entry::new(per as u8, label)
                     })
                     .collect();
-                Field::new("Slides per page").show(ui, |ui, _| {
+                Field::new(craft::i18n::Word::plain("Slides per page")).show(ui, |ui, _| {
                     Select::new(craft::i18n::Word::plain("Slides per page"), Bind::bound(&mut bs.handouts_per_page), &entries).show(ui);
                 });
                 if Button::new(craft::i18n::Word::plain("Create Handouts"))

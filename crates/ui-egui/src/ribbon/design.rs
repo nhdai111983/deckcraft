@@ -183,7 +183,7 @@ pub(crate) fn design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .show(ui);
             Menu::new(craft::i18n::Word::plain("Slide Size")).opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
                 for (label, preset) in [("Standard (4:3)", "standard"), ("Widescreen (16:9)", "widescreen")] {
-                    if MenuItem::new(label).show(ui).ran {
+                    if MenuItem::new(crate::nexus_i18n::tr(label)).show(ui).ran {
                         let _ = app.run("design.slideSize", json!({"preset": preset}));
                     }
                 }

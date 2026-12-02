@@ -62,7 +62,7 @@ pub(crate) fn draw(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         for (icon, label, reason) in
             [(Icon::InkToText, "Ink to Text", "Ink to Text (coming soon)"), (Icon::InkToMath, "Ink to Math", "Ink to Math (coming soon)")]
         {
-            Button::new(label)
+            Button::new(crate::nexus_i18n::tr(label))
                 .icon(icon.id())
                 .arrangement(Arrangement::Stacked)
                 .enabled(false)

@@ -189,7 +189,7 @@ fn shape_items(app: &mut SlideApp, ui: &mut Ui) {
         MenuItem::command("app.changePictureDialog").label(craft::i18n::Word::plain("Change Picture…")).show(ui);
     }
     for (label, id) in [("Link…", "hyperlink"), ("Edit Alt Text…", "altText")] {
-        if MenuItem::new(label).show(ui).ran {
+        if MenuItem::new(crate::nexus_i18n::tr(label)).show(ui).ran {
             app.open_dialog(id, json!({}));
         }
     }

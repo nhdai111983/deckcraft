@@ -225,7 +225,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                             ("More Contrast", "contrast", 0.1),
                             ("Less Contrast", "contrast", -0.1),
                         ] {
-                            if clicked(&Button::new(label).enabled(picture.is_some()).show(ui))
+                            if clicked(&Button::new(crate::nexus_i18n::tr(label)).enabled(picture.is_some()).show(ui))
                                 && let Some(obj) = picture.and_then(|at| list[at].as_object_mut())
                             {
                                 edited = true;

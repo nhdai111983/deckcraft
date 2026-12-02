@@ -47,7 +47,8 @@ pub(super) fn task_row(ui: &mut Ui, icon: Icon, label: &'static str, title: &'st
     Row::new()
         .gap(Gap::Section)
         .show(ui, |ui, _| {
-            let pressed = Button::new(label).icon(icon.id()).arrangement(Arrangement::Stacked).enabled(enabled).show(ui).clicked();
+            let pressed =
+                Button::new(crate::nexus_i18n::tr(label)).icon(icon.id()).arrangement(Arrangement::Stacked).enabled(enabled).show(ui).clicked();
             Stack::new().wrap_width(WrapWidth::Column).show(ui, |ui, _| {
                 Text::new(title).role(TypeRole::Heading).show(ui);
                 Text::new(detail).shade(Shade::Muted).show(ui);
@@ -114,7 +115,7 @@ pub(super) fn info(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &m
             with_env(ui, wide, |ui| {
                 FieldGroup::new("Properties").labels(LabelScheme::Inspector).show(ui, |ui, _| {
                     let readout = |ui: &mut Ui, label: &'static str, value: String| {
-                        Field::new(label).layout(FieldLayout::Beside).value(value.clone()).show(ui, |ui, _| {
+                        Field::new(crate::nexus_i18n::tr(label)).layout(FieldLayout::Beside).value(value.clone()).show(ui, |ui, _| {
                             Text::new(value.clone()).show(ui);
                         });
                     };
@@ -126,8 +127,8 @@ pub(super) fn info(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &m
                     for (i, (key, label, hint)) in PROPERTIES.iter().enumerate() {
                         let saved = props.get(*key).and_then(Value::as_str).unwrap_or("").to_string();
                         let Some(draft) = bs.props.get_mut(i) else { continue };
-                        Field::new(*label).id_salt(*key).layout(FieldLayout::Beside).show(ui, |ui, _| {
-                            let response = TextField::new(*label, Bind::bound(draft)).placeholder(*hint).show(ui);
+                        Field::new(crate::nexus_i18n::tr(*label)).id_salt(*key).layout(FieldLayout::Beside).show(ui, |ui, _| {
+                            let response = TextField::new(crate::nexus_i18n::tr(*label), Bind::bound(draft)).placeholder(*hint).show(ui);
                             if (response.text_lost_focus || response.submitted) && *draft != saved {
                                 // Losing focus can precede this field's body, so its draft must commit before it is refreshed.
                                 let mut params = serde_json::Map::new();
@@ -179,7 +180,7 @@ pub(super) fn save_as(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs:
     Text::new(title).role(TypeRole::Heading).show(ui);
     Text::new(path.as_deref().unwrap_or("Not saved yet").to_string()).shade(Shade::Muted).show(ui);
     let entries: Vec<_> = SAVE_TYPES.iter().map(|(id, label, _)| Entry::new(*id, *label)).collect();
-    Field::new("Save as type").show(ui, |ui, _| {
+    Field::new(craft::i18n::Word::plain("Save as type")).show(ui, |ui, _| {
         Select::new(craft::i18n::Word::plain("Save as type"), Bind::bound(&mut bs.file_type), &entries).show(ui);
     });
     let files = app.host.files();

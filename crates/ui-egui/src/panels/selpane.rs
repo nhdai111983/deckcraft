@@ -153,7 +153,7 @@ fn toolbar(ui: &mut Ui, has_selection: bool, commands: &mut Vec<Command>) {
         })
         .show(ui, |ui, _| {
             for (label, command) in [("Show All", "selection.showAll"), ("Hide All", "selection.hideAll")] {
-                if Button::new(label).show(ui).clicked() {
+                if Button::new(crate::nexus_i18n::tr(label)).show(ui).clicked() {
                     commands.push((command, json!({})));
                 }
             }
