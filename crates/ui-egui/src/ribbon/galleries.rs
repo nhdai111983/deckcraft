@@ -131,7 +131,8 @@ pub(crate) fn smartart_gallery(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<
             item.tip(move |ui| {
                 preview.show(ui);
             });
-            Tile::new(label).picture(ThumbAspect::new(96, 60), Picture::rendered("", pictures.key(kind, false), &thumbs, &pictures).checker(false))
+            Tile::new(crate::nexus_i18n::tr(label))
+                .picture(ThumbAspect::new(96, 60), Picture::rendered("", pictures.key(kind, false), &thumbs, &pictures).checker(false))
         });
     if let Some(kind) = activated(&out.response.events) {
         let mut args = extra;
@@ -195,7 +196,7 @@ pub fn shapes_gallery(ui: &mut Ui, cx: &mut BodyCx<'_>) -> Option<&'static str> 
         .slow_click_rename(false)
         .max_rows(16)
         .show_items(ui, &source, &mut |name, _| match tiles.iter().find(|(key, _, _)| key == name) {
-            Some((_, label, icon)) => Tile::new(*label).icon(icon.clone()),
+            Some((_, label, icon)) => Tile::new(crate::nexus_i18n::tr(*label)).icon(icon.clone()),
             None => Tile::new(*name),
         });
     let picked = activated(&out.response.events);

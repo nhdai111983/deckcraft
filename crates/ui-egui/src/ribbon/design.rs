@@ -267,7 +267,7 @@ pub(super) fn tile_groups(sections: &[(&str, usize)]) -> Vec<TileGroup<usize>> {
         .iter()
         .enumerate()
         .map(|(i, (label, count))| {
-            let group = TileGroup::new(tile_count + i, start, *count, *label);
+            let group = TileGroup::new(tile_count + i, start, *count, crate::nexus_i18n::tr(*label));
             start += count;
             group
         })
