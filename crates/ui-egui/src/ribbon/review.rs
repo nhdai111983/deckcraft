@@ -24,11 +24,11 @@ pub(crate) fn review(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .show(ui);
     });
     row.group(RibbonGroup::new("review.language", "Language", Icon::Language.id().into()), |ui| {
-        Button::new("Translate")
+        Button::new(craft::i18n::Word::plain("Translate"))
             .icon(Icon::Translate.id())
             .arrangement(Arrangement::Stacked)
             .enabled(false)
-            .tooltip(TooltipSpec::new("Translate").disabled_text("Translation needs a language model (not bundled)"))
+            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Translate")).disabled_text("Translation needs a language model (not bundled)"))
             .show(ui);
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "language"})))
             .icon(Icon::Language.id())

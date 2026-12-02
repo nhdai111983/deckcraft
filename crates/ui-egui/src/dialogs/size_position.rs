@@ -64,7 +64,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &Context, params: &Value) -> HostedParam
         .companions(["w", "h", "scaleW", "scaleH", "lock"])
         .on_set(set_size_field)
         .full_width(),
-        Param::new("rot", "Rotation", ParamKind::angle(rot)),
+        Param::new("rot", craft::i18n::Word::plain("Rotation"), ParamKind::angle(rot)),
         Param::section("Position"),
         Param::read_only_text("origin", "", "From the top-left corner of the slide").full_width(),
         Param::number("x", "Horizontal", x, 1.0, 2).length(units),

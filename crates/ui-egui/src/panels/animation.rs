@@ -107,7 +107,9 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
     }
     Divider::horizontal().show(ui);
     if anims.is_empty() {
-        Text::new("Select an object on the slide and add an animation from the Animations tab.").shade(Shade::Muted).show(ui);
+        Text::new(craft::i18n::Word::plain("Select an object on the slide and add an animation from the Animations tab."))
+            .shade(Shade::Muted)
+            .show(ui);
         return;
     }
     let seconds = animtimeline::ruler_seconds(&bars);

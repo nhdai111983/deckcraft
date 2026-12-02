@@ -10,6 +10,7 @@
 //!
 //! [`Word`]: craft::i18n::Word
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
 
 use craft::i18n::{I18n, Lang};
@@ -49,4 +50,44 @@ pub fn lang_for(pref: Option<&str>) -> Lang {
 /// the runtime's words (status messages, toasts).
 pub fn vi(english: &str) -> &str {
     CATALOGS.t(lang_for(None), english)
+}
+
+/// Whether this process draws the Vietnamese interface: the app sets it once, before its window is
+/// built, beside the host's catalogs; tests and upstream's English leave it off.
+static VIETNAMESE: AtomicBool = AtomicBool::new(false);
+
+/// Turns the Vietnamese interface on for the command labels this process builds (the command
+/// catalogue keeps its labels as text, outside the runtime's words).
+pub fn use_vietnamese() {
+    VIETNAMESE.store(true, Ordering::Relaxed);
+}
+
+/// Whether [`use_vietnamese`] was called.
+pub fn vietnamese() -> bool {
+    VIETNAMESE.load(Ordering::Relaxed)
+}
+
+/// `def`'s label in Vietnamese when the interface is, the English kept as an alias so search
+/// still finds it.
+pub(crate) fn localize_command(def: &mut craft::keymap::CommandDef) {
+    if !vietnamese() {
+        return;
+    }
+    let text = vi(&def.label).to_owned();
+    if text != def.label {
+        let english = std::mem::replace(&mut def.label, text);
+        def.aliases.push(english);
+    }
+}
+
+/// What new presentations are called before their number, and their language, in Vietnamese.
+pub(crate) fn vietnamese_new_documents(session: &mut deckcraft_engine::Session) {
+    const PREFIX: &str = "Trình chiếu ";
+    const LANGUAGE: &str = "vi-VN";
+    if session.untitled_prefix != PREFIX {
+        session.untitled_prefix = PREFIX.to_owned();
+    }
+    if session.new_language.as_deref() != Some(LANGUAGE) {
+        session.new_language = Some(LANGUAGE.to_owned());
+    }
 }

@@ -39,11 +39,11 @@ pub(crate) fn draw(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     row.group(RibbonGroup::new("convert", "Convert", Icon::InkToShape.id().into()), |ui| {
         let has_ink = app.session.doc().is_ok_and(|d| d.shapes().iter().any(|s| matches!(s.kind, deckcraft_model::ShapeKind::Ink { .. })));
-        if Button::new("Ink to Shape")
+        if Button::new(craft::i18n::Word::plain("Ink to Shape"))
             .icon(Icon::InkToShape.id())
             .arrangement(Arrangement::Stacked)
             .enabled(has_ink)
-            .tooltip(TooltipSpec::new("Ink to Shape: turn drawn lines, rectangles, ovals and triangles into shapes"))
+            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Ink to Shape: turn drawn lines, rectangles, ovals and triangles into shapes")))
             .show(ui)
             .clicked()
         {

@@ -18,7 +18,7 @@ pub(crate) fn matching(filter: &str) -> impl Iterator<Item = Icon> {
 /// Shows token-sized icon samples and reports whether the sheet remains open.
 pub(crate) fn window(ui: &mut Ui, filter: &str) -> bool {
     let mut open = true;
-    let shown = Dialog::new("Icon sheet")
+    let shown = Dialog::new(craft::i18n::Word::plain("Icon sheet"))
         .modeless()
         .resizable(true)
         .opened(Bind::bound(&mut open))

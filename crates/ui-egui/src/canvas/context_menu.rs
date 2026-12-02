@@ -128,7 +128,7 @@ fn spelling_menu(app: &mut SlideApp, ui: &mut Ui, word: &MenuWord) {
             .show(ui);
     }
     Divider::horizontal().show(ui);
-    if MenuItem::new("Ignore All").show(ui).ran {
+    if MenuItem::new(craft::i18n::Word::plain("Ignore All")).show(ui).ran {
         app.squiggles.ignore(&word.word);
     }
     MenuItem::command(CommandRef::with_params("review.addToDictionary", json!({"word": word.word}))).label("Add to Dictionary").show(ui);
@@ -147,7 +147,7 @@ fn text_items(app: &mut SlideApp, ui: &mut Ui) {
     for (label, id) in [("Paragraph…", "format.paragraphDialog"), ("Bullets", "format.bullets"), ("Numbering", "format.numbering")] {
         MenuItem::command(id).label(label).show(ui);
     }
-    if MenuItem::new("Link…").show(ui).ran {
+    if MenuItem::new(craft::i18n::Word::plain("Link…")).show(ui).ran {
         app.open_dialog("hyperlink", json!({}));
     }
     Divider::horizontal().show(ui);
@@ -219,7 +219,7 @@ fn slide_items(app: &mut SlideApp, ui: &mut Ui) {
     });
     MenuItem::command("slide.reset").label("Reset Slide").show(ui);
     MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "background"}))).label("Format Background…").show(ui);
-    if MenuItem::new("New Comment").show(ui).ran {
+    if MenuItem::new(craft::i18n::Word::plain("New Comment")).show(ui).ran {
         app.open_dialog("comment", json!({}));
     }
 }

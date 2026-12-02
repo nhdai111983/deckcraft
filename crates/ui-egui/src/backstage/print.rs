@@ -85,7 +85,7 @@ pub(crate) const LAYOUTS: [(&str, &str); 8] = [
 /// Print settings and a preview of the filtered pages, in their print order.
 pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &mut Backstage) {
     let Some((doc, current)) = app.session.active().map(|state| (state.doc.clone(), state.selection.slide)) else {
-        Text::new("No presentation is open.").shade(Shade::Muted).show(ui);
+        Text::new(craft::i18n::Word::plain("No presentation is open.")).shade(Shade::Muted).show(ui);
         return;
     };
     const COLUMNS: [ColumnWidth; 2] = [ColumnWidth::Content, ColumnWidth::fill(1.0)];
@@ -104,7 +104,7 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
             {
                 app.print_pdf(print_params(bs, slides));
             }
-            Text::new("Settings").role(TypeRole::Heading).show(ui);
+            Text::new(craft::i18n::Word::plain("Settings")).role(TypeRole::Heading).show(ui);
             FieldGroup::new("Settings").show(ui, |ui, _| {
                 let scopes = [
                     Entry::new(PrintScope::All, "Print All Slides"),
@@ -112,10 +112,12 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
                     Entry::new(PrintScope::Custom, "Custom Range"),
                 ];
                 Field::new("Print range").show(ui, |ui, _| {
-                    range_changed |= Select::new("Print range", Bind::bound(&mut bs.print_scope), &scopes).show(ui).value().is_some();
+                    range_changed |=
+                        Select::new(craft::i18n::Word::plain("Print range"), Bind::bound(&mut bs.print_scope), &scopes).show(ui).value().is_some();
                 });
                 Field::new("Slides").show(ui, |ui, _| {
-                    let edit = TextField::new("Slides", Bind::bound(&mut bs.print_range)).placeholder("e.g. 1-3, 5").show(ui);
+                    let edit =
+                        TextField::new(craft::i18n::Word::plain("Slides"), Bind::bound(&mut bs.print_range)).placeholder("e.g. 1-3, 5").show(ui);
                     if edit.value().is_some() {
                         bs.print_scope = if bs.print_range.trim().is_empty() { PrintScope::All } else { PrintScope::Custom };
                         range_changed = true;
@@ -123,20 +125,24 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
                 });
                 let layouts: Vec<_> = LAYOUTS.iter().map(|(id, label)| Entry::new(*id, *label)).collect();
                 Field::new("Print layout").show(ui, |ui, _| {
-                    Select::new("Print layout", Bind::bound(&mut bs.print_layout), &layouts).show(ui);
+                    Select::new(craft::i18n::Word::plain("Print layout"), Bind::bound(&mut bs.print_layout), &layouts).show(ui);
                 });
                 let paper: Vec<_> = deckcraft_engine::cmd::file::PAPERS.iter().map(|(id, label, _)| Entry::new(*id, *label)).collect();
                 Field::new("Paper size").show(ui, |ui, _| {
-                    Select::new("Paper size", Bind::bound(&mut bs.print_paper), &paper).enabled(bs.print_layout != "slides").show(ui);
+                    Select::new(craft::i18n::Word::plain("Paper size"), Bind::bound(&mut bs.print_paper), &paper)
+                        .enabled(bs.print_layout != "slides")
+                        .show(ui);
                 });
                 let orientations = [Entry::new(false, "Portrait Orientation"), Entry::new(true, "Landscape Orientation")];
                 Field::new("Orientation").show(ui, |ui, _| {
-                    Select::new("Orientation", Bind::bound(&mut bs.print_landscape), &orientations).enabled(bs.print_layout != "slides").show(ui);
+                    Select::new(craft::i18n::Word::plain("Orientation"), Bind::bound(&mut bs.print_landscape), &orientations)
+                        .enabled(bs.print_layout != "slides")
+                        .show(ui);
                 });
             });
             range_changed |= Checkbox::new(Bind::bound(&mut bs.print_hidden)).label("Print Hidden Slides").show(ui).value().is_some();
             Checkbox::new(Bind::bound(&mut bs.print_frame)).label("Frame Slides").show(ui);
-            if Link::new("Edit Header & Footer").show(ui).clicked() {
+            if Link::new(craft::i18n::Word::plain("Edit Header & Footer")).show(ui).clicked() {
                 let _ = app.run("app.dialog", json!({"id": "headerFooter"}));
             }
         });
@@ -150,7 +156,7 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
             }
             Ok(slides) => {
                 if slides.is_empty() {
-                    Text::new("Nothing to print: every slide in the range is hidden.").shade(Shade::Muted).show(ui);
+                    Text::new(craft::i18n::Word::plain("Nothing to print: every slide in the range is hidden.")).shade(Shade::Muted).show(ui);
                 }
                 preview(ui, bs, doc.clone(), slides);
             }
@@ -332,20 +338,20 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: 
         let _ = Divider::vertical().show(ui);
         Stack::new().wrap_width(WrapWidth::Column).show(ui, |ui, _| match bs.export {
             ExportTask::Pdf => {
-                Text::new("Create a PDF Document").role(TypeRole::Heading).show(ui);
-                Text::new("• Keeps the layout, fonts and pictures").show(ui);
-                Text::new("• Opens on any device with a PDF viewer").show(ui);
-                Text::new("• The presentation keeps its own file").show(ui);
+                Text::new(craft::i18n::Word::plain("Create a PDF Document")).role(TypeRole::Heading).show(ui);
+                Text::new(craft::i18n::Word::plain("• Keeps the layout, fonts and pictures")).show(ui);
+                Text::new(craft::i18n::Word::plain("• Opens on any device with a PDF viewer")).show(ui);
+                Text::new(craft::i18n::Word::plain("• The presentation keeps its own file")).show(ui);
                 Checkbox::new(Bind::bound(&mut bs.pdf_hidden)).label("Include hidden slides").show(ui);
-                if Button::new("Create PDF").icon(Icon::File.id()).arrangement(Arrangement::Stacked).show(ui).clicked() {
+                if Button::new(craft::i18n::Word::plain("Create PDF")).icon(Icon::File.id()).arrangement(Arrangement::Stacked).show(ui).clicked() {
                     app.export_as("pdf", json!({"includeHidden": bs.pdf_hidden}));
                 }
             }
             ExportTask::Handouts => {
-                Text::new("Create Handouts").role(TypeRole::Heading).show(ui);
-                Text::new("• Several slides on each page of a PDF").show(ui);
-                Text::new("• Three a page leaves lines for notes").show(ui);
-                Text::new("• Print them for your audience").show(ui);
+                Text::new(craft::i18n::Word::plain("Create Handouts")).role(TypeRole::Heading).show(ui);
+                Text::new(craft::i18n::Word::plain("• Several slides on each page of a PDF")).show(ui);
+                Text::new(craft::i18n::Word::plain("• Three a page leaves lines for notes")).show(ui);
+                Text::new(craft::i18n::Word::plain("• Print them for your audience")).show(ui);
                 let entries: Vec<_> = LAYOUTS
                     .iter()
                     .filter(|(id, _)| id.starts_with('h'))
@@ -356,14 +362,19 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: 
                     })
                     .collect();
                 Field::new("Slides per page").show(ui, |ui, _| {
-                    Select::new("Slides per page", Bind::bound(&mut bs.handouts_per_page), &entries).show(ui);
+                    Select::new(craft::i18n::Word::plain("Slides per page"), Bind::bound(&mut bs.handouts_per_page), &entries).show(ui);
                 });
-                if Button::new("Create Handouts").icon(Icon::Notes.id()).arrangement(Arrangement::Stacked).show(ui).clicked() {
+                if Button::new(craft::i18n::Word::plain("Create Handouts"))
+                    .icon(Icon::Notes.id())
+                    .arrangement(Arrangement::Stacked)
+                    .show(ui)
+                    .clicked()
+                {
                     app.export_as("pdf", json!({"layout": "handouts", "perPage": bs.handouts_per_page}));
                 }
             }
             ExportTask::FileType => {
-                Text::new("Change File Type").role(TypeRole::Heading).show(ui);
+                Text::new(craft::i18n::Word::plain("Change File Type")).role(TypeRole::Heading).show(ui);
                 let types: Vec<_> =
                     SAVE_TYPES.iter().copied().filter(|entry| entry.0 != "pdf").map(|(id, label, detail)| (id, label, detail, None)).collect();
                 bs.file_type = choose(ui, "File type", &types, bs.file_type);
@@ -374,7 +385,7 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: 
                         .tooltip("Leave the slide background out: only what is on the slide is drawn")
                         .show(ui);
                 }
-                if Button::new("Save As")
+                if Button::new(craft::i18n::Word::plain("Save As"))
                     .icon(Icon::SaveAs.id())
                     .arrangement(Arrangement::Stacked)
                     .enabled(types.iter().any(|entry| entry.0 == bs.file_type))

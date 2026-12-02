@@ -205,7 +205,11 @@ pub(crate) fn build(session: &Session, generation: u64) -> Result<AppCatalog, St
         }
         merge(&mut defs, def);
     }
-    let mut catalog = AppCatalog::new(defs.into_values().collect(), generation).map_err(|e| e.to_string())?;
+    let defs = defs.into_values().map(|mut def| {
+        crate::nexus_i18n::localize_command(&mut def);
+        def
+    });
+    let mut catalog = AppCatalog::new(defs.collect(), generation).map_err(|e| e.to_string())?;
     for (id, bindings) in replacements {
         catalog = catalog.replace_defaults(id, bindings);
     }

@@ -20,7 +20,7 @@ pub(crate) fn open(app: &crate::SlideApp, ctx: &egui::Context, _params: &serde_j
         Param::new("footer", Word::plain("Footer"), ParamKind::bool(hf.footer)),
         Param::new("footerText", Word::plain("Footer text:"), ParamKind::text(hf.footer_text)).under_row("footer"),
         Param::new("hide", Word::plain("Don't show on title slide"), ParamKind::bool(hf.hide_on_title)),
-        Param::new("shownFormat", "", ParamKind::text(fmt_now)).shown(false),
+        Param::new("shownFormat", craft::i18n::Word::plain(""), ParamKind::text(fmt_now)).shown(false),
     ];
     HostedParamDialog::new(ctx, "headerFooter", DialogFields::new(), move |fields| {
         ParamDialog::new("headerFooter", Word::plain("Header and Footer"), rows.clone())

@@ -62,8 +62,8 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                 output.edit.response
             }),
             Param::number("size", "Size", 18.0, 1.0, 2).unit(UnitKind::Points),
-            Param::new("bold", "Bold", ParamKind::bool(false)),
-            Param::new("italic", "Italic", ParamKind::bool(false)),
+            Param::new("bold", craft::i18n::Word::plain("Bold"), ParamKind::bool(false)),
+            Param::new("italic", craft::i18n::Word::plain("Italic"), ParamKind::bool(false)),
         ];
         for (key, label, options) in [
             (
@@ -89,7 +89,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                 ParamKind::choice(options.iter().map(|(id, name)| ((*id).into(), (*name).into())).collect(), Some("none".into())),
             ));
         }
-        rows.push(Param::new("color", "Color", ParamKind::text("")));
+        rows.push(Param::new("color", craft::i18n::Word::plain("Color"), ParamKind::text("")));
         rows.push(Param::custom("spacing", "Spacing", |ui, fields, custom| {
             let presets = [
                 Entry::new(NumberPick::Number(-3.0), "Very tight"),
@@ -99,7 +99,10 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                 Entry::new(NumberPick::Number(6.0), "Very loose"),
             ];
             let mut spacing = fields.number("spacing");
-            let output = NumberField::new("Spacing", Bind::bound(&mut spacing)).unit_kind(UnitKind::Points).presets(&presets).show(ui);
+            let output = NumberField::new(craft::i18n::Word::plain("Spacing"), Bind::bound(&mut spacing))
+                .unit_kind(UnitKind::Points)
+                .presets(&presets)
+                .show(ui);
             custom.gesture(&output.edit.events);
             custom.unparsed(output.edit.unparsed || spacing.is_none());
             if spacing != fields.number("spacing") {
@@ -114,7 +117,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
         // PLAN: plan error: no hidden Json row kind in Param; the hidden custom row needs a response without a raw egui allocation
         rows.push(Param::custom("colorWas", "", |ui, _, _| ui.allocate_response(egui::Vec2::ZERO, egui::Sense::hover())).shown(false));
         let ready = !fields.text("family").unwrap_or_default().trim().is_empty();
-        ParamDialog::new("font", "Font", rows)
+        ParamDialog::new("font", craft::i18n::Word::plain("Font"), rows)
             .layout(ParamLayout::Document)
             .caption_column(true)
             .ok_enabled(ready)

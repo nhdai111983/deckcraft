@@ -16,7 +16,7 @@ pub(crate) fn open(_app: &crate::SlideApp, ctx: &egui::Context, params: &Value) 
         Param::number("spacing", Word::plain("Spacing (in):"), spacing, 0.01, 2)
             .length(LengthUnits::new(UnitKind::Points, UnitKind::Inches, 72.0))
             .bounds(Some(*PARAGRAPH_PT_RANGE.start()), Some(*PARAGRAPH_PT_RANGE.end())),
-        Param::new("shownCount", "", count_kind).shown(false),
+        Param::new("shownCount", craft::i18n::Word::plain(""), count_kind).shown(false),
         Param::number("shownSpacing", "", spacing, 0.01, 2).shown(false),
     ];
     HostedParamDialog::new(ctx, "columns", DialogFields::new(), move |fields| {

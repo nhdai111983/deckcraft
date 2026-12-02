@@ -36,11 +36,11 @@ pub(crate) fn slide_show(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .label("Rehearse Timings")
             .arrangement(Arrangement::Stacked)
             .show(ui);
-        Button::new("Record")
+        Button::new(craft::i18n::Word::plain("Record"))
             .icon(Icon::Record.id())
             .arrangement(Arrangement::Stacked)
             .enabled(false)
-            .tooltip(TooltipSpec::new("Record").disabled_text("Recording narration needs audio capture (coming soon)"))
+            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Record")).disabled_text("Recording narration needs audio capture (coming soon)"))
             .show(ui);
     });
     row.group(RibbonGroup::new("slideShow.options", "Show Options", Icon::SetUpShow.id().into()), |ui| {
@@ -67,11 +67,11 @@ pub(crate) fn slide_show(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
 /// Opens rehearsal recording and its help link.
 pub(crate) fn record(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("record.start", "Start", Icon::Record.id().into()), |ui| {
-        Button::new("Cameo")
+        Button::new(craft::i18n::Word::plain("Cameo"))
             .icon(Icon::Cameo.id())
             .arrangement(Arrangement::Stacked)
             .enabled(false)
-            .tooltip(TooltipSpec::new("Cameo").disabled_text("Camera capture is not available yet"))
+            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Cameo")).disabled_text("Camera capture is not available yet"))
             .show(ui);
         Button::command(CommandRef::with_params("show.start", json!({"rehearse": true})))
             .icon(Icon::PlayFromStart.id())
@@ -86,7 +86,7 @@ pub(crate) fn record(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .show(ui);
     });
     row.group(RibbonGroup::new("record.help", "Learn More", Icon::Help.id().into()), |ui| {
-        if Button::new("Learn More").icon(Icon::Help.id()).arrangement(Arrangement::Stacked).show(ui).clicked() {
+        if Button::new(craft::i18n::Word::plain("Learn More")).icon(Icon::Help.id()).arrangement(Arrangement::Stacked).show(ui).clicked() {
             app.open_url(deckcraft_engine::links::APP_PAGE);
         }
     });

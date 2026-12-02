@@ -51,7 +51,7 @@ pub(crate) fn playback(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         }
     });
     row.group(RibbonGroup::new("media.volume", "Volume", Icon::Volume.id().into()), |ui| {
-        let opener = Button::new("Volume")
+        let opener = Button::new(craft::i18n::Word::plain("Volume"))
             .icon(Icon::Volume.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())

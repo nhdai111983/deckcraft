@@ -119,7 +119,7 @@ pub(crate) fn table_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         app.table_pen["color"] = cref_param(&color);
     }
     row.group(RibbonGroup::new("table.borders", "Borders", Icon::Borders.id().into()), |ui| {
-        let opener = Button::new("Borders")
+        let opener = Button::new(craft::i18n::Word::plain("Borders"))
             .icon(Icon::Borders.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
@@ -243,7 +243,7 @@ fn paint_table_style(cx: &ContentPainterCx<'_>, r: Rect, id: &str, sc: &deckcraf
 /// Opens table row, column, merge, distribution and cell alignment controls.
 pub(crate) fn table_layout(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("table.rows", "Rows & Columns", Icon::InsertAbove.id().into()), |ui| {
-        let opener = Button::new("Delete")
+        let opener = Button::new(craft::i18n::Word::plain("Delete"))
             .icon(Icon::DeleteTable.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
@@ -294,7 +294,10 @@ pub(crate) fn table_layout(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                         .tooltip(format!("Align text to the {position} of the cell"))
                         .show(ui);
                 }
-                let opener = Button::new("Cell Margins").trailing_icon(DisclosureGlyph::menu_button()).popup(PopupKind::Menu).show(ui);
+                let opener = Button::new(craft::i18n::Word::plain("Cell Margins"))
+                    .trailing_icon(DisclosureGlyph::menu_button())
+                    .popup(PopupKind::Menu)
+                    .show(ui);
                 Menu::new("Cell Margins").opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
                     for (label, preset) in [("Normal", "normal"), ("None", "none"), ("Narrow", "narrow"), ("Wide", "wide")] {
                         if MenuItem::command(CommandRef::with_params("table.cellMargins", json!({"preset": preset}))).label(label).show(ui).ran {

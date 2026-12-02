@@ -375,6 +375,11 @@ impl SlideApp {
         if !Self::root_viewport_admitted(ctx) {
             return;
         }
+        // NexusOffice: a Vietnamese interface names new presentations "Trình chiếu N" and gives
+        // them the vi-VN language (before a control request below may make one).
+        if crate::nexus_i18n::vietnamese() {
+            crate::nexus_i18n::vietnamese_new_documents(&mut self.session);
+        }
         self.tick_hidden_show(ctx, web_time::Instant::now());
         if WindowHost::of(ctx).injected_idle() {
             self.drain_intake(ctx);

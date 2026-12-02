@@ -131,7 +131,7 @@ pub(crate) fn arrange_group(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .arrangement(Arrangement::Stacked)
             .show(ui);
         let enabled = commands::resolve(ui.ctx(), CommandRef::new("arrange.align")).enabled;
-        let align = Button::new("Align")
+        let align = Button::new(craft::i18n::Word::plain("Align"))
             .icon(Icon::AlignObjects.id())
             .arrangement(Arrangement::Stacked)
             .enabled(enabled)

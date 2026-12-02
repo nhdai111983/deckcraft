@@ -98,7 +98,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             let effect_rows = cur.as_ref().map(|c| animation_effect_rows(&c.effect, c.class, Some(c.option.as_str()))).unwrap_or_default();
             let effect = cur.as_ref().map(|c| c.effect.as_str()).unwrap_or_default();
             let build = cur.as_ref().map(|c| text_build_id(c.text_build));
-            let button = Button::new("Effect\nOptions")
+            let button = Button::new(craft::i18n::Word::plain("Effect\nOptions"))
                 .icon(Icon::EffectOptions.id())
                 .arrangement(Arrangement::Stacked)
                 .enabled(cur.is_some())
@@ -121,7 +121,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     row.group(RibbonGroup::new("advanced-animation", "Advanced Animation", Icon::AddAnimation.id().into()), |ui| {
         ui.horizontal(|ui| {
-            let button = Button::new("Add\nAnimation")
+            let button = Button::new(craft::i18n::Word::plain("Add\nAnimation"))
                 .icon(Icon::AddAnimation.id())
                 .arrangement(Arrangement::Stacked)
                 .enabled(has_sel)
@@ -148,14 +148,14 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .icon(Icon::AnimationPane.id())
                 .arrangement(Arrangement::Stacked)
                 .show(ui);
-            let button = Button::new("Trigger")
+            let button = Button::new(craft::i18n::Word::plain("Trigger"))
                 .icon(Icon::Trigger.id())
                 .arrangement(Arrangement::Stacked)
                 .enabled(cur.is_some())
                 .popup(PopupKind::Menu)
                 .show(ui);
             Menu::new("Trigger").opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
-                if MenuItem::new("On Click of… (none)").show(ui).ran {
+                if MenuItem::new(craft::i18n::Word::plain("On Click of… (none)")).show(ui).ran {
                     let _ = app.run("animation.timing", json!({"trigger": null}));
                 }
                 let shapes: Vec<_> = app.session.active().map(|d| d.shapes().iter().map(|s| (s.id.0, s.name.clone())).collect()).unwrap_or_default();
@@ -201,9 +201,14 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
 
 /// The Timing group's labelled Start, Duration and Delay fields over the current animation `cur`.
 fn timing(app: &mut SlideApp, ui: &mut Ui, cur: Option<&deckcraft_model::Animation>, starts: &[Entry<String>], start: &str) {
-    let mut field = Field::new("Start")
-        .id_salt("start")
-        .show(ui, |ui, _| Select::new("Start", Bind::given(start.to_owned()), starts).enabled(cur.is_some()).show(ui).events.committed().cloned());
+    let mut field = Field::new("Start").id_salt("start").show(ui, |ui, _| {
+        Select::new(craft::i18n::Word::plain("Start"), Bind::given(start.to_owned()), starts)
+            .enabled(cur.is_some())
+            .show(ui)
+            .events
+            .committed()
+            .cloned()
+    });
     if let Some(start) = field.settle(|_, value| value.take()).flatten() {
         let _ = app.run("animation.timing", json!({"start": start}));
     }

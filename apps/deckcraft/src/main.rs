@@ -87,6 +87,7 @@ impl eframe::App for App {
 
 fn desktop_platform(install: InstallSpec, settings: Location, wake: Wake, at_exit: Option<Box<dyn FnOnce()>>) -> (Platform, FilePanels) {
     let (service, panels) = FileService::new(wake);
+    deckcraft_ui_egui::nexus_i18n::use_vietnamese();
     let host = Host::builder(AppInfo {
         id: deckcraft_engine::nexus::SETTINGS_DIR_XDG,
         name: deckcraft_ui_egui::os_window::name_for(deckcraft_ui_egui::os_window::identity()),

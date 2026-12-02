@@ -85,7 +85,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         }
     }
     row.group(RibbonGroup::new("shapeFormat.insert", "Insert Shapes", Icon::Shapes.id().into()), |ui| {
-        let response = Button::new("Shapes")
+        let response = Button::new(craft::i18n::Word::plain("Shapes"))
             .icon(Icon::Shapes.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
@@ -97,7 +97,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             }
         });
         Button::command("insert.textBox").icon(Icon::TextBox.id()).label("Text Box").arrangement(Arrangement::Stacked).show(ui);
-        let response = Button::new("Edit Shape")
+        let response = Button::new(craft::i18n::Word::plain("Edit Shape"))
             .icon(Icon::EditShape.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "shape.fill").enabled)
@@ -114,11 +114,11 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             Divider::horizontal().show(ui);
             smooth_corners_row(app, ui);
         });
-        let response = Button::new("Merge Shapes")
+        let response = Button::new(craft::i18n::Word::plain("Merge Shapes"))
             .icon(Icon::MergeShapes.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "shape.merge").enabled)
-            .tooltip(TooltipSpec::new("Merge Shapes"))
+            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Merge Shapes")))
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
@@ -129,7 +129,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         });
     });
     row.group(RibbonGroup::new("shapeFormat.styles", "Shape Styles", Icon::QuickStyles.id().into()), |ui| {
-        let response = Button::new("Shape Styles")
+        let response = Button::new(craft::i18n::Word::plain("Shape Styles"))
             .icon(Icon::QuickStyles.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "shape.fill").enabled)
@@ -163,7 +163,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .label("Shape Outline")
             .arrow_label("Shape Outline options")
             .show(ui);
-            let response = Button::new("Shape Effects")
+            let response = Button::new(craft::i18n::Word::plain("Shape Effects"))
                 .icon(Icon::ShapeEffects.id())
                 .enabled(commands::resolve(ui.ctx(), "shape.fill").enabled)
                 .trailing_icon(DisclosureGlyph::menu_button())
@@ -174,7 +174,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     row.group(RibbonGroup::new("shapeFormat.wordArt", "Decorative Text Styles", Icon::TextEffects.id().into()), |ui| {
         Stack::new().show(ui, |ui, _| {
-            let response = Button::new("Text Fill")
+            let response = Button::new(craft::i18n::Word::plain("Text Fill"))
                 .icon(Icon::TextFill.id())
                 .enabled(commands::resolve(ui.ctx(), "format.color").enabled)
                 .trailing_icon(DisclosureGlyph::menu_button())
@@ -189,7 +189,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                     crate::panes::text_transparency_slider(app, ui, &sh);
                 }
             });
-            let response = Button::new("Text Outline")
+            let response = Button::new(craft::i18n::Word::plain("Text Outline"))
                 .icon(Icon::TextOutline.id())
                 .enabled(commands::resolve(ui.ctx(), "format.textOutline").enabled)
                 .trailing_icon(DisclosureGlyph::menu_button())
@@ -200,7 +200,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                     apply_text_color(app, "format.textOutline", pick);
                 }
             });
-            let response = Button::new("Text Effects")
+            let response = Button::new(craft::i18n::Word::plain("Text Effects"))
                 .icon(Icon::TextEffects.id())
                 .enabled(commands::resolve(ui.ctx(), "shape.fill").enabled)
                 .trailing_icon(DisclosureGlyph::menu_button())
@@ -307,7 +307,7 @@ fn smooth_corners_row(app: &mut SlideApp, ui: &mut Ui) {
         .unit_kind(UnitKind::Percent)
         .step(1.0)
         .enabled(usable)
-        .tooltip(TooltipSpec::new("Smooth Corners").disabled_text("For rectangles and rounded rectangles"))
+        .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Smooth Corners")).disabled_text("For rectangles and rounded rectangles"))
         .show(ui);
     if let Some(value) = output.edit.events.landed() {
         state.1 = *value;

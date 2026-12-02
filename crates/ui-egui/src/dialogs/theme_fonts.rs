@@ -50,7 +50,7 @@ pub(crate) fn open(_app: &SlideApp, ctx: &egui::Context, params: &Value) -> Host
             vec![
                 font_row("major", "Heading font", Arc::clone(&rows)),
                 font_row("minor", "Body font", Arc::clone(&rows)),
-                Param::new("schemeName", "Name", ParamKind::text("Custom")),
+                Param::new("schemeName", craft::i18n::Word::plain("Name"), ParamKind::text("Custom")),
             ],
         )
         .layout(ParamLayout::Document)

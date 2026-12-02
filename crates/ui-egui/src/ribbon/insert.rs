@@ -45,7 +45,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .show(ui);
     });
     row.group(RibbonGroup::new("tables", "Tables", Icon::Table.id().into()), |ui| {
-        let button = Button::new("Table")
+        let button = Button::new(craft::i18n::Word::plain("Table"))
             .icon(Icon::Table.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "insert.table").enabled)
@@ -56,7 +56,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 cx.request_close();
             }
             Divider::horizontal().show(ui);
-            if MenuItem::new("Insert Table…").show(ui).ran {
+            if MenuItem::new(craft::i18n::Word::plain("Insert Table…")).show(ui).ran {
                 app.open_dialog("table", json!({}));
                 cx.request_close();
             }
@@ -68,15 +68,15 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("pictures", "Images", Icon::Picture.id().into()), |ui| {
         Button::command("app.insertPictureDialog").label("Pictures").icon(Icon::Picture.id()).arrangement(Arrangement::Stacked).show(ui);
         photo_album_button(app, ui);
-        Button::new("Screenshot")
+        Button::new(craft::i18n::Word::plain("Screenshot"))
             .icon(Icon::Screenshot.id())
             .arrangement(Arrangement::Stacked)
             .enabled(false)
-            .tooltip(TooltipSpec::new("Screenshot").disabled_text("Screenshot (not available yet)"))
+            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Screenshot")).disabled_text("Screenshot (not available yet)"))
             .show(ui);
     });
     row.group(RibbonGroup::new("illustrations", "Illustrations", Icon::Shapes.id().into()), |ui| {
-        let shapes = Button::new("Shapes")
+        let shapes = Button::new(craft::i18n::Word::plain("Shapes"))
             .icon(Icon::Shapes.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "shape.insert").enabled)
@@ -89,7 +89,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 cx.request_close();
             }
         });
-        let icons = Button::new("Icons")
+        let icons = Button::new(craft::i18n::Word::plain("Icons"))
             .icon(Icon::Icons.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "insert.icon").enabled)
@@ -103,7 +103,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .icon(Icon::SmartArt.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
-        let chart = Button::new("Chart")
+        let chart = Button::new(craft::i18n::Word::plain("Chart"))
             .icon(Icon::Chart.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "insert.chart").enabled)
@@ -121,7 +121,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         }
     });
     row.group(RibbonGroup::new("links", "Links", Icon::Link.id().into()), |ui| {
-        let zoom = Button::new("Zoom")
+        let zoom = Button::new(craft::i18n::Word::plain("Zoom"))
             .icon(Icon::Zoom.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "insert.zoom").enabled)
@@ -135,7 +135,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .icon(Icon::Link.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
-        let action = Button::new("Action")
+        let action = Button::new(craft::i18n::Word::plain("Action"))
             .icon(Icon::Action.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "insert.actionButton").enabled)
@@ -149,7 +149,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             }
             Divider::horizontal().show(ui);
             let has_selection = app.session.active().is_some_and(|s| !s.selection.shapes.is_empty());
-            if MenuItem::new("Action Settings…").enabled(has_selection).show(ui).ran {
+            if MenuItem::new(craft::i18n::Word::plain("Action Settings…")).enabled(has_selection).show(ui).ran {
                 app.open_dialog("action", json!({}));
                 cx.request_close();
             }
@@ -169,7 +169,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .icon(Icon::HeaderFooter.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
-        let decorative = Button::new("Decorative Text")
+        let decorative = Button::new(craft::i18n::Word::plain("Decorative Text"))
             .icon(Icon::WordArt.id())
             .arrangement(Arrangement::Stacked)
             .enabled(commands::resolve(ui.ctx(), "insert.wordArt").enabled)

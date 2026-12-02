@@ -100,9 +100,12 @@ pub(crate) fn open(app: &SlideApp, ctx: &Context, _params: &Value) -> HostedPara
             .full_width(),
             // PLAN: plan error: no secondary-text note row in ParamKind
             Param::read_only_text("dictionary_note", "", "Spelling is checked for languages marked (dictionary).").full_width(),
-            Param::new("noProof", "Do not check spelling or grammar", ParamKind::bool(no_proof)),
+            Param::new("noProof", craft::i18n::Word::plain("Do not check spelling or grammar"), ParamKind::bool(no_proof)),
         ];
-        ParamDialog::new("language", "Language", params).layout(ParamLayout::Document).caption_column(true).values(Bind::bound(fields))
+        ParamDialog::new("language", craft::i18n::Word::plain("Language"), params)
+            .layout(ParamLayout::Document)
+            .caption_column(true)
+            .values(Bind::bound(fields))
     })
 }
 

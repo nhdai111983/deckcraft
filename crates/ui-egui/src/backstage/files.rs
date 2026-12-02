@@ -197,14 +197,14 @@ pub(super) fn home(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &m
     let heading = |title: &'static str| Section::fixed(title).strength(HeaderStrength::Heading).quiet_header();
     heading("New")
         .controls(|ui, _| {
-            if clicked(&Link::new("More themes").show(ui)) {
+            if clicked(&Link::new(craft::i18n::Word::plain("More themes")).show(ui)) {
                 out.page = Some(Page::New);
             }
         })
         .show(ui, |ui, _| show_tiles(app, ui, "New presentations", &theme_tiles("", 5, true), THEME_ZOOM));
     heading("Templates")
         .controls(|ui, _| {
-            if clicked(&Link::new("More templates").show(ui)) {
+            if clicked(&Link::new(craft::i18n::Word::plain("More templates")).show(ui)) {
                 out.page = Some(Page::New);
             }
         })
@@ -220,7 +220,7 @@ pub(super) fn home(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &m
         })
         .show(ui);
     recent_actions(app, shown.actions);
-    if app.ui.recent.len() > 8 && clicked(&Link::new("More presentations").show(ui)) {
+    if app.ui.recent.len() > 8 && clicked(&Link::new(craft::i18n::Word::plain("More presentations")).show(ui)) {
         out.page = Some(Page::Open);
     }
 }
@@ -234,7 +234,7 @@ pub(super) fn new_page(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs
     let templates = template_tiles(&bs.query, usize::MAX);
     show_tiles(app, ui, "Themes", &themes, THEME_ZOOM);
     if bs.query.trim().is_empty() || !templates.is_empty() {
-        let _ = Text::new("Templates").role(TypeRole::Heading).show(ui);
+        let _ = Text::new(craft::i18n::Word::plain("Templates")).role(TypeRole::Heading).show(ui);
         show_tiles(app, ui, "Starter templates", &templates, THEME_ZOOM);
     }
     if themes.is_empty() && templates.is_empty() {
@@ -283,7 +283,7 @@ pub(super) fn open_page(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, b
                     let _ = app.run("app.openDialog", json!({}));
                 }
             }
-            if app.session.recovery_dir.is_some() && clicked(&Button::new("Recover Unsaved Presentations").show(ui)) {
+            if app.session.recovery_dir.is_some() && clicked(&Button::new(craft::i18n::Word::plain("Recover Unsaved Presentations")).show(ui)) {
                 match app.run("file.recovery.open", json!({})) {
                     Ok(value) if value.get("opened").and_then(Value::as_array).is_some_and(|opened| opened.is_empty()) => {
                         app.set_status("There are no unsaved presentations to recover");

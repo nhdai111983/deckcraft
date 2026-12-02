@@ -73,13 +73,17 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .icon(Icon::NewWindow.id())
             .arrangement(Arrangement::Stacked)
             .enabled(app.session.active().is_some())
-            .tooltip(TooltipSpec::new("Open another window on this presentation"))
+            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Open another window on this presentation")))
             .show(ui);
     });
     row.group(RibbonGroup::new("appearance", "Appearance", Icon::Palette.id().into()), |ui| {
         ToggleButton::command("view.grayscale").icon(Icon::Grayscale.id()).arrangement(Arrangement::Stacked).show(ui);
         let dark = app.ui.brightness == state::Brightness::Dark;
-        ToggleButton::new("Dark Mode", Bind::given(dark)).command("view.dark").icon(Icon::Palette.id()).arrangement(Arrangement::Stacked).show(ui);
+        ToggleButton::new(craft::i18n::Word::plain("Dark Mode"), Bind::given(dark))
+            .command("view.dark")
+            .icon(Icon::Palette.id())
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
     });
 }
 
@@ -119,7 +123,7 @@ pub(super) fn zoom_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>) {
     });
     Divider::horizontal().show(ui);
 
-    if Button::new("Insert").enabled(!app.insert_zoom.picked.is_empty()).show(ui).clicked() {
+    if Button::new(craft::i18n::Word::plain("Insert")).enabled(!app.insert_zoom.picked.is_empty()).show(ui).clicked() {
         let mut picked = app.insert_zoom.picked.clone();
         picked.sort_unstable();
         let params = match app.insert_zoom.kind {

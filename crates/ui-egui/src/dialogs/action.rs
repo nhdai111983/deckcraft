@@ -33,7 +33,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &Context, params: &Value) -> HostedParam
     ];
     let opening = Param::custom("opening", "", |ui, _, _| ui.allocate_response(egui::Vec2::ZERO, egui::Sense::hover())).shown(false);
     HostedParamDialog::new(ctx, "action", fields, move |fields| {
-        ParamDialog::new("action", "Action Settings", vec![opening.clone()])
+        ParamDialog::new("action", craft::i18n::Word::plain("Action Settings"), vec![opening.clone()])
             .tabs(tabs.clone())
             .values(Bind::bound(fields))
             .layout(ParamLayout::Document)

@@ -1565,3 +1565,62 @@
 	Nexus Slide prints through a PDF: it opens in your PDF viewer, where you choose the printer.	Nexus Slide in qua tệp PDF: tệp mở trong trình xem PDF, nơi bạn chọn máy in.
 	Nexus Slide prints through a PDF: it downloads, ready to print from your browser or PDF viewer.	Nexus Slide in qua tệp PDF: tệp được tải xuống, sẵn sàng in từ trình duyệt hoặc trình xem PDF.
 	The people and models who built DeckCraft, which Nexus Slide is based on.	Những người và mô hình đã xây dựng DeckCraft, nền tảng của Nexus Slide.
+	Icon sheet	Bảng biểu tượng
+	Slide {n} of {N}	Trang chiếu {n} / {N}
+	Next slide	Trang chiếu tiếp theo
+	Slide canvas	Vùng trang chiếu
+	Slide pasteboard	Vùng quanh trang chiếu
+	Canvas scroll bars	Thanh cuộn vùng trang chiếu
+	Format options	Tùy chọn định dạng
+	Picture Corrections	Hiệu chỉnh ảnh
+	Background fill	Tô nền
+	Stop color	Màu điểm dừng
+	Select an object on the slide and add an animation from the Animations tab.	Chọn một đối tượng trên trang chiếu rồi thêm hiệu ứng từ thẻ Hiệu ứng.
+	Synonyms	Từ đồng nghĩa
+	Word	Từ
+	Pick a design for this slide. Ideas are generated on your device.	Chọn thiết kế cho trang chiếu này. Gợi ý được tạo ngay trên máy của bạn.
+	Layout ideas	Gợi ý bố cục
+	Presentation themes	Chủ đề bản trình chiếu
+	Diagram text	Chữ trong sơ đồ
+	Effect\nOptions	Tùy chọn\nhiệu ứng
+	Sound	Âm thanh
+	After	Sau
+	Add\nAnimation	Thêm\nhiệu ứng
+	Background\nStyles	Kiểu\nnền
+	Slide\nSize	Kích thước\ntrang chiếu
+	Remove\nBackground	Xóa\nnền
+	Artistic\nEffects	Hiệu ứng\nnghệ thuật
+	Ink to Shape: turn drawn lines, rectangles, ovals and triangles into shapes	Nét vẽ thành hình: biến đường, hình chữ nhật, hình bầu dục và tam giác vẽ tay thành hình
+	More Columns…	Thêm cột…
+	Drawing	Vẽ
+	({n} slides)	({n} trang chiếu)
+	Replacements	Thay thế
+	Text box	Hộp văn bản
+	Album	Album
+	Editing an album	Đang sửa album
+	Opening theme	Chủ đề mở đầu
+	(no title)	(không có tiêu đề)
+	Transparent background	Nền trong suốt
+	Dictionary: {dictionary}	Từ điển: {dictionary}
+	Size (% of text)	Cỡ (% so với chữ)
+	Custom character	Ký tự tùy chọn
+	Start at	Bắt đầu từ
+	Chart data	Dữ liệu biểu đồ
+	Popup blocked. Allow popups, then click to retry.	Cửa sổ bật lên bị chặn. Cho phép cửa sổ bật lên rồi bấm để thử lại.
+	Open presenter window	Mở cửa sổ người trình bày
+	Slide show controls	Điều khiển trình chiếu
+	Slide show	Trình chiếu
+	Slide show pasteboard	Vùng quanh trang trình chiếu
+	Slide	Trang chiếu
+	Media controls	Điều khiển phương tiện
+	Save as type	Lưu dưới dạng
+	Print range	Phạm vi in
+	Print layout	Bố cục in
+	Paper size	Khổ giấy
+	• Keeps the layout, fonts and pictures	• Giữ nguyên bố cục, phông chữ và hình ảnh
+	• Opens on any device with a PDF viewer	• Mở được trên mọi thiết bị có trình xem PDF
+	• The presentation keeps its own file	• Bản trình chiếu vẫn giữ tệp riêng
+	• Several slides on each page of a PDF	• Nhiều trang chiếu trên mỗi trang PDF
+	• Three a page leaves lines for notes	• Ba trang chiếu mỗi trang có dòng để ghi chú
+	• Print them for your audience	• In cho khán giả
+	Slides per page	Số trang chiếu mỗi trang

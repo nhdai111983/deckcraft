@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 /// Opens the picture adjustment, style, border, crop and size groups.
 pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("picture.adjust", "Adjust", Icon::Corrections.id().into()), |ui| {
-        let opener = Button::new("Remove\nBackground")
+        let opener = Button::new(craft::i18n::Word::plain("Remove\nBackground"))
             .enabled(resolve(ui.ctx(), "picture.removeBackground").enabled)
             .icon(Icon::RemoveBackground.id())
             .arrangement(Arrangement::Stacked)
@@ -39,7 +39,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 }
             }
         });
-        let opener = Button::new("Corrections")
+        let opener = Button::new(craft::i18n::Word::plain("Corrections"))
             .icon(Icon::Corrections.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
@@ -61,7 +61,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 }
             }
         });
-        let opener = Button::new("Color")
+        let opener = Button::new(craft::i18n::Word::plain("Color"))
             .icon(Icon::ColorAdjust.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
@@ -93,12 +93,16 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 cx.request_close();
             }
             Divider::horizontal().show(ui);
-            if MenuItem::new("Set Transparent Color").tooltip("Click a colour in the picture to make it transparent").show(ui).ran {
+            if MenuItem::new(craft::i18n::Word::plain("Set Transparent Color"))
+                .tooltip("Click a colour in the picture to make it transparent")
+                .show(ui)
+                .ran
+            {
                 crate::eyedropper::arm(app, crate::eyedropper::Target::TransparentColor);
                 cx.request_close();
             }
         });
-        let opener = Button::new("Artistic\nEffects")
+        let opener = Button::new(craft::i18n::Word::plain("Artistic\nEffects"))
             .enabled(resolve(ui.ctx(), "picture.artisticEffect").enabled)
             .icon(Icon::ArtisticEffects.id())
             .arrangement(Arrangement::Stacked)
@@ -112,7 +116,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 }
             }
         });
-        let opener = Button::new("Transparency")
+        let opener = Button::new(craft::i18n::Word::plain("Transparency"))
             .icon(Icon::Transparency.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
@@ -132,7 +136,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         Stack::new().show(ui, |ui, _| {
             Button::command("app.changePictureDialog").icon(Icon::ChangePicture.id()).label("Change Picture").show(ui);
             Button::command("picture.reset").icon(Icon::ResetPicture.id()).label("Reset Picture").show(ui);
-            let opener = Button::new("Compress Pictures")
+            let opener = Button::new(craft::i18n::Word::plain("Compress Pictures"))
                 .enabled(resolve(ui.ctx(), "picture.compress").enabled)
                 .icon(Icon::CompressPictures.id())
                 .popup(PopupKind::Dialog)
@@ -194,7 +198,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     arrange_group(app, row);
     row.group(RibbonGroup::new("picture.crop", "Crop", Icon::Crop.id().into()), |ui| {
-        let opener = Button::new("Crop")
+        let opener = Button::new(craft::i18n::Word::plain("Crop"))
             .icon(Icon::Crop.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
@@ -364,11 +368,11 @@ impl Default for CompressChoices {
 
 fn compress_options(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>) {
     let choices = cx.keep::<CompressChoices>();
-    Text::new("Compression options").role(TypeRole::BodyStrong).show(ui);
+    Text::new(craft::i18n::Word::plain("Compression options")).role(TypeRole::BodyStrong).show(ui);
     Checkbox::new(Bind::bound(&mut choices.only_selected)).label("Apply only to this picture").show(ui);
     Checkbox::new(Bind::bound(&mut choices.delete_cropped)).label("Delete cropped areas of pictures").show(ui);
     Divider::horizontal().show(ui);
-    Text::new("Resolution").role(TypeRole::BodyStrong).show(ui);
+    Text::new(craft::i18n::Word::plain("Resolution")).role(TypeRole::BodyStrong).show(ui);
     RadioGroup::new("Resolution", Bind::bound(&mut choices.ppi)).show(ui, |ui, _| {
         // Typed as the group's value: a radio of another type finds no group and is never selected.
         for (value, label) in [
@@ -381,7 +385,7 @@ fn compress_options(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>) {
         }
     });
     Divider::horizontal().show(ui);
-    if Button::new("Compress").show(ui).clicked() {
+    if Button::new(craft::i18n::Word::plain("Compress")).show(ui).clicked() {
         let params = json!({"ppi": choices.ppi, "deleteCropped": choices.delete_cropped, "all": !choices.only_selected});
         match app.run("picture.compress", params) {
             Ok(result) => {

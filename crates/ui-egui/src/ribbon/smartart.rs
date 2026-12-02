@@ -36,7 +36,7 @@ pub(crate) fn smartart_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
             // Insert Picture stands on Add Shape's row, after it.
             let opener = Row::new().gap(Gap::Tight).show(ui, |ui, _| {
-                let opener = Button::new("Add Shape")
+                let opener = Button::new(craft::i18n::Word::plain("Add Shape"))
                     .icon(Icon::Plus.id())
                     .trailing_icon(DisclosureGlyph::menu_button())
                     .enabled(menu_enabled(ui, "smartArt.addNode"))
@@ -74,7 +74,7 @@ pub(crate) fn smartart_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         });
     });
     row.group(RibbonGroup::new("diagram.layouts", "Layouts", Icon::Layout.id().into()), |ui| {
-        let opener = Button::new("Layouts")
+        let opener = Button::new(craft::i18n::Word::plain("Layouts"))
             .icon(Icon::Layout.id())
             .trailing_icon(DisclosureGlyph::menu_button())
             .enabled(menu_enabled(ui, "smartArt.layout"))
@@ -90,7 +90,7 @@ pub(crate) fn smartart_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             };
             smartart_gallery(app, ui, cx, pick);
         });
-        let opener = Button::new("Convert")
+        let opener = Button::new(craft::i18n::Word::plain("Convert"))
             .icon(Icon::Layout.id())
             .trailing_icon(DisclosureGlyph::menu_button())
             .enabled(menu_enabled(ui, "smartArt.toText"))
@@ -104,7 +104,7 @@ pub(crate) fn smartart_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         });
     });
     row.group(RibbonGroup::new("diagram.styles", "Diagram Styles", Icon::SmartArt.id().into()), |ui| {
-        let opener = Button::new("Change Colors")
+        let opener = Button::new(craft::i18n::Word::plain("Change Colors"))
             .icon(Icon::ChangeChartType.id())
             .trailing_icon(DisclosureGlyph::menu_button())
             .enabled(menu_enabled(ui, "smartArt.colors"))
@@ -119,7 +119,7 @@ pub(crate) fn smartart_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         if let Some(colors) = Menu::new("Change Colors").values().opened_by(&opener.response, Trigger::Click).pick(ui, &entries).picked {
             let _ = app.run("smartArt.colors", json!({"id": gid, "colors": colors}));
         }
-        let opener = Button::new("Diagram Styles")
+        let opener = Button::new(craft::i18n::Word::plain("Diagram Styles"))
             .icon(Icon::SmartArt.id())
             .trailing_icon(DisclosureGlyph::menu_button())
             .enabled(menu_enabled(ui, "smartArt.style"))

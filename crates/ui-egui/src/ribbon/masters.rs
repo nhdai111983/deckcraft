@@ -48,7 +48,7 @@ pub(crate) fn slide_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         });
     });
     row.group(RibbonGroup::new("master.placeholders", "Insert Placeholder", Icon::Table.id().into()), |ui| {
-        let opener = Button::new("Insert Placeholder")
+        let opener = Button::new(craft::i18n::Word::plain("Insert Placeholder"))
             .icon(Icon::Table.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
@@ -64,8 +64,11 @@ pub(crate) fn slide_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         });
     });
     row.group(RibbonGroup::new("master.themes", "Themes", Icon::Themes.id().into()), |ui| {
-        let opener =
-            Button::new("Themes").icon(Icon::Themes.id()).arrangement(Arrangement::Stacked).trailing_icon(DisclosureGlyph::menu_button()).show(ui);
+        let opener = Button::new(craft::i18n::Word::plain("Themes"))
+            .icon(Icon::Themes.id())
+            .arrangement(Arrangement::Stacked)
+            .trailing_icon(DisclosureGlyph::menu_button())
+            .show(ui);
         Menu::new("Themes").opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
             for theme in deckcraft_model::theme::builtin_themes() {
                 if MenuItem::command(CommandRef::with_params("design.theme", json!({"name": theme.name}))).label(theme.name).show(ui).ran {

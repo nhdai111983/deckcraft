@@ -35,6 +35,7 @@ fn window(width: f32, height: f32, vietnamese: bool) -> Harness<'static, Window>
             craft::host::AppInfo { id: "nexus-slides", name: deckcraft_ui_egui::flavor::app_name(), version: deckcraft_ui_egui::flavor::version() };
         let mut host = craft::host::Host::builder(app_info).files(Arc::new(craft::host::ScriptedFiles::new()));
         if vietnamese {
+            nexus_i18n::use_vietnamese();
             host = host.i18n(nexus_i18n::catalogs()).lang(nexus_i18n::lang_for(None));
         }
         let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::MemoryClipboard::default());
@@ -96,6 +97,9 @@ fn main() {
         eprintln!("{}: {e}", dir.display());
         return;
     }
+    // English first: the Vietnamese window turns Vietnamese command labels on for the process.
+    let mut en = window(1440.0, 900.0, false);
+    shot(&mut en, &dir, &format!("{prefix}en-home.png"));
     let mut vi = window(1440.0, 900.0, true);
     shot(&mut vi, &dir, &format!("{prefix}vi-home.png"));
     for (label, name) in [
@@ -115,6 +119,4 @@ fn main() {
     }
     let mut narrow = window(1024.0, 768.0, true);
     shot(&mut narrow, &dir, &format!("{prefix}vi-1024.png"));
-    let mut en = window(1440.0, 900.0, false);
-    shot(&mut en, &dir, &format!("{prefix}en-home.png"));
 }

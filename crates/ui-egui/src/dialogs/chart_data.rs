@@ -127,7 +127,7 @@ pub(crate) fn open(app: &crate::SlideApp, ctx: &egui::Context, _params: &Value) 
     })
     .full_width();
     let rows = vec![
-        Param::new("id", "", ParamKind::int(None, None, i64::from(id.0))).shown(false),
+        Param::new("id", craft::i18n::Word::plain(""), ParamKind::int(None, None, i64::from(id.0))).shown(false),
         Param::read_only_text("hint", "", Word::plain("Edit the data: first row = series names, first column = categories.")).full_width(),
         grid,
     ];

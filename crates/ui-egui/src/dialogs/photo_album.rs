@@ -120,14 +120,14 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
             Stack::new()
                 .show(ui, |ui, _| {
                     let Ok(mut list) = items(fields) else {
-                        Text::new("The picture list is invalid").show(ui);
+                        Text::new(craft::i18n::Word::plain("The picture list is invalid")).show(ui);
                         return;
                     };
                     let mut sel = selected(fields, &list);
                     let sel_was = sel;
                     let mut edited = false;
                     let mut selection = sel.map(Selection::single).unwrap_or_default();
-                    Text::new("Pictures in album").show(ui);
+                    Text::new(craft::i18n::Word::plain("Pictures in album")).show(ui);
                     let output = List::new("Pictures in album")
                         .select(SelectMode::Single)
                         .selection(Bind::bound(&mut selection))
@@ -148,12 +148,15 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                     let mut text = fields.text("boxText").unwrap_or("Text Box").to_string();
                     Row::new().show(ui, |ui, _| {
                         let can_pick = Host::of(ui).files().can_pick();
-                        let add = Button::new("Add Pictures…").enabled(can_pick).tooltip("Pass pictures to insert.photoAlbum").show(ui);
+                        let add = Button::new(craft::i18n::Word::plain("Add Pictures…"))
+                            .enabled(can_pick)
+                            .tooltip("Pass pictures to insert.photoAlbum")
+                            .show(ui);
                         if clicked(&add) {
                             context.request_action("addPictures");
                         }
                         let draft = album_check_item_count(list.len().saturating_add(1)).and_then(|()| album_check_text(&text).map(str::to_string));
-                        let mut add = Button::new("New Text Box").enabled(draft.is_ok());
+                        let mut add = Button::new(craft::i18n::Word::plain("New Text Box")).enabled(draft.is_ok());
                         if let Err(reason) = &draft {
                             add = add.tooltip(reason.clone());
                         }
@@ -164,7 +167,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                             list.push(json!({"text": text}));
                             sel = Some(list.len() - 1);
                         }
-                        if clicked(&Button::new("Remove").enabled(sel.is_some()).show(ui))
+                        if clicked(&Button::new(craft::i18n::Word::plain("Remove")).enabled(sel.is_some()).show(ui))
                             && let Some(at) = sel
                         {
                             edited = true;
@@ -174,7 +177,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                     });
                     Row::new().show(ui, |ui, _| {
                         Text::new(Env::of(ui).words::<AlbumWords>().text_box_caption.clone()).show(ui);
-                        let edit = TextField::new("Text box", Bind::bound(&mut text)).show(ui);
+                        let edit = TextField::new(craft::i18n::Word::plain("Text box"), Bind::bound(&mut text)).show(ui);
                         if edit.value().is_some() {
                             fields.set("boxText", text.clone());
                         }
@@ -260,14 +263,14 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                 ],
             ),
             choice("frame", "Frame shape", "rect", &[("none", "None"), ("rect", "Rectangle"), ("rounded", "Rounded"), ("simple", "Simple, white")]),
-            Param::new("captions", "Captions under pictures", ParamKind::bool(false)),
-            Param::new("grayscale", "ALL pictures black and white", ParamKind::bool(false)),
+            Param::new("captions", craft::i18n::Word::plain("Captions under pictures"), ParamKind::bool(false)),
+            Param::new("grayscale", craft::i18n::Word::plain("ALL pictures black and white"), ParamKind::bool(false)),
             choice("theme", "Album theme", deckcraft_engine::nexus::THEME_NAME, &ALBUM_THEMES.iter().map(|name| (*name, *name)).collect::<Vec<_>>()),
-            Param::new("album", "Album", ParamKind::int(None, None, 0)).shown(false),
-            Param::new("editing", "Editing an album", ParamKind::bool(false)).shown(false),
-            Param::new("themeWas", "Opening theme", ParamKind::text("")).shown(false),
+            Param::new("album", craft::i18n::Word::plain("Album"), ParamKind::int(None, None, 0)).shown(false),
+            Param::new("editing", craft::i18n::Word::plain("Editing an album"), ParamKind::bool(false)).shown(false),
+            Param::new("themeWas", craft::i18n::Word::plain("Opening theme"), ParamKind::text("")).shown(false),
         ];
-        ParamDialog::new("photoAlbum", "Photo Album", rows)
+        ParamDialog::new("photoAlbum", craft::i18n::Word::plain("Photo Album"), rows)
             .values(Bind::bound(fields))
             .layout(ParamLayout::Document)
             .caption_column(true)
