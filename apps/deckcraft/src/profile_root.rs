@@ -11,7 +11,7 @@ pub const APP_ID: &str = "deckcraft";
 /// NexusOffice: the Nexus Slide folders, and upstream's, which a Nexus Slide build never writes but a
 /// stable DeckCraft on the same machine may.
 const STABLE_DIR_NAMES: &[&str] = &[deckcraft_engine::nexus::SETTINGS_DIR, deckcraft_engine::nexus::SETTINGS_DIR_XDG, "DeckCraft", "deckcraft"];
-const FOLDER_ONLY_ENTRIES: &[&str] = &["Recovery", "Dictionaries", crate::logging::LOG_DIR];
+const FOLDER_ONLY_ENTRIES: &[&str] = &["Recovery", "Dictionaries", crate::LOG_DIR];
 
 /// Builds DeckCraft's [`AppProfileSpec`] for `craft-nightly`, preserving DeckCraft's exact
 /// stable directory names, portable markers, folder-only entries, and OS-specific extra
