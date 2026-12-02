@@ -233,6 +233,23 @@ pub(super) fn pos_param(p: &Value, key: &str) -> Option<Pos> {
 
 /// NexusOffice: the canvas asks for the edited text's frame several times a frame; it is laid out
 /// once per change of the presentation, and every change (typing, moving the box, undo) is seen.
+/// NexusOffice: the colour of the text at the caret (the run's resolved colour, else the theme's),
+/// so a caret drawn in it never vanishes on a dark slide. `None` in the notes or a table cell,
+/// where the caret keeps the chrome's colour. Upstream dropped it with the shared text editor
+/// (#2449); the fork keeps it for automation and its test.
+pub fn caret_color(st: &DocState, t: &TextSel) -> Option<deckcraft_color::Rgba> {
+    if t.notes || t.cell.is_some() {
+        return None;
+    }
+    let sh = st.shape(t.shape)?;
+    let body = sh.text.as_ref()?;
+    let ctx = ctx_for(&st.doc, &st.selection)?;
+    let blank = Paragraph::default();
+    let para = body.paragraphs.get(t.caret.0).unwrap_or(&blank);
+    let props = resolve::run(&ctx, sh, para, &super::ed::props_at(body, t.caret));
+    Some(resolve::text_color(&ctx, &props)).filter(|c| c.a > 0)
+}
+
 #[cfg(test)]
 mod frame_memo_tests {
     use serde_json::json;
