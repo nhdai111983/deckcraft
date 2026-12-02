@@ -38,6 +38,8 @@ fn every_help_page_and_the_links_are_nexus() {
     }
     let links = all(&cli(&["links"]));
     assert!(links.contains("https://github.com/sonnytech-vn/deckcraft"), "{links}");
-    let app = all(&cli(&["app", "--port", "1", "slide.new"]));
+    // Bridge mode now takes the control token first (upstream); a token for no running app still
+    // reaches the "no app on this port" answer, which must name Nexus Slide.
+    let app = all(&cli(&["app", "--port", "1", "--control-token", &"0".repeat(64), "slide.new"]));
     assert!(app.contains("no Nexus Slide app on port 1") && app.contains("`nexus-slide --control 1`"), "{app}");
 }
