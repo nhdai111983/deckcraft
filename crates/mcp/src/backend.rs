@@ -61,7 +61,8 @@ impl Backend for Remote {
         if self.client.as_ref().is_none_or(|client| !client.is_usable()) {
             self.client = None;
             self.client = Some(
-                Self::connect_client(&self.addr, &self.token).map_err(|error| format!("Nexus Slide app at {} is not reachable: {error}", self.addr))?,
+                Self::connect_client(&self.addr, &self.token)
+                    .map_err(|error| format!("Nexus Slide app at {} is not reachable: {error}", self.addr))?,
             );
         }
         let client = self.client.as_mut().ok_or_else(|| format!("Nexus Slide app at {} is not connected", self.addr))?;

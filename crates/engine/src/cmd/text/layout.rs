@@ -1,7 +1,7 @@
 use super::caret::cell_on_slide;
 use super::{
-    Affine, Arc, AutoFit, Ctx, DocState, Paragraph, Point, Pos, Presentation, Rect, Result, Selection, Session, Shape, ShapeId, Target, TextBody,
-    TextSel, Value, ed, resolve, xfrm_of,
+    Affine, Arc, AutoFit, Ctx, DocState, Paragraph, Point, Pos, Presentation, Result, Selection, Session, ShapeId, Target, TextSel, Value, resolve,
+    xfrm_of,
 };
 
 /// Refit a shape after its text changed: remember the shrink-on-overflow scale the layout

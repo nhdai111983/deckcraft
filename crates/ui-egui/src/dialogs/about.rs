@@ -5,20 +5,21 @@ use serde_json::Value;
 
 use crate::SlideApp;
 
-/// Product information shared by every opening of About.
+/// Product information shared by every opening of About. NexusOffice: Nexus Slide's About, with the
+/// attribution to upstream in its text and no community links.
 fn about_info() -> AboutInfo {
+    use deckcraft_engine::nexus::{ABOUT_SUITE, ATTRIBUTION, COPYRIGHT, UPSTREAM_COPYRIGHT};
     AboutInfo::new(
         crate::flavor::app_name(),
-        concat!(
-            "Presentations and slide shows, rebuilt from scratch in pure Rust.\n",
-            "An open-source, clean-room project. Not affiliated with Microsoft."
+        format!(
+            "Presentations and slide shows, in pure Rust.\n{}\nAn open-source, clean-room project. Not affiliated with Microsoft.\n{}",
+            ABOUT_SUITE.0, ATTRIBUTION.0
         ),
         build_version(),
     )
-    .mark(AboutImage::svg(crate::flavor::app_name(), include_bytes!("../../../../assets/app-icon/deckcraft-mark.svg")))
-    .community(AboutLink::new("Join our community on Discord", links::DISCORD))
-    .links([AboutLink::new("getartcraft.com/apps/deckcraft", links::APP_PAGE), AboutLink::new("Source on GitHub", links::GITHUB)])
-    .built_with("MIT OR Apache-2.0 · © 2026 ArtCraft Team and the DeckCraft contributors")
+    .mark(AboutImage::svg(crate::flavor::app_name(), include_bytes!("../../../../nexus/assets/nexus-slide.svg")))
+    .links([AboutLink::new("Source on GitHub", links::GITHUB), AboutLink::new("Report a problem", links::ISSUES)])
+    .built_with(format!("{COPYRIGHT} · {UPSTREAM_COPYRIGHT}"))
 }
 
 /// "Version X.Y.Z", with the build of [`build_version`].

@@ -220,12 +220,10 @@ pub(super) fn about(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
             });
             Text::new(crate::dialogs::version_line()).shade(Shade::Muted).show(ui);
             Text::new("Open source under MIT OR Apache-2.0. Not affiliated with Microsoft.").shade(Shade::Muted).show(ui);
-            if task_row(ui, Icon::Help, "Credits", "Credits", "The people and models who built DeckCraft.", true) {
+            if task_row(ui, Icon::Help, "Credits", "Credits", "The people and models who built DeckCraft, which Nexus Slide is based on.", true) {
                 let _ = app.run("app.about", json!({}));
             }
-            for (label, url) in
-                [("Join our community on Discord", deckcraft_engine::links::DISCORD), ("Source on GitHub", deckcraft_engine::links::GITHUB)]
-            {
+            for (label, url) in [("Source on GitHub", deckcraft_engine::links::GITHUB), ("Report a problem", deckcraft_engine::links::ISSUES)] {
                 Link::new(label).url(url).show(ui);
             }
         });

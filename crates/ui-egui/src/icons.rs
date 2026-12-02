@@ -18,7 +18,8 @@ use egui::Color32;
 /// Accent blue.
 const BLUE: Color32 = Color32::from_rgb(0x2E, 0x6F, 0xD8);
 /// Accent orange.
-const ORANGE: Color32 = Color32::from_rgb(0xF2, 0x6B, 0x1D);
+/// Accent orange: Nexus Slide's Amber (600), not upstream's Office-like orange.
+const ORANGE: Color32 = Color32::from_rgb(0xD9, 0x77, 0x06);
 /// Accent green.
 const GREEN: Color32 = Color32::from_rgb(0x2E, 0xA3, 0x6F);
 /// Accent purple.
@@ -342,6 +343,10 @@ icons! {
     FitSmall => "fit-small",
     ZoomIn => "zoom-in",
     ZoomOut => "zoom-out",
+    /// NexusOffice WPS layout: the File (Tệp) button's three bars.
+    Hamburger => "hamburger",
+    /// NexusOffice WPS layout: the » that holds the ribbon tabs the top row has no room for.
+    ChevronDoubleRight => "chevron-double-right",
 }
 
 /// Registers the application's SVG documents once, before the first UI pass.
