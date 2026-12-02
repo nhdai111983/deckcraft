@@ -35,7 +35,7 @@ pub(crate) fn chart_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         });
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "chartData"})))
             .icon(Icon::EditData.id())
-            .label("Edit Data")
+            .label(craft::i18n::Word::plain("Edit Data"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });

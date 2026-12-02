@@ -66,10 +66,12 @@ fn edit_points_menu(app: &SlideApp, ui: &mut Ui, shape: &deckcraft_model::Shape)
                 .show(ui);
         }
         let t = app.session.tool.edit_segment_t.unwrap_or(0.5);
-        MenuItem::command(CommandRef::with_params("shape.addPoint", json!({"path": path, "segment": index, "t": t}))).label("Add Point").show(ui);
+        MenuItem::command(CommandRef::with_params("shape.addPoint", json!({"path": path, "segment": index, "t": t})))
+            .label(craft::i18n::Word::plain("Add Point"))
+            .show(ui);
         let closed = deckcraft_engine::cmd::points::closed_at(shape, path, index);
         MenuItem::command(CommandRef::with_params("shape.deleteSegment", json!({"path": path, "segment": index})))
-            .label("Delete Segment")
+            .label(craft::i18n::Word::plain("Delete Segment"))
             .enabled(closed == Some(true))
             .show(ui);
         // Segments are indexed by their end vertex; opening cuts at the other end.
@@ -87,7 +89,9 @@ fn edit_points_menu(app: &SlideApp, ui: &mut Ui, shape: &deckcraft_model::Shape)
                 .radio_mark(current == Some(kind))
                 .show(ui);
         }
-        MenuItem::command(CommandRef::with_params("shape.deletePoint", json!({"path": path, "index": index}))).label("Delete Point").show(ui);
+        MenuItem::command(CommandRef::with_params("shape.deletePoint", json!({"path": path, "index": index})))
+            .label(craft::i18n::Word::plain("Delete Point"))
+            .show(ui);
         let (label, id) = match deckcraft_engine::cmd::points::closed_at(shape, path, index) {
             Some(false) => ("Close Path", "shape.closePath"),
             _ => ("Open Path", "shape.openPath"),
@@ -95,7 +99,7 @@ fn edit_points_menu(app: &SlideApp, ui: &mut Ui, shape: &deckcraft_model::Shape)
         MenuItem::command(CommandRef::with_params(id, json!({"path": path, "index": index}))).label(label).show(ui);
         Divider::horizontal().show(ui);
     }
-    MenuItem::command(CommandRef::with_params("shape.editPoints", json!({"on": false}))).label("Exit Edit Points").show(ui);
+    MenuItem::command(CommandRef::with_params("shape.editPoints", json!({"on": false}))).label(craft::i18n::Word::plain("Exit Edit Points")).show(ui);
 }
 
 fn spelling_menu(app: &mut SlideApp, ui: &mut Ui, word: &MenuWord) {
@@ -117,7 +121,7 @@ fn spelling_menu(app: &mut SlideApp, ui: &mut Ui, word: &MenuWord) {
             .unwrap_or_else(|| " ".repeat(word.start - from));
         let cut = format!("{gap}{}", word.word);
         MenuItem::command(CommandRef::with_params("review.spellingChange", spelling_params(word, from, &cut, "")))
-            .label("Delete Repeated Word")
+            .label(craft::i18n::Word::plain("Delete Repeated Word"))
             .show(ui);
     } else if word.suggestions.is_empty() {
         MenuItem::heading("(no spelling suggestions)").show(ui);
@@ -131,7 +135,9 @@ fn spelling_menu(app: &mut SlideApp, ui: &mut Ui, word: &MenuWord) {
     if MenuItem::new(craft::i18n::Word::plain("Ignore All")).show(ui).ran {
         app.squiggles.ignore(&word.word);
     }
-    MenuItem::command(CommandRef::with_params("review.addToDictionary", json!({"word": word.word}))).label("Add to Dictionary").show(ui);
+    MenuItem::command(CommandRef::with_params("review.addToDictionary", json!({"word": word.word})))
+        .label(craft::i18n::Word::plain("Add to Dictionary"))
+        .show(ui);
     Divider::horizontal().show(ui);
 }
 
@@ -151,13 +157,13 @@ fn text_items(app: &mut SlideApp, ui: &mut Ui) {
         app.open_dialog("hyperlink", json!({}));
     }
     Divider::horizontal().show(ui);
-    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "format"}))).label("Format Shape…").show(ui);
+    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "format"}))).label(craft::i18n::Word::plain("Format Shape…")).show(ui);
 }
 
 fn shape_items(app: &mut SlideApp, ui: &mut Ui) {
-    MenuItem::command("text.edit").label("Edit Text").show(ui);
+    MenuItem::command("text.edit").label(craft::i18n::Word::plain("Edit Text")).show(ui);
     if app.session.active().is_some_and(|st| st.selection.shapes.len() == 1 && st.selected_shapes().iter().all(|shape| !shape.is_line())) {
-        MenuItem::command(CommandRef::with_params("shape.editPoints", json!({"on": true}))).label("Edit Points").show(ui);
+        MenuItem::command(CommandRef::with_params("shape.editPoints", json!({"on": true}))).label(craft::i18n::Word::plain("Edit Points")).show(ui);
     }
     for (label, id) in [("Font…", "format.fontDialog"), ("Paragraph…", "format.paragraphDialog")] {
         MenuItem::command(id).label(label).show(ui);
@@ -180,7 +186,7 @@ fn shape_items(app: &mut SlideApp, ui: &mut Ui) {
         .active()
         .is_some_and(|st| st.selected_shapes().iter().any(|shape| matches!(shape.kind, deckcraft_model::ShapeKind::Picture { .. })));
     if picture {
-        MenuItem::command("app.changePictureDialog").label("Change Picture…").show(ui);
+        MenuItem::command("app.changePictureDialog").label(craft::i18n::Word::plain("Change Picture…")).show(ui);
     }
     for (label, id) in [("Link…", "hyperlink"), ("Edit Alt Text…", "altText")] {
         if MenuItem::new(label).show(ui).ran {
@@ -190,7 +196,7 @@ fn shape_items(app: &mut SlideApp, ui: &mut Ui) {
     for (label, id) in [("Set as Default Shape", "shape.setDefault"), ("Size and Position…", "shape.sizePosition")] {
         MenuItem::command(id).label(label).show(ui);
     }
-    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "format"}))).label("Format Shape…").show(ui);
+    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "format"}))).label(craft::i18n::Word::plain("Format Shape…")).show(ui);
 }
 
 fn slide_items(app: &mut SlideApp, ui: &mut Ui) {
@@ -206,7 +212,7 @@ fn slide_items(app: &mut SlideApp, ui: &mut Ui) {
     });
     Menu::submenu_row(ui, "Grid and Guides", |ui, _| {
         MenuItem::command(CommandRef::with_params("view.guides", json!({"on": !app.ui.guides})))
-            .label("Guides")
+            .label(craft::i18n::Word::plain("Guides"))
             .check(app.ui.guides)
             .keep_open(true)
             .show(ui);
@@ -217,8 +223,10 @@ fn slide_items(app: &mut SlideApp, ui: &mut Ui) {
             }
         }
     });
-    MenuItem::command("slide.reset").label("Reset Slide").show(ui);
-    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "background"}))).label("Format Background…").show(ui);
+    MenuItem::command("slide.reset").label(craft::i18n::Word::plain("Reset Slide")).show(ui);
+    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "background"})))
+        .label(craft::i18n::Word::plain("Format Background…"))
+        .show(ui);
     if MenuItem::new(craft::i18n::Word::plain("New Comment")).show(ui).ran {
         app.open_dialog("comment", json!({}));
     }

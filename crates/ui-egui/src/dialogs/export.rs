@@ -68,7 +68,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &Context, _params: &Value) -> HostedPara
         Param::new("hidden", craft::i18n::Word::plain("Include hidden slides"), ParamKind::bool(false)).visible_when("fmt", "pdf"),
         Param::new("pngTransparent", craft::i18n::Word::plain("Transparent background"), ParamKind::bool(false))
             .visible_when_in("fmt", ["png", "pngAll"])
-            .tooltip("Leave the slide background out: only what is on the slide is drawn"),
+            .tooltip(craft::i18n::Word::plain("Leave the slide background out: only what is on the slide is drawn")),
         Param::new("gifSize", craft::i18n::Word::plain("Size:"), ParamKind::choice(sizes, Some("medium".into()))).visible_when("fmt", "gif"),
         Param::new(
             "gifWidth",

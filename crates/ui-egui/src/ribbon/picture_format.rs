@@ -94,7 +94,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             }
             Divider::horizontal().show(ui);
             if MenuItem::new(craft::i18n::Word::plain("Set Transparent Color"))
-                .tooltip("Click a colour in the picture to make it transparent")
+                .tooltip(craft::i18n::Word::plain("Click a colour in the picture to make it transparent"))
                 .show(ui)
                 .ran
             {
@@ -134,8 +134,8 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             }
         });
         Stack::new().show(ui, |ui, _| {
-            Button::command("app.changePictureDialog").icon(Icon::ChangePicture.id()).label("Change Picture").show(ui);
-            Button::command("picture.reset").icon(Icon::ResetPicture.id()).label("Reset Picture").show(ui);
+            Button::command("app.changePictureDialog").icon(Icon::ChangePicture.id()).label(craft::i18n::Word::plain("Change Picture")).show(ui);
+            Button::command("picture.reset").icon(Icon::ResetPicture.id()).label(craft::i18n::Word::plain("Reset Picture")).show(ui);
             let opener = Button::new(craft::i18n::Word::plain("Compress Pictures"))
                 .enabled(resolve(ui.ctx(), "picture.compress").enabled)
                 .icon(Icon::CompressPictures.id())
@@ -182,17 +182,17 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             CommandRef::with_params("shape.line", json!({"color": "#000000", "width": 1.0})),
             SplitMenu::Body(Box::new(|ui, cx| line_menu(app, ui, cx, border_key))),
         )
-        .label("Picture Border")
+        .label(craft::i18n::Word::plain("Picture Border"))
         .arrangement(Arrangement::Stacked)
         .icon(IconSpec::svg(Icon::QuickStyles.id()).with_mark(IconMark::weighted_bar(DataColor::from(Color32::BLACK), 3.5)))
         .show(ui);
         Button::command(CommandRef::with_params("picture.style", json!({"style": "none"})))
-            .label("Reset Style")
-            .tooltip("Remove the picture style")
+            .label(craft::i18n::Word::plain("Reset Style"))
+            .tooltip(craft::i18n::Word::plain("Remove the picture style"))
             .show(ui);
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "altText"})))
             .icon(Icon::AltText.id())
-            .label("Alt\nText")
+            .label(craft::i18n::Word::plain("Alt\nText"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
@@ -369,8 +369,8 @@ impl Default for CompressChoices {
 fn compress_options(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>) {
     let choices = cx.keep::<CompressChoices>();
     Text::new(craft::i18n::Word::plain("Compression options")).role(TypeRole::BodyStrong).show(ui);
-    Checkbox::new(Bind::bound(&mut choices.only_selected)).label("Apply only to this picture").show(ui);
-    Checkbox::new(Bind::bound(&mut choices.delete_cropped)).label("Delete cropped areas of pictures").show(ui);
+    Checkbox::new(Bind::bound(&mut choices.only_selected)).label(craft::i18n::Word::plain("Apply only to this picture")).show(ui);
+    Checkbox::new(Bind::bound(&mut choices.delete_cropped)).label(craft::i18n::Word::plain("Delete cropped areas of pictures")).show(ui);
     Divider::horizontal().show(ui);
     Text::new(craft::i18n::Word::plain("Resolution")).role(TypeRole::BodyStrong).show(ui);
     RadioGroup::new("Resolution", Bind::bound(&mut choices.ppi)).show(ui, |ui, _| {

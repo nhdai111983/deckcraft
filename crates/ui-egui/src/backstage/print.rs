@@ -116,8 +116,9 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
                         Select::new(craft::i18n::Word::plain("Print range"), Bind::bound(&mut bs.print_scope), &scopes).show(ui).value().is_some();
                 });
                 Field::new("Slides").show(ui, |ui, _| {
-                    let edit =
-                        TextField::new(craft::i18n::Word::plain("Slides"), Bind::bound(&mut bs.print_range)).placeholder("e.g. 1-3, 5").show(ui);
+                    let edit = TextField::new(craft::i18n::Word::plain("Slides"), Bind::bound(&mut bs.print_range))
+                        .placeholder(craft::i18n::Word::plain("e.g. 1-3, 5"))
+                        .show(ui);
                     if edit.value().is_some() {
                         bs.print_scope = if bs.print_range.trim().is_empty() { PrintScope::All } else { PrintScope::Custom };
                         range_changed = true;
@@ -140,8 +141,9 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
                         .show(ui);
                 });
             });
-            range_changed |= Checkbox::new(Bind::bound(&mut bs.print_hidden)).label("Print Hidden Slides").show(ui).value().is_some();
-            Checkbox::new(Bind::bound(&mut bs.print_frame)).label("Frame Slides").show(ui);
+            range_changed |=
+                Checkbox::new(Bind::bound(&mut bs.print_hidden)).label(craft::i18n::Word::plain("Print Hidden Slides")).show(ui).value().is_some();
+            Checkbox::new(Bind::bound(&mut bs.print_frame)).label(craft::i18n::Word::plain("Frame Slides")).show(ui);
             if Link::new(craft::i18n::Word::plain("Edit Header & Footer")).show(ui).clicked() {
                 let _ = app.run("app.dialog", json!({"id": "headerFooter"}));
             }
@@ -342,7 +344,7 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: 
                 Text::new(craft::i18n::Word::plain("• Keeps the layout, fonts and pictures")).show(ui);
                 Text::new(craft::i18n::Word::plain("• Opens on any device with a PDF viewer")).show(ui);
                 Text::new(craft::i18n::Word::plain("• The presentation keeps its own file")).show(ui);
-                Checkbox::new(Bind::bound(&mut bs.pdf_hidden)).label("Include hidden slides").show(ui);
+                Checkbox::new(Bind::bound(&mut bs.pdf_hidden)).label(craft::i18n::Word::plain("Include hidden slides")).show(ui);
                 if Button::new(craft::i18n::Word::plain("Create PDF")).icon(Icon::File.id()).arrangement(Arrangement::Stacked).show(ui).clicked() {
                     app.export_as("pdf", json!({"includeHidden": bs.pdf_hidden}));
                 }
@@ -381,8 +383,8 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: 
                 let png = matches!(bs.file_type, "png" | "pngAll");
                 if png {
                     Checkbox::new(Bind::bound(&mut bs.png_transparent))
-                        .label("Transparent background")
-                        .tooltip("Leave the slide background out: only what is on the slide is drawn")
+                        .label(craft::i18n::Word::plain("Transparent background"))
+                        .tooltip(craft::i18n::Word::plain("Leave the slide background out: only what is on the slide is drawn"))
                         .show(ui);
                 }
                 if Button::new(craft::i18n::Word::plain("Save As"))

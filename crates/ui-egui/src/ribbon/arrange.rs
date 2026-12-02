@@ -55,7 +55,7 @@ pub fn arrange_menu(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
     MenuItem::heading("Position Objects").show(ui);
     Menu::submenu_row(ui, "Align", |ui, cx| align_menu(app, ui, cx));
     Menu::submenu_row(ui, "Rotate", |ui, _| command_rows(ui, &ROTATE));
-    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "selection"}))).label("Selection Pane…").show(ui);
+    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "selection"}))).label(craft::i18n::Word::plain("Selection Pane…")).show(ui);
 }
 
 /// Shows alignment commands and the target choice retained for this selection.
@@ -126,7 +126,7 @@ pub(crate) fn arrange_group(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             }
         }
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "selection"})))
-            .label("Selection Pane")
+            .label(craft::i18n::Word::plain("Selection Pane"))
             .icon(Icon::SelectionPane.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);

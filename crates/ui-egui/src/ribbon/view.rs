@@ -39,11 +39,15 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     row.group(RibbonGroup::new("show", "Show", Icon::Gridlines.id().into()), |ui| {
         Stack::new().show(ui, |ui, _| {
-            Checkbox::new(Bind::given(app.ui.ruler)).command("view.ruler").label("Ruler").show(ui);
-            Checkbox::new(Bind::given(app.ui.gridlines)).command("view.gridlines").label("Gridlines").show(ui);
-            Checkbox::new(Bind::given(app.ui.guides)).command("view.guides").label("Guides").show(ui);
+            Checkbox::new(Bind::given(app.ui.ruler)).command("view.ruler").label(craft::i18n::Word::plain("Ruler")).show(ui);
+            Checkbox::new(Bind::given(app.ui.gridlines)).command("view.gridlines").label(craft::i18n::Word::plain("Gridlines")).show(ui);
+            Checkbox::new(Bind::given(app.ui.guides)).command("view.guides").label(craft::i18n::Word::plain("Guides")).show(ui);
         });
-        Button::command("view.gridOptions").label("Grid Options").icon(Icon::Gridlines.id()).arrangement(Arrangement::Stacked).show(ui);
+        Button::command("view.gridOptions")
+            .label(craft::i18n::Word::plain("Grid Options"))
+            .icon(Icon::Gridlines.id())
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
         ToggleButton::command("view.notes").icon(Icon::Notes.id()).arrangement(Arrangement::Stacked).show(ui);
     });
     row.group(RibbonGroup::new("zoom", "Zoom", Icon::ZoomGlass.id().into()), |ui| {
@@ -51,7 +55,7 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             [400, 200, 150, 100, 75, 66, 50, 33].into_iter().map(|pct| Entry::new(Some(pct), format!("{pct}%"))).collect();
         entries.push(Entry::new(None, "Fit"));
         let picked = SplitButton::command("view.zoomDialog", SplitMenu::Entries(&entries))
-            .label("Zoom")
+            .label(craft::i18n::Word::plain("Zoom"))
             .arrow_label("Zoom options")
             .icon(Icon::ZoomGlass.id())
             .arrangement(Arrangement::Stacked)
@@ -66,7 +70,11 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 }
             }
         }
-        Button::command("view.fit").label("Fit to Window").icon(Icon::FitToWindow.id()).arrangement(Arrangement::Stacked).show(ui);
+        Button::command("view.fit")
+            .label(craft::i18n::Word::plain("Fit to Window"))
+            .icon(Icon::FitToWindow.id())
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
     });
     row.group(RibbonGroup::new("window", "Window", Icon::NewWindow.id().into()), |ui| {
         ToggleButton::command("view.newWindow")

@@ -108,7 +108,7 @@ pub(crate) fn table_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                     }
                 })),
             )
-            .label("Shading")
+            .label(craft::i18n::Word::plain("Shading"))
             .icon(IconSpec::svg(Icon::Shading.id()).with_mark(IconMark::bar(DataColor::from(accent))))
             .icon_only()
             .show(ui);
@@ -272,8 +272,8 @@ pub(crate) fn table_layout(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     row.group(RibbonGroup::new("table.distribute", "Cell Size", Icon::DistributeV.id().into()), |ui| {
         Stack::new().show(ui, |ui, _| {
-            Button::command("table.distributeRows").icon(Icon::DistributeV.id()).label("Distribute Rows").show(ui);
-            Button::command("table.distributeColumns").icon(Icon::DistributeH.id()).label("Distribute Columns").show(ui);
+            Button::command("table.distributeRows").icon(Icon::DistributeV.id()).label(craft::i18n::Word::plain("Distribute Rows")).show(ui);
+            Button::command("table.distributeColumns").icon(Icon::DistributeH.id()).label(craft::i18n::Word::plain("Distribute Columns")).show(ui);
         });
     });
     row.group(RibbonGroup::new("table.alignment", "Alignment", Icon::AlignLeft.id().into()), |ui| {

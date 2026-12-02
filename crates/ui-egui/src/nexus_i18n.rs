@@ -91,3 +91,26 @@ pub(crate) fn vietnamese_new_documents(session: &mut deckcraft_engine::Session) 
         session.new_language = Some(LANGUAGE.to_owned());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every row of the fork's catalog parses: a bad row (a lost placeholder, a stray tab) would
+    /// silently show English.
+    #[test]
+    fn the_vietnamese_catalog_has_no_bad_rows() {
+        let problems: Vec<String> = catalogs().check_all().into_iter().filter(|p| p.starts_with("vi/app")).collect();
+        assert!(problems.is_empty(), "{problems:#?}");
+    }
+
+    /// The interface is Vietnamese unless English is chosen, and a label the catalog has reads in
+    /// Vietnamese while one it lacks stays English.
+    #[test]
+    fn labels_read_in_vietnamese_by_default() {
+        let i18n = catalogs();
+        assert_ne!(i18n.t(lang_for(None), "Insert"), "Insert");
+        assert_eq!(i18n.t(lang_for(Some("en")), "Insert"), "Insert");
+        assert_eq!(vi("No such label, only for this test"), "No such label, only for this test");
+    }
+}

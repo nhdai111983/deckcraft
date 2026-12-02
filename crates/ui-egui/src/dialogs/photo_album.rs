@@ -150,7 +150,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                         let can_pick = Host::of(ui).files().can_pick();
                         let add = Button::new(craft::i18n::Word::plain("Add Pictures…"))
                             .enabled(can_pick)
-                            .tooltip("Pass pictures to insert.photoAlbum")
+                            .tooltip(craft::i18n::Word::plain("Pass pictures to insert.photoAlbum"))
                             .show(ui);
                         if clicked(&add) {
                             context.request_action("addPictures");

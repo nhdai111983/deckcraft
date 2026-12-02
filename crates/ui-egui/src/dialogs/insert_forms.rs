@@ -48,7 +48,12 @@ pub(crate) mod comment {
             "comment",
             "New Comment",
             DialogFields::new(),
-            vec![Param::new("text", craft::i18n::Word::plain("Comment"), ParamKind::text("")).multiline(4).hint("Comment").full_width()],
+            vec![
+                Param::new("text", craft::i18n::Word::plain("Comment"), ParamKind::text(""))
+                    .multiline(4)
+                    .hint(craft::i18n::Word::plain("Comment"))
+                    .full_width(),
+            ],
             "Post",
         )
     }
@@ -82,7 +87,11 @@ pub(crate) mod outline {
                     "Paste or type an outline. Unindented lines become slide titles; tab-indented lines become bullets.",
                 )
                 .full_width(),
-                Param::new("text", craft::i18n::Word::plain("Outline"), ParamKind::text("")).multiline(10).mono().hint("Outline").full_width(),
+                Param::new("text", craft::i18n::Word::plain("Outline"), ParamKind::text(""))
+                    .multiline(10)
+                    .mono()
+                    .hint(craft::i18n::Word::plain("Outline"))
+                    .full_width(),
             ],
             "Insert",
         )
@@ -176,7 +185,7 @@ pub(crate) mod equation {
             DialogFields::new(),
             vec![
                 Param::read_only_text("note", "", "Type an equation in linear form (e.g. a^2+b^2=c^2, x=(-b±√(b^2-4ac))/2a).").full_width(),
-                Param::new("eq", craft::i18n::Word::plain("Equation"), ParamKind::text("")).hint("Equation").full_width(),
+                Param::new("eq", craft::i18n::Word::plain("Equation"), ParamKind::text("")).hint(craft::i18n::Word::plain("Equation")).full_width(),
             ],
             "Insert",
         )
@@ -235,7 +244,7 @@ pub(crate) mod smartart {
                 kind,
                 Param::new("text", craft::i18n::Word::plain("Diagram items"), ParamKind::text("Plan\nBuild\nLaunch"))
                     .multiline(5)
-                    .hint("Diagram items")
+                    .hint(craft::i18n::Word::plain("Diagram items"))
                     .full_width(),
             ],
             "Insert",

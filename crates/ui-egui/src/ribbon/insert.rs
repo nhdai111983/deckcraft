@@ -25,7 +25,7 @@ fn photo_album_button(app: &mut SlideApp, ui: &mut Ui) {
         Entry::new("insert.photoAlbumEdit", "Edit Photo Album…").enabled(commands::resolve(ui.ctx(), "insert.photoAlbumEdit").enabled),
     ];
     let picked = SplitButton::command("insert.photoAlbum", SplitMenu::Entries(&entries))
-        .label("Photo Album")
+        .label(craft::i18n::Word::plain("Photo Album"))
         .icon(Icon::Picture.id())
         .arrangement(Arrangement::Stacked)
         .arrow_label("Photo Album options")
@@ -61,12 +61,16 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 cx.request_close();
             }
             MenuItem::command(states::tool_ref(&ToolKind::Shape { preset: deckcraft_engine::tools::DRAW_TABLE.into() }, false))
-                .label("Draw Table")
+                .label(craft::i18n::Word::plain("Draw Table"))
                 .show(ui);
         });
     });
     row.group(RibbonGroup::new("pictures", "Images", Icon::Picture.id().into()), |ui| {
-        Button::command("app.insertPictureDialog").label("Pictures").icon(Icon::Picture.id()).arrangement(Arrangement::Stacked).show(ui);
+        Button::command("app.insertPictureDialog")
+            .label(craft::i18n::Word::plain("Pictures"))
+            .icon(Icon::Picture.id())
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
         photo_album_button(app, ui);
         Button::new(craft::i18n::Word::plain("Screenshot"))
             .icon(Icon::Screenshot.id())
@@ -99,7 +103,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             icons_popup(app, ui, cx);
         });
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "smartart"})))
-            .label("Diagram")
+            .label(craft::i18n::Word::plain("Diagram"))
             .icon(Icon::SmartArt.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
@@ -131,7 +135,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             zoom_menu(app, ui, cx);
         });
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "hyperlink"})))
-            .label("Link")
+            .label(craft::i18n::Word::plain("Link"))
             .icon(Icon::Link.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
@@ -157,7 +161,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     row.group(RibbonGroup::new("comments", "Comments", Icon::Comment.id().into()), |ui| {
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "comment"})))
-            .label("Comment")
+            .label(craft::i18n::Word::plain("Comment"))
             .icon(Icon::Comment.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
@@ -165,7 +169,7 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("text", "Text", Icon::TextBox.id().into()), |ui| {
         Button::command("insert.textBox").icon(Icon::TextBox.id()).arrangement(Arrangement::Stacked).show(ui);
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "headerFooter"})))
-            .label("Header & Footer")
+            .label(craft::i18n::Word::plain("Header & Footer"))
             .icon(Icon::HeaderFooter.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
@@ -194,8 +198,16 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         }
     });
     row.group(RibbonGroup::new("media", "Media", Icon::Video.id().into()), |ui| {
-        Button::command("app.insertVideoDialog").label("Video").icon(Icon::Video.id()).arrangement(Arrangement::Stacked).show(ui);
-        Button::command("app.insertAudioDialog").label("Audio").icon(Icon::Audio.id()).arrangement(Arrangement::Stacked).show(ui);
+        Button::command("app.insertVideoDialog")
+            .label(craft::i18n::Word::plain("Video"))
+            .icon(Icon::Video.id())
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
+        Button::command("app.insertAudioDialog")
+            .label(craft::i18n::Word::plain("Audio"))
+            .icon(Icon::Audio.id())
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
     });
 }
 

@@ -36,7 +36,7 @@ pub(super) fn smartart(app: &mut SlideApp, ui: &mut Ui) {
                         Text::new(craft::i18n::Word::plain("•")).show(ui);
                         let mut field = TextField::new(craft::i18n::Word::plain("Diagram text"), Bind::given(node.text.clone()))
                             .id_salt((gid.0, i))
-                            .placeholder("Diagram text")
+                            .placeholder(craft::i18n::Word::plain("Diagram text"))
                             .sizing(Sizing::FillWidth)
                             .submits()
                             .tab_reports()

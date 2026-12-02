@@ -24,7 +24,7 @@ pub(crate) fn playback(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .show(ui);
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "trim"})))
             .icon(Icon::TrimMedia.id())
-            .label("Trim")
+            .label(craft::i18n::Word::plain("Trim"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });

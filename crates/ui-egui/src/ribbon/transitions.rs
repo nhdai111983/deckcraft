@@ -36,7 +36,7 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         let output = ToggleButton::new(craft::i18n::Word::plain("Preview"), Bind::given(playing))
             .icon(Icon::Preview.id())
             .arrangement(Arrangement::Stacked)
-            .tooltip("Play this slide's transition")
+            .tooltip(craft::i18n::Word::plain("Play this slide's transition"))
             .show(ui);
         // PLAN: ToggleButtonOutput exposes activation through clicks; EditResponse has no clicked method.
         if output.clicks > 0 {
@@ -159,7 +159,11 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         Stack::new().show(ui, |ui, _| timing(app, ui, cur.as_ref()));
     });
     row.group(RibbonGroup::new("apply", "Apply To All", Icon::ApplyToAll.id().into()), |ui| {
-        Button::command("transition.applyAll").label("Apply\nTo All").icon(Icon::ApplyToAll.id()).arrangement(Arrangement::Stacked).show(ui);
+        Button::command("transition.applyAll")
+            .label(craft::i18n::Word::plain("Apply\nTo All"))
+            .icon(Icon::ApplyToAll.id())
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
     });
 }
 
@@ -183,13 +187,13 @@ fn timing(app: &mut SlideApp, ui: &mut Ui, cur: Option<&deckcraft_model::Transit
         let _ = app.run("transition.timing", json!({"duration": (seconds * 1000.0).round() as u64}));
     }
     let click = cur.is_none_or(|t| t.advance_on_click);
-    let output = Checkbox::new(Bind::given(click)).label("On Mouse Click").show(ui);
+    let output = Checkbox::new(Bind::given(click)).label(craft::i18n::Word::plain("On Mouse Click")).show(ui);
     if let Some(click) = output.events.committed() {
         let _ = app.run("transition.timing", json!({"onClick": click}));
     }
     ui.horizontal(|ui| {
         let after = cur.and_then(|t| t.advance_after_ms);
-        let output = Checkbox::new(Bind::given(after.is_some())).label("After:").show(ui);
+        let output = Checkbox::new(Bind::given(after.is_some())).label(craft::i18n::Word::plain("After:")).show(ui);
         if let Some(on) = output.events.committed() {
             let _ = app.run("transition.timing", json!({"after": if *on { json!(after.unwrap_or(0)) } else { Value::Null }}));
         }

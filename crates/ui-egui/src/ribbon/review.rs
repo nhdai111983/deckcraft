@@ -11,15 +11,19 @@ pub(crate) fn review(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("review.proofing", "Proofing", Icon::Spelling.id().into()), |ui| {
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "spelling"})))
             .icon(Icon::Spelling.id())
-            .label("Spelling")
+            .label(craft::i18n::Word::plain("Spelling"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
-        Button::command("review.thesaurusPane").icon(Icon::Thesaurus.id()).label("Thesaurus").arrangement(Arrangement::Stacked).show(ui);
+        Button::command("review.thesaurusPane")
+            .icon(Icon::Thesaurus.id())
+            .label(craft::i18n::Word::plain("Thesaurus"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
     });
     row.group(RibbonGroup::new("review.accessibility", "Accessibility", Icon::Accessibility.id().into()), |ui| {
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "accessibility"})))
             .icon(Icon::Accessibility.id())
-            .label("Check Accessibility")
+            .label(craft::i18n::Word::plain("Check Accessibility"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
@@ -32,20 +36,29 @@ pub(crate) fn review(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .show(ui);
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "language"})))
             .icon(Icon::Language.id())
-            .label("Language")
+            .label(craft::i18n::Word::plain("Language"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
     row.group(RibbonGroup::new("review.compare", "Compare", Icon::Compare.id().into()), |ui| {
-        Button::command("app.compareDialog").icon(Icon::Compare.id()).label("Compare").arrangement(Arrangement::Stacked).show(ui);
+        Button::command("app.compareDialog")
+            .icon(Icon::Compare.id())
+            .label(craft::i18n::Word::plain("Compare"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
         let comparing = commands::resolve(ui.ctx(), "review.endCompare").enabled;
         Button::command(CommandRef::with_params("review.accept", json!({"all": true})))
             .icon(Icon::Check.id())
-            .label("Accept All")
+            .label(craft::i18n::Word::plain("Accept All"))
             .enabled(comparing)
             .arrangement(Arrangement::Stacked)
             .show(ui);
-        if Button::command("review.endCompare").icon(Icon::Close.id()).label("End Review").arrangement(Arrangement::Stacked).show(ui).clicked()
+        if Button::command("review.endCompare")
+            .icon(Icon::Close.id())
+            .label(craft::i18n::Word::plain("End Review"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui)
+            .clicked()
             && app.ui.pane.as_deref() == Some("revisions")
         {
             // The pane close follows End Review in the bound command's dispatch queue.
@@ -55,7 +68,7 @@ pub(crate) fn review(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("review.comments", "Comments", Icon::ShowComments.id().into()), |ui| {
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "comment"})))
             .icon(Icon::NewComment.id())
-            .label("New Comment")
+            .label(craft::i18n::Word::plain("New Comment"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
         Stack::new().show(ui, |ui, _| {
@@ -63,13 +76,23 @@ pub(crate) fn review(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 Some((slide, index)) if app.session.active().is_some_and(|d| d.selection.slide == slide) => json!({"slide": slide, "index": index}),
                 _ => json!({}),
             };
-            Button::command(CommandRef::with_params("comment.prev", params.clone())).icon(Icon::PrevComment.id()).label("Previous").show(ui);
-            Button::command(CommandRef::with_params("comment.next", params)).icon(Icon::NextComment.id()).label("Next").show(ui);
+            Button::command(CommandRef::with_params("comment.prev", params.clone()))
+                .icon(Icon::PrevComment.id())
+                .label(craft::i18n::Word::plain("Previous"))
+                .show(ui);
+            Button::command(CommandRef::with_params("comment.next", params))
+                .icon(Icon::NextComment.id())
+                .label(craft::i18n::Word::plain("Next"))
+                .show(ui);
         });
-        Button::command("comment.delete").icon(Icon::DeleteComment.id()).label("Delete").arrangement(Arrangement::Stacked).show(ui);
+        Button::command("comment.delete")
+            .icon(Icon::DeleteComment.id())
+            .label(craft::i18n::Word::plain("Delete"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
         ToggleButton::command(CommandRef::with_params("view.pane", json!({"pane": "comments", "toggle": true})))
             .icon(Icon::ShowComments.id())
-            .label("Show Comments")
+            .label(craft::i18n::Word::plain("Show Comments"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });

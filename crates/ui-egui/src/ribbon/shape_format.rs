@@ -96,7 +96,11 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 let _ = app.run("tool.set", json!({"kind": "shape", "preset": preset}));
             }
         });
-        Button::command("insert.textBox").icon(Icon::TextBox.id()).label("Text Box").arrangement(Arrangement::Stacked).show(ui);
+        Button::command("insert.textBox")
+            .icon(Icon::TextBox.id())
+            .label(craft::i18n::Word::plain("Text Box"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
         let response = Button::new(craft::i18n::Word::plain("Edit Shape"))
             .icon(Icon::EditShape.id())
             .arrangement(Arrangement::Stacked)
@@ -110,7 +114,9 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 let _ = app.run("shape.change", json!({"preset": preset}));
             }
             Divider::horizontal().show(ui);
-            MenuItem::command(CommandRef::with_params("shape.editPoints", json!({"on": true}))).label("Edit Points").show(ui);
+            MenuItem::command(CommandRef::with_params("shape.editPoints", json!({"on": true})))
+                .label(craft::i18n::Word::plain("Edit Points"))
+                .show(ui);
             Divider::horizontal().show(ui);
             smooth_corners_row(app, ui);
         });
@@ -145,11 +151,13 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                     if let Some(pick) = color_menu(app, ui, cx, "ribbon.shapeFormat.shapeFill", Some("No Fill")) {
                         apply_fill(app, pick);
                     }
-                    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "format", "tab": "fill"}))).label("Gradient…").show(ui);
+                    MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "format", "tab": "fill"})))
+                        .label(craft::i18n::Word::plain("Gradient…"))
+                        .show(ui);
                 })),
             )
             .icon(Icon::ShapeFill.id())
-            .label("Shape Fill")
+            .label(craft::i18n::Word::plain("Shape Fill"))
             .arrow_label("Shape Fill options")
             .show(ui);
             let command = CommandRef::with_params("shape.line", json!({"color": app.last_outline.clone()}));
@@ -160,7 +168,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 })),
             )
             .icon(Icon::ShapeOutline.id())
-            .label("Shape Outline")
+            .label(craft::i18n::Word::plain("Shape Outline"))
             .arrow_label("Shape Outline options")
             .show(ui);
             let response = Button::new(craft::i18n::Word::plain("Shape Effects"))
@@ -207,7 +215,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .popup(PopupKind::Menu)
                 .show(ui);
             Menu::new("Text Effects").opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
-                MenuItem::command("format.textShadow").label("Shadow").show(ui);
+                MenuItem::command("format.textShadow").label(craft::i18n::Word::plain("Shadow")).show(ui);
                 Divider::horizontal().show(ui);
                 MenuItem::heading("Transform").show(ui);
                 let follow: Vec<_> =
@@ -225,7 +233,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("shapeFormat.accessibility", "Accessibility", Icon::AltText.id().into()), |ui| {
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "altText"})))
             .icon(Icon::AltText.id())
-            .label("Alt Text")
+            .label(craft::i18n::Word::plain("Alt Text"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
@@ -234,7 +242,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("shapeFormat.format", "Format", Icon::FormatBackground.id().into()), |ui| {
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "format"})))
             .icon(Icon::FormatBackground.id())
-            .label("Format Pane")
+            .label(craft::i18n::Word::plain("Format Pane"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });

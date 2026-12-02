@@ -29,9 +29,9 @@ pub(crate) fn smartart_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("diagram.create", "Create Graphic", Icon::SmartArt.id().into()), |ui| {
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "smartart", "toggle": true})))
             .icon(Icon::SmartArt.id())
-            .label("Text Pane")
+            .label(craft::i18n::Word::plain("Text Pane"))
             .arrangement(Arrangement::Stacked)
-            .tooltip("Type and organise the diagram's text")
+            .tooltip(craft::i18n::Word::plain("Type and organise the diagram's text"))
             .show(ui);
         Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
             // Insert Picture stands on Add Shape's row, after it.
@@ -43,9 +43,9 @@ pub(crate) fn smartart_design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                     .show(ui);
                 Button::command(CommandRef::with_params("app.smartArtPictureDialog", json!({"id": gid, "index": at})))
                     .icon(Icon::Picture.id())
-                    .label("Insert Picture")
+                    .label(craft::i18n::Word::plain("Insert Picture"))
                     .enabled(kind.starts_with("picture") && n > 0)
-                    .tooltip("Put a picture in the selected node's picture placeholder")
+                    .tooltip(craft::i18n::Word::plain("Put a picture in the selected node's picture placeholder"))
                     .show(ui);
                 opener
             });

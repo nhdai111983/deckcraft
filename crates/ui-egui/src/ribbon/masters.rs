@@ -26,11 +26,19 @@ fn master_checks(app: &SlideApp) -> (bool, bool, bool) {
 pub(crate) fn slide_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     let (preserve, title, footers) = master_checks(app);
     row.group(RibbonGroup::new("master.layouts", "Edit Master", Icon::NewSlide.id().into()), |ui| {
-        Button::command("master.insertLayout").icon(Icon::NewSlide.id()).label("Insert Layout").arrangement(Arrangement::Stacked).show(ui);
-        Button::command("master.deleteLayout").icon(Icon::DeleteSlide.id()).label("Delete").arrangement(Arrangement::Stacked).show(ui);
+        Button::command("master.insertLayout")
+            .icon(Icon::NewSlide.id())
+            .label(craft::i18n::Word::plain("Insert Layout"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
+        Button::command("master.deleteLayout")
+            .icon(Icon::DeleteSlide.id())
+            .label(craft::i18n::Word::plain("Delete"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "renameLayout"})))
             .icon(Icon::Layout.id())
-            .label("Rename")
+            .label(craft::i18n::Word::plain("Rename"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
@@ -76,18 +84,22 @@ pub(crate) fn slide_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 }
             }
             Divider::horizontal().show(ui);
-            if MenuItem::command("app.browseThemeDialog").label("Browse for Themes…").show(ui).ran {
+            if MenuItem::command("app.browseThemeDialog").label(craft::i18n::Word::plain("Browse for Themes…")).show(ui).ran {
                 cx.request_close();
             }
         });
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "background"})))
             .icon(Icon::FormatBackground.id())
-            .label("Background Styles")
+            .label(craft::i18n::Word::plain("Background Styles"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
     row.group(RibbonGroup::new("master.close", "Close", Icon::Close.id().into()), |ui| {
-        Button::command("view.closeMaster").icon(Icon::Close.id()).label("Close Master View").arrangement(Arrangement::Stacked).show(ui);
+        Button::command("view.closeMaster")
+            .icon(Icon::Close.id())
+            .label(craft::i18n::Word::plain("Close Master View"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
     });
 }
 
@@ -116,12 +128,16 @@ pub(crate) fn notes_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("notes.background", "Background", Icon::FormatBackground.id().into()), |ui| {
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "background"})))
             .icon(Icon::FormatBackground.id())
-            .label("Background Styles")
+            .label(craft::i18n::Word::plain("Background Styles"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
     row.group(RibbonGroup::new("notes.close", "Close", Icon::Close.id().into()), |ui| {
-        Button::command("view.closeMaster").icon(Icon::Close.id()).label("Close Master View").arrangement(Arrangement::Stacked).show(ui);
+        Button::command("view.closeMaster")
+            .icon(Icon::Close.id())
+            .label(craft::i18n::Word::plain("Close Master View"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
     });
 }
 
@@ -169,11 +185,15 @@ pub(crate) fn handout_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("handout.background", "Background", Icon::FormatBackground.id().into()), |ui| {
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "background"})))
             .icon(Icon::FormatBackground.id())
-            .label("Background Styles")
+            .label(craft::i18n::Word::plain("Background Styles"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
     row.group(RibbonGroup::new("handout.close", "Close", Icon::Close.id().into()), |ui| {
-        Button::command("view.closeMaster").icon(Icon::Close.id()).label("Close Master View").arrangement(Arrangement::Stacked).show(ui);
+        Button::command("view.closeMaster")
+            .icon(Icon::Close.id())
+            .label(craft::i18n::Word::plain("Close Master View"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui);
     });
 }

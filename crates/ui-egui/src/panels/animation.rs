@@ -142,7 +142,7 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
                 let axis = RangeSlider::new(Bind::given((Mixed::Same(0.0), Mixed::Same(f64::from(seconds)))), range.clone())
                     .form(RangeSliderForm::Axis)
                     .marks_labelled((0..=seconds).step_by(every as usize).map(|s| (f64::from(s), format!("{s}s"))))
-                    .label("Seconds");
+                    .label(craft::i18n::Word::plain("Seconds"));
                 return row.node(false).cell_field(TIMING, axis, |_| {});
             }
             let a = &anims[i];
@@ -170,7 +170,7 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
                 });
             }
             if a.repeat == u32::MAX {
-                row = row.cell_field(REPEAT, DisplayIcon::new(IconSpec::svg(Icon::Loop.id())).label("Repeat"), |_| {});
+                row = row.cell_field(REPEAT, DisplayIcon::new(IconSpec::svg(Icon::Loop.id())).label(craft::i18n::Word::plain("Repeat")), |_| {});
             }
             row
         });

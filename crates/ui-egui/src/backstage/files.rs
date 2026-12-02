@@ -216,7 +216,9 @@ pub(super) fn home(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &m
         .max_recent(8)
         .empty(empty)
         .controls(|ui, _| {
-            let _ = TextField::search("Search for a file", Bind::bound(&mut bs.query)).placeholder("Search for a file").show(ui);
+            let _ = TextField::search("Search for a file", Bind::bound(&mut bs.query))
+                .placeholder(craft::i18n::Word::plain("Search for a file"))
+                .show(ui);
         })
         .show(ui);
     recent_actions(app, shown.actions);
@@ -229,7 +231,9 @@ pub(super) fn home(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &m
 pub(super) fn new_page(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &mut Backstage) {
     show_tiles(app, ui, "Blank presentation", &[NewTile::blank()], BLANK_ZOOM);
     let _ = Divider::horizontal().show(ui);
-    let _ = TextField::search("Search for themes and templates", Bind::bound(&mut bs.query)).placeholder("Search for themes and templates").show(ui);
+    let _ = TextField::search("Search for themes and templates", Bind::bound(&mut bs.query))
+        .placeholder(craft::i18n::Word::plain("Search for themes and templates"))
+        .show(ui);
     let themes = theme_tiles(&bs.query, usize::MAX, false);
     let templates = template_tiles(&bs.query, usize::MAX);
     show_tiles(app, ui, "Themes", &themes, THEME_ZOOM);
@@ -298,7 +302,7 @@ pub(super) fn open_page(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, b
             Row::new().show(ui, |ui, _| {
                 Stack::new().least_width(LeastWidth::Palette).show(ui, |ui, _| {
                     let _ = TextField::search("Search for a file", Bind::bound(&mut bs.query))
-                        .placeholder("Search for a file")
+                        .placeholder(craft::i18n::Word::plain("Search for a file"))
                         .sizing(Sizing::FillWidth)
                         .show(ui);
                 });

@@ -26,10 +26,10 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     row.group(RibbonGroup::new("preview", "Preview", Icon::Preview.id().into()), |ui| {
         ToggleButton::command("animation.preview")
-            .label("Preview")
+            .label(craft::i18n::Word::plain("Preview"))
             .icon(Icon::Preview.id())
             .arrangement(Arrangement::Stacked)
-            .tooltip("Play this slide's animations on the canvas")
+            .tooltip(craft::i18n::Word::plain("Play this slide's animations on the canvas"))
             .show(ui);
     });
     row.group(RibbonGroup::new("animations", "Animation", Icon::AnimEntrance.id().into()), |ui| {
@@ -144,7 +144,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 }
             });
             Button::command(CommandRef::with_params("view.pane", json!({"pane": "animation"})))
-                .label("Animation\nPane")
+                .label(craft::i18n::Word::plain("Animation\nPane"))
                 .icon(Icon::AnimationPane.id())
                 .arrangement(Arrangement::Stacked)
                 .show(ui);

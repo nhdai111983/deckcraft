@@ -52,7 +52,7 @@ pub(crate) fn design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             let _ = app.run("design.theme", json!({"name": name}));
         }
         // PLAN: plan error: design.browseTheme requires import data; the picker command is app.browseThemeDialog.
-        Button::command("app.browseThemeDialog").label("Browse for Themes…").icon(Icon::Themes.id()).show(ui);
+        Button::command("app.browseThemeDialog").label(craft::i18n::Word::plain("Browse for Themes…")).icon(Icon::Themes.id()).show(ui);
     });
     if let Some(th) = app.session.active().and_then(|d| d.doc.masters.first().map(|m| m.theme.clone())) {
         let variants = deckcraft_model::theme::theme_variants(&th);
@@ -192,7 +192,7 @@ pub(crate) fn design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 }
             });
             Button::command(CommandRef::with_params("view.pane", json!({"pane": "background"})))
-                .label("Format\nBackground")
+                .label(craft::i18n::Word::plain("Format\nBackground"))
                 .icon(Icon::FormatBackground.id())
                 .arrangement(Arrangement::Stacked)
                 .show(ui);
@@ -200,7 +200,7 @@ pub(crate) fn design(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     row.group(RibbonGroup::new("designer", "Design Ideas", Icon::DesignIdeas.id().into()), |ui| {
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "designer"})))
-            .label("Design\nIdeas")
+            .label(craft::i18n::Word::plain("Design\nIdeas"))
             .icon(Icon::DesignIdeas.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
