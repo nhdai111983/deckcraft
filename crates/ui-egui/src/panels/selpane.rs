@@ -146,7 +146,7 @@ fn toolbar(ui: &mut Ui, has_selection: bool, commands: &mut Vec<Command>) {
             for (icon, label, command) in
                 [(Icon::ChevronUp, "Bring Forward", "arrange.bringForward"), (Icon::ChevronDown, "Send Backward", "arrange.sendBackward")]
             {
-                if IconButton::new(icon.id()).label(label).enabled(has_selection).show(ui).clicked() {
+                if IconButton::new(icon.id()).label(crate::nexus_i18n::tr(label)).enabled(has_selection).show(ui).clicked() {
                     trailing.push((command, json!({})));
                 }
             }
@@ -173,7 +173,7 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
     let mut commands = Vec::new();
     toolbar(ui, !selected.is_empty(), &mut commands);
     let source = Shown { rows: &rows, collapsed: &app.selpane.collapsed };
-    let out = List::new("Selection")
+    let out = List::new(craft::i18n::Word::plain("Selection"))
         .id(list_id(uid))
         .tree(true)
         .selection(Bind::given(selection))
@@ -289,12 +289,12 @@ fn click(state: &mut State, rows: &[Row], change: &SelectionChange<u32>, shift: 
 
 fn context_menu(ui: &mut Ui, response: &egui::Response, uid: u64, row: &Row, commands: &mut Vec<Command>) {
     let entries = [
-        Entry::new("arrange.bringToFront", "Bring to Front"),
-        Entry::new("arrange.bringForward", "Bring Forward"),
-        Entry::new("arrange.sendBackward", "Send Backward"),
-        Entry::new("arrange.sendToBack", "Send to Back"),
+        Entry::new("arrange.bringToFront", craft::i18n::Word::plain("Bring to Front")),
+        Entry::new("arrange.bringForward", craft::i18n::Word::plain("Bring Forward")),
+        Entry::new("arrange.sendBackward", craft::i18n::Word::plain("Send Backward")),
+        Entry::new("arrange.sendToBack", craft::i18n::Word::plain("Send to Back")),
         Entry::separator(),
-        Entry::new("rename", "Rename"),
+        Entry::new("rename", craft::i18n::Word::plain("Rename")),
         Entry::new("shape.visible", if row.hidden { "Show" } else { "Hide" }),
         Entry::new("shape.lock", if row.locked { "Unlock" } else { "Lock" }),
     ];

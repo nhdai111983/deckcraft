@@ -92,6 +92,14 @@ pub(crate) fn vietnamese_new_documents(session: &mut deckcraft_engine::Session) 
     }
 }
 
+/// `text` in the interface language, for a label held in a variable (a table of labels, a value
+/// shown as its name): Vietnamese when [`use_vietnamese`] was called and the catalog has it, else
+/// the text as given.
+pub fn tr(text: impl AsRef<str>) -> String {
+    let text = text.as_ref();
+    if vietnamese() { vi(text).to_owned() } else { text.to_owned() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

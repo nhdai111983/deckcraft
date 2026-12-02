@@ -92,11 +92,11 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
         rows.push(Param::new("color", craft::i18n::Word::plain("Color"), ParamKind::text("")));
         rows.push(Param::custom("spacing", "Spacing", |ui, fields, custom| {
             let presets = [
-                Entry::new(NumberPick::Number(-3.0), "Very tight"),
-                Entry::new(NumberPick::Number(-1.5), "Tight"),
-                Entry::new(NumberPick::Number(0.0), "Normal"),
-                Entry::new(NumberPick::Number(3.0), "Loose"),
-                Entry::new(NumberPick::Number(6.0), "Very loose"),
+                Entry::new(NumberPick::Number(-3.0), craft::i18n::Word::plain("Very tight")),
+                Entry::new(NumberPick::Number(-1.5), craft::i18n::Word::plain("Tight")),
+                Entry::new(NumberPick::Number(0.0), craft::i18n::Word::plain("Normal")),
+                Entry::new(NumberPick::Number(3.0), craft::i18n::Word::plain("Loose")),
+                Entry::new(NumberPick::Number(6.0), craft::i18n::Word::plain("Very loose")),
             ];
             let mut spacing = fields.number("spacing");
             let output = NumberField::new(craft::i18n::Word::plain("Spacing"), Bind::bound(&mut spacing))

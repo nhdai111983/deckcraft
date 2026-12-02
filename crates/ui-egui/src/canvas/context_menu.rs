@@ -38,7 +38,7 @@ pub(crate) fn show(app: &mut SlideApp, ui: &mut Ui, canvas: &Response, ask: Opti
             spelling_menu(app, ui, &word);
         }
         for (label, id) in [("Cut", "edit.cut"), ("Copy", "edit.copy"), ("Paste", "edit.paste")] {
-            MenuItem::command(id).label(label).show(ui);
+            MenuItem::command(id).label(crate::nexus_i18n::tr(label)).show(ui);
         }
         Divider::horizontal().show(ui);
         let editing = app.session.active().is_some_and(|st| st.selection.text.as_ref().is_some_and(|text| !text.notes));
@@ -61,7 +61,7 @@ fn edit_points_menu(app: &SlideApp, ui: &mut Ui, shape: &deckcraft_model::Shape)
         let current = deckcraft_engine::cmd::points::segment_kind_of(shape, path, index);
         for (label, kind) in [("Straight Segment", "straight"), ("Curved Segment", "curved")] {
             MenuItem::command(CommandRef::with_params("shape.segmentType", json!({"path": path, "segment": index, "type": kind})))
-                .label(label)
+                .label(crate::nexus_i18n::tr(label))
                 .radio_mark(current == Some(kind))
                 .show(ui);
         }
@@ -79,13 +79,13 @@ fn edit_points_menu(app: &SlideApp, ui: &mut Ui, shape: &deckcraft_model::Shape)
             Some(false) => ("Close Path", "shape.closePath", index),
             _ => ("Open Path", "shape.openPath", deckcraft_engine::cmd::points::segment_start_of(shape, path, index).unwrap_or(index)),
         };
-        MenuItem::command(CommandRef::with_params(id, json!({"path": path, "index": at}))).label(label).show(ui);
+        MenuItem::command(CommandRef::with_params(id, json!({"path": path, "index": at}))).label(crate::nexus_i18n::tr(label)).show(ui);
         Divider::horizontal().show(ui);
     } else if let Some((path, index)) = app.session.tool.edit_vertex {
         let current = deckcraft_engine::cmd::points::kind_of(shape, path, index);
         for (label, kind) in [("Smooth Point", "smooth"), ("Straight Point", "straight"), ("Corner Point", "corner")] {
             MenuItem::command(CommandRef::with_params("shape.pointType", json!({"path": path, "index": index, "type": kind})))
-                .label(label)
+                .label(crate::nexus_i18n::tr(label))
                 .radio_mark(current == Some(kind))
                 .show(ui);
         }
@@ -96,7 +96,7 @@ fn edit_points_menu(app: &SlideApp, ui: &mut Ui, shape: &deckcraft_model::Shape)
             Some(false) => ("Close Path", "shape.closePath"),
             _ => ("Open Path", "shape.openPath"),
         };
-        MenuItem::command(CommandRef::with_params(id, json!({"path": path, "index": index}))).label(label).show(ui);
+        MenuItem::command(CommandRef::with_params(id, json!({"path": path, "index": index}))).label(crate::nexus_i18n::tr(label)).show(ui);
         Divider::horizontal().show(ui);
     }
     MenuItem::command(CommandRef::with_params("shape.editPoints", json!({"on": false}))).label(craft::i18n::Word::plain("Exit Edit Points")).show(ui);
@@ -151,7 +151,7 @@ fn spelling_params(word: &MenuWord, start: usize, cut: &str, to: &str) -> Value 
 
 fn text_items(app: &mut SlideApp, ui: &mut Ui) {
     for (label, id) in [("Paragraph…", "format.paragraphDialog"), ("Bullets", "format.bullets"), ("Numbering", "format.numbering")] {
-        MenuItem::command(id).label(label).show(ui);
+        MenuItem::command(id).label(crate::nexus_i18n::tr(label)).show(ui);
     }
     if MenuItem::new(craft::i18n::Word::plain("Link…")).show(ui).ran {
         app.open_dialog("hyperlink", json!({}));
@@ -166,7 +166,7 @@ fn shape_items(app: &mut SlideApp, ui: &mut Ui) {
         MenuItem::command(CommandRef::with_params("shape.editPoints", json!({"on": true}))).label(craft::i18n::Word::plain("Edit Points")).show(ui);
     }
     for (label, id) in [("Font…", "format.fontDialog"), ("Paragraph…", "format.paragraphDialog")] {
-        MenuItem::command(id).label(label).show(ui);
+        MenuItem::command(id).label(crate::nexus_i18n::tr(label)).show(ui);
     }
     for (label, rows) in [
         ("Bring to Front", [("Bring to Front", "arrange.bringToFront"), ("Bring Forward", "arrange.bringForward")]),
@@ -175,7 +175,7 @@ fn shape_items(app: &mut SlideApp, ui: &mut Ui) {
     ] {
         Menu::submenu_row(ui, label, |ui, _| {
             for (label, id) in rows {
-                MenuItem::command(id).label(label).show(ui);
+                MenuItem::command(id).label(crate::nexus_i18n::tr(label)).show(ui);
             }
         });
     }
@@ -194,30 +194,31 @@ fn shape_items(app: &mut SlideApp, ui: &mut Ui) {
         }
     }
     for (label, id) in [("Set as Default Shape", "shape.setDefault"), ("Size and Position…", "shape.sizePosition")] {
-        MenuItem::command(id).label(label).show(ui);
+        MenuItem::command(id).label(crate::nexus_i18n::tr(label)).show(ui);
     }
     MenuItem::command(CommandRef::with_params("view.pane", json!({"pane": "format"}))).label(craft::i18n::Word::plain("Format Shape…")).show(ui);
 }
 
 fn slide_items(app: &mut SlideApp, ui: &mut Ui) {
-    Menu::submenu_row(ui, "Layout", |ui, _| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Layout"), |ui, _| {
         let layouts: Vec<(String, u32)> = app
             .session
             .active()
             .and_then(|st| st.doc.masters.first().map(|master| master.layouts.iter().map(|layout| (layout.name.clone(), layout.id.0)).collect()))
             .unwrap_or_default();
         for (name, id) in layouts {
-            MenuItem::command(CommandRef::with_params("slide.layout", json!({"layout": id}))).label(name).show(ui);
+            MenuItem::command(CommandRef::with_params("slide.layout", json!({"layout": id}))).label(crate::nexus_i18n::tr(name)).show(ui);
         }
     });
-    Menu::submenu_row(ui, "Grid and Guides", |ui, _| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Grid and Guides"), |ui, _| {
         MenuItem::command(CommandRef::with_params("view.guides", json!({"on": !app.ui.guides})))
             .label(craft::i18n::Word::plain("Guides"))
             .check(app.ui.guides)
             .keep_open(true)
             .show(ui);
         for (label, vertical) in [("Add Vertical Guide", true), ("Add Horizontal Guide", false)] {
-            if MenuItem::command(CommandRef::with_params("guide.add", json!({"vertical": vertical}))).label(label).show(ui).ran {
+            if MenuItem::command(CommandRef::with_params("guide.add", json!({"vertical": vertical}))).label(crate::nexus_i18n::tr(label)).show(ui).ran
+            {
                 // Queue visibility after addition, before Guides can seed defaults.
                 let _ = commands::fire(ui.ctx(), CommandRef::with_params("view.guides", json!({"on": true})), FireSource::Menu);
             }

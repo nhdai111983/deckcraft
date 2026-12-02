@@ -110,7 +110,7 @@ pub(crate) fn smartart_gallery(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<
     }
     let source = craft::behavior::keyed(&layouts, |(kind, _)| *kind).with_text(|(_, label)| (*label).into());
     let selected = layouts.iter().find(|(kind, _)| *kind == current).map(|(kind, _)| craft::behavior::Selection::single(*kind)).unwrap_or_default();
-    let out = TileGrid::new("Diagram layouts")
+    let out = TileGrid::new(craft::i18n::Word::plain("Diagram layouts"))
         .id_salt(cmd)
         .card_columns(4)
         .aspect(DIAGRAM_TILE_ASPECT)
@@ -185,7 +185,7 @@ pub fn shapes_gallery(ui: &mut Ui, cx: &mut BodyCx<'_>) -> Option<&'static str> 
         groups.push(TileGroup::new(cat.label(), start, tiles.len() - start, cat.label()));
     }
     let source = craft::behavior::keyed(&tiles, |(name, _, _)| *name).with_text(|(_, label, _)| (*label).into());
-    let out = TileGrid::new("Shapes")
+    let out = TileGrid::new(craft::i18n::Word::plain("Shapes"))
         .card_columns(12)
         .content_cells()
         .caption(CaptionPlace::None)
@@ -310,7 +310,7 @@ pub(crate) fn line_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, ke
         apply_line_pick(app, pick);
         cx.request_close();
     }
-    Menu::submenu_row(ui, "Weight", |ui, cx| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Weight"), |ui, cx| {
         for w in [0.25, 0.5, 0.75, 1.0, 1.5, 2.25, 3.0, 4.5, 6.0] {
             if MenuItem::new(format!("{w} pt")).show(ui).ran {
                 let _ = app.run("shape.line", json!({"width": w}));
@@ -318,7 +318,7 @@ pub(crate) fn line_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, ke
             }
         }
     });
-    Menu::submenu_row(ui, "Dashes", |ui, cx| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Dashes"), |ui, cx| {
         for (l, d) in [
             ("Solid", "solid"),
             ("Round Dot", "sysDot"),
@@ -339,7 +339,7 @@ pub(crate) fn line_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, ke
 /// Shows the shape outline menu, including endpoint arrow styles.
 pub fn outline_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, key: &str) {
     line_menu(app, ui, cx, key);
-    Menu::submenu_row(ui, "Arrows", |ui, cx| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Arrows"), |ui, cx| {
         for (l, h, tl) in [
             ("None", "none", "none"),
             ("Arrow at end", "none", "triangle"),
@@ -358,7 +358,7 @@ pub fn outline_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, key: &
 
 /// Shows effects whose picks leave the menu open for further adjustments.
 pub fn effects_menu(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
-    Menu::submenu_row(ui, "Shadow", |ui, _| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Shadow"), |ui, _| {
         for (l, v) in [
             ("No Shadow", "none"),
             ("Outer", "outer"),
@@ -372,14 +372,14 @@ pub fn effects_menu(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
             }
         }
     });
-    Menu::submenu_row(ui, "Reflection", |ui, _| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Reflection"), |ui, _| {
         for (l, v) in [("No Reflection", "none"), ("Tight", "tight"), ("Half", "half"), ("Full", "full")] {
             if MenuItem::new(l).keep_open(true).show(ui).ran {
                 let _ = app.run("shape.effects", json!({"reflection": v}));
             }
         }
     });
-    Menu::submenu_row(ui, "Glow", |ui, _| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Glow"), |ui, _| {
         if MenuItem::new(craft::i18n::Word::plain("No Glow")).keep_open(true).show(ui).ran {
             let _ = app.run("shape.effects", json!({"glow": null}));
         }
@@ -389,14 +389,14 @@ pub fn effects_menu(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
             }
         }
     });
-    Menu::submenu_row(ui, "Soft Edges", |ui, _| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Soft Edges"), |ui, _| {
         for r in [0.0, 1.0, 2.5, 5.0, 10.0, 25.0] {
             if MenuItem::new(if r == 0.0 { "No Soft Edges".to_string() } else { format!("{r} pt") }).keep_open(true).show(ui).ran {
                 let _ = app.run("shape.effects", json!({"softEdges": r}));
             }
         }
     });
-    Menu::submenu_row(ui, "Bevel", |ui, _| {
+    Menu::submenu_row(ui, craft::i18n::Word::plain("Bevel"), |ui, _| {
         for b in [
             "none",
             "circle",
@@ -436,7 +436,7 @@ pub(super) fn quick_styles(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>)
     ];
     let indices: Vec<usize> = (0..6 * slots.len()).collect();
     let source = craft::behavior::keyed(&indices, |index| *index);
-    let out = TileGrid::new("Quick Styles")
+    let out = TileGrid::new(craft::i18n::Word::plain("Quick Styles"))
         .natural_height(true)
         .card_columns(slots.len())
         .thumb_size(ThumbSize::Large)
@@ -494,7 +494,7 @@ pub(crate) fn layout_gallery(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_
     let thumbs = thumb_source::thumbnails(ui.ctx());
     let pictures = DeckThumbs::new(doc.clone(), app.ui.grayscale);
     let source = craft::behavior::keyed(layouts, |layout| layout.id).with_text(|layout| layout.name.as_str().into());
-    let out = TileGrid::new("Slide layouts")
+    let out = TileGrid::new(craft::i18n::Word::plain("Slide layouts"))
         .id_salt(cmd)
         .natural_height(true)
         .card_columns(4)

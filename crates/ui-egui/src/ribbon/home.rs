@@ -35,12 +35,13 @@ pub(super) fn painter_toggle(
     app: &mut SlideApp,
     ui: &mut Ui,
     (icon, arrangement): (Icon, Arrangement),
-    label: &str,
+    label: &'static str,
     cmd: &str,
     armed: bool,
-    tooltip: &str,
+    tooltip: &'static str,
 ) {
-    let output = ToggleButton::new(label.to_owned(), Bind::given(armed))
+    let tooltip = Env::of(ui).view().resolve(&Word::plain(tooltip).into());
+    let output = ToggleButton::new(Word::plain(label), Bind::given(armed))
         .icon(icon.id())
         .arrangement(arrangement)
         .enabled(commands::resolve(ui.ctx(), cmd).enabled)
@@ -75,8 +76,15 @@ fn clipboard(app: &mut SlideApp, ui: &mut Ui) {
         Button::command("edit.cut").label(Word::plain("Cut")).icon(Icon::Cut.id()).show(ui);
         Button::command("edit.copy").label(Word::plain("Copy")).icon(Icon::Copy.id()).show(ui);
         let armed = app.session.painter.is_some();
-        let tooltip = Env::of(ui).view().resolve(&Word::plain("Format Painter (double-click to keep it on)").into());
-        painter_toggle(app, ui, (Icon::FormatPainter, Arrangement::Inline), "Format", "format.painter", armed, tooltip.as_str());
+        painter_toggle(
+            app,
+            ui,
+            (Icon::FormatPainter, Arrangement::Inline),
+            "Format",
+            "format.painter",
+            armed,
+            "Format Painter (double-click to keep it on)",
+        );
     });
 }
 
@@ -276,7 +284,9 @@ fn paragraph(app: &mut SlideApp, ui: &mut Ui) {
                                 ("a) b) c)", "alphaLcParenR"),
                                 ("a. b. c.", "alphaLcPeriod"),
                             ] {
-                                MenuItem::command(CommandRef::with_params(command, json!({"on": true, "scheme": scheme}))).label(label).show(ui);
+                                MenuItem::command(CommandRef::with_params(command, json!({"on": true, "scheme": scheme})))
+                                    .label(crate::nexus_i18n::tr(label))
+                                    .show(ui);
                             }
                         }
                         Divider::horizontal().show(ui);

@@ -225,7 +225,10 @@ impl PreferencesModel for PreferencesDialog {
                             Unit::Points => "points",
                             Unit::Pixels => "pixels",
                         },
-                        vec![Entry::new("inches", "Inches"), Entry::new("centimeters", "Centimeters")],
+                        vec![
+                            Entry::new("inches", craft::i18n::Word::plain("Inches")),
+                            Entry::new("centimeters", craft::i18n::Word::plain("Centimeters")),
+                        ],
                     ),
                 )
                 .pills(true),

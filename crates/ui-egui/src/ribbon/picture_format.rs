@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 
 /// Opens the picture adjustment, style, border, crop and size groups.
 pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
-    row.group(RibbonGroup::new("picture.adjust", "Adjust", Icon::Corrections.id().into()), |ui| {
+    row.group(RibbonGroup::new("picture.adjust", craft::i18n::Word::plain("Adjust"), Icon::Corrections.id().into()), |ui| {
         let opener = Button::new(craft::i18n::Word::plain("Remove\nBackground"))
             .enabled(resolve(ui.ctx(), "picture.removeBackground").enabled)
             .icon(Icon::RemoveBackground.id())
@@ -32,9 +32,13 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Remove Background").opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(craft::i18n::Word::plain("Remove Background")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
             for (label, tolerance) in [("Remove Background", 20.0), ("Remove More (looser)", 35.0), ("Remove Less (tighter)", 10.0)] {
-                if MenuItem::command(CommandRef::with_params("picture.removeBackground", json!({"tolerance": tolerance}))).label(label).show(ui).ran {
+                if MenuItem::command(CommandRef::with_params("picture.removeBackground", json!({"tolerance": tolerance})))
+                    .label(crate::nexus_i18n::tr(label))
+                    .show(ui)
+                    .ran
+                {
                     cx.request_close();
                 }
             }
@@ -45,7 +49,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Corrections").opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(craft::i18n::Word::plain("Corrections")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
             for (at, (key, label)) in [("brightness", "Brightness"), ("contrast", "Contrast")].into_iter().enumerate() {
                 if at > 0 {
                     Divider::horizontal().show(ui);
@@ -67,7 +71,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Color").opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(craft::i18n::Word::plain("Color")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
             for saturation in [0.0, 0.33, 0.66, 1.0, 1.5, 2.0, 3.0] {
                 if MenuItem::command(CommandRef::with_params("picture.adjust", json!({"saturation": saturation})))
                     .label(format!("Saturation {}%", (saturation * 100.0) as i32))
@@ -83,7 +87,11 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             let presets = deckcraft_engine::cmd::recolor::presets();
             if let Some(preset) = style_grid(
                 ui,
-                TileGrid::new("Recolor").natural_height(true).card_columns(7).thumb_size(ThumbSize::Large).aspect(40.0 / 30.0),
+                TileGrid::new(craft::i18n::Word::plain("Recolor"))
+                    .natural_height(true)
+                    .card_columns(7)
+                    .thumb_size(ThumbSize::Large)
+                    .aspect(40.0 / 30.0),
                 &presets,
                 None,
                 ThumbAspect::new(40, 30),
@@ -109,9 +117,13 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Artistic Effects").opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(craft::i18n::Word::plain("Artistic Effects")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
             for (effect, label) in std::iter::once(("none", "None")).chain(deckcraft_engine::cmd::artistic::EFFECTS.iter().copied()) {
-                if MenuItem::command(CommandRef::with_params("picture.artisticEffect", json!({"effect": effect}))).label(label).show(ui).ran {
+                if MenuItem::command(CommandRef::with_params("picture.artisticEffect", json!({"effect": effect})))
+                    .label(crate::nexus_i18n::tr(label))
+                    .show(ui)
+                    .ran
+                {
                     cx.request_close();
                 }
             }
@@ -122,7 +134,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Transparency").opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(craft::i18n::Word::plain("Transparency")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
             for transparency in [0.0, 0.15, 0.3, 0.5, 0.65, 0.8, 0.95] {
                 if MenuItem::command(CommandRef::with_params("picture.adjust", json!({"transparency": transparency})))
                     .label(format!("{}%", (transparency * 100.0) as i32))
@@ -141,12 +153,12 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .icon(Icon::CompressPictures.id())
                 .popup(PopupKind::Dialog)
                 .show(ui);
-            Popover::new("Compression options", Bind::kept())
+            Popover::new(craft::i18n::Word::plain("Compression options"), Bind::kept())
                 .overlay(|overlay| overlay.opened_by(&opener.response, Trigger::Click))
                 .show(ui, |ui, cx| compress_options(app, ui, cx));
         });
     });
-    row.group(RibbonGroup::new("picture.styles", "Picture Styles", Icon::QuickStyles.id().into()), |ui| {
+    row.group(RibbonGroup::new("picture.styles", craft::i18n::Word::plain("Picture Styles"), Icon::QuickStyles.id().into()), |ui| {
         use deckcraft_engine::cmd::picture_style::{STYLES, look};
         let styles: Vec<_> = STYLES.iter().map(|(id, label)| ((*id).to_owned(), (*label).to_owned())).collect();
         let paints: Vec<_> = styles.iter().map(|(id, _)| move |cx: &ContentPainterCx<'_>, rect| paint_picture_style(cx, rect, look(id))).collect();
@@ -157,7 +169,10 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .collect();
         let mut more_pick = None;
         let mut body = |ui: &mut Ui, cx: &mut BodyCx<'_>| {
-            let grid = TileGrid::new("Picture Styles").card_columns(6).column_rule(ColumnRule::Exactly(6)).thumb_size(ThumbSize::Large);
+            let grid = TileGrid::new(craft::i18n::Word::plain("Picture Styles"))
+                .card_columns(6)
+                .column_rule(ColumnRule::Exactly(6))
+                .thumb_size(ThumbSize::Large);
             if let Some(style) = style_grid(ui, grid, &styles, None, ThumbAspect::new(56, 44), |cx, rect, id| paint_picture_style(cx, rect, look(id)))
             {
                 more_pick = Some(style);
@@ -177,7 +192,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     let border_key = "ribbon.pictureFormat.pictureBorder";
     // Answers outlive the menu body. Taking them outside group measurement consumes each once across repeated passes.
     apply_line_answer(app, border_key);
-    row.group(RibbonGroup::new("picture.border", "Picture Border", Icon::QuickStyles.id().into()), |ui| {
+    row.group(RibbonGroup::new("picture.border", craft::i18n::Word::plain("Picture Border"), Icon::QuickStyles.id().into()), |ui| {
         SplitButton::<()>::command(
             CommandRef::with_params("shape.line", json!({"color": "#000000", "width": 1.0})),
             SplitMenu::Body(Box::new(|ui, cx| line_menu(app, ui, cx, border_key))),
@@ -197,14 +212,14 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .show(ui);
     });
     arrange_group(app, row);
-    row.group(RibbonGroup::new("picture.crop", "Crop", Icon::Crop.id().into()), |ui| {
+    row.group(RibbonGroup::new("picture.crop", craft::i18n::Word::plain("Crop"), Icon::Crop.id().into()), |ui| {
         let opener = Button::new(craft::i18n::Word::plain("Crop"))
             .icon(Icon::Crop.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Crop").opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(craft::i18n::Word::plain("Crop")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
             MenuItem::heading("Crop to Shape").show(ui);
             if let Some(preset) = shapes_gallery(ui, cx) {
                 let _ = app.run("shape.change", json!({"preset": preset}));
@@ -213,7 +228,7 @@ pub(crate) fn picture_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             Divider::horizontal().show(ui);
             for (label, value) in [("Crop 10% each side", 0.1), ("Crop 20% each side", 0.2), ("Reset Crop", 0.0)] {
                 if MenuItem::command(CommandRef::with_params("picture.crop", json!({"left": value, "top": value, "right": value, "bottom": value})))
-                    .label(label)
+                    .label(crate::nexus_i18n::tr(label))
                     .show(ui)
                     .ran
                 {
@@ -381,7 +396,7 @@ fn compress_options(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>) {
             (150, "Web (150 ppi): good for web pages and projectors"),
             (96, "E-mail (96 ppi): minimise document size for sharing"),
         ] {
-            Radio::new(value).label(label).show(ui);
+            Radio::new(value).label(crate::nexus_i18n::tr(label)).show(ui);
         }
     });
     Divider::horizontal().show(ui);

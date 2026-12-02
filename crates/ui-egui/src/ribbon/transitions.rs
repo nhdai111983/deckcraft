@@ -31,7 +31,7 @@ enum SoundChoice {
 pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     let cur = app.session.active().and_then(|d| d.current_slide().and_then(|s| s.transition.clone()));
     let kind = cur.as_ref().map(|t| t.kind.clone()).unwrap_or_else(|| "none".into());
-    row.group(RibbonGroup::new("preview", "Preview", Icon::Preview.id().into()), |ui| {
+    row.group(RibbonGroup::new("preview", craft::i18n::Word::plain("Preview"), Icon::Preview.id().into()), |ui| {
         let playing = app.show.as_ref().is_some_and(|s| s.preview_only);
         let output = ToggleButton::new(craft::i18n::Word::plain("Preview"), Bind::given(playing))
             .icon(Icon::Preview.id())
@@ -48,7 +48,7 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             }
         }
     });
-    row.group(RibbonGroup::new("transitions", "Transition to This Slide", Icon::EffectOptions.id().into()), |ui| {
+    row.group(RibbonGroup::new("transitions", craft::i18n::Word::plain("Transition to This Slide"), Icon::EffectOptions.id().into()), |ui| {
         ui.horizontal(|ui| {
             let list = deckcraft_model::anim::TRANSITIONS;
             let shown: Vec<_> = list.iter().take(12).collect();
@@ -72,7 +72,7 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             let mut more = |ui: &mut Ui, cx: &mut BodyCx<'_>| {
                 if let Some(i) = grid_pick(
                     ui,
-                    TileGrid::new("Transitions").groups(&groups).card_columns(8).thumb_size(ThumbSize::Large),
+                    TileGrid::new(craft::i18n::Word::plain("Transitions")).groups(&groups).card_columns(8).thumb_size(ThumbSize::Large),
                     all.len(),
                     more_selected,
                     |i| {
@@ -99,7 +99,7 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .enabled(!options.is_empty())
                 .popup(PopupKind::Menu)
                 .show(ui);
-            Menu::new("Effect Options").opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
+            Menu::new(craft::i18n::Word::plain("Effect Options")).opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
                 for &(option, on) in &options {
                     if MenuItem::new(deckcraft_model::anim::transition_option_label(&kind, option)).radio_mark(on).show(ui).ran {
                         let _ = app.run("transition.options", json!({"option": option}));
@@ -108,7 +108,7 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             });
         });
     });
-    row.group(RibbonGroup::new("sound", "Sound", Icon::Sound.id().into()), |ui| {
+    row.group(RibbonGroup::new("sound", craft::i18n::Word::plain("Sound"), Icon::Sound.id().into()), |ui| {
         let stop = cur.as_ref().is_some_and(|t| t.stop_sound);
         let has_sound = cur.as_ref().is_some_and(|t| t.sound.is_some());
         let name = cur
@@ -123,11 +123,14 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         } else {
             SoundChoice::None
         };
-        let mut entries =
-            vec![Entry::new(SoundChoice::None, "[No Sound]"), Entry::new(SoundChoice::Stop, "[Stop Previous Sound]"), Entry::separator()];
+        let mut entries = vec![
+            Entry::new(SoundChoice::None, craft::i18n::Word::plain("[No Sound]")),
+            Entry::new(SoundChoice::Stop, craft::i18n::Word::plain("[Stop Previous Sound]")),
+            Entry::separator(),
+        ];
         entries.extend(deckcraft_engine::sounds::BUILTIN.into_iter().map(|(id, label)| Entry::new(SoundChoice::Builtin(id), label)));
         entries.push(Entry::separator());
-        let other = Entry::new(SoundChoice::Other, "Other Sound…").stepped(false);
+        let other = Entry::new(SoundChoice::Other, craft::i18n::Word::plain("Other Sound…")).stepped(false);
         entries.push(if app.host.files().can_pick() { other } else { other.disabled_reason("Choosing a sound file needs the desktop app") });
         let mut field = Field::new("Sound").id_salt("sound").show(ui, |ui, _| {
             Select::new(craft::i18n::Word::plain("Sound"), Bind::given(value.clone()), &entries)
@@ -154,11 +157,11 @@ pub(crate) fn transitions(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             }
         }
     });
-    row.group(RibbonGroup::new("timing", "Timing", Icon::Duration.id().into()), |ui| {
+    row.group(RibbonGroup::new("timing", craft::i18n::Word::plain("Timing"), Icon::Duration.id().into()), |ui| {
         // Duration, On Mouse Click and After stand in three rows, as the old ribbon stacked them.
         Stack::new().show(ui, |ui, _| timing(app, ui, cur.as_ref()));
     });
-    row.group(RibbonGroup::new("apply", "Apply To All", Icon::ApplyToAll.id().into()), |ui| {
+    row.group(RibbonGroup::new("apply", craft::i18n::Word::plain("Apply To All"), Icon::ApplyToAll.id().into()), |ui| {
         Button::command("transition.applyAll")
             .label(craft::i18n::Word::plain("Apply\nTo All"))
             .icon(Icon::ApplyToAll.id())

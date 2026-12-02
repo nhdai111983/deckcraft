@@ -24,7 +24,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         let id = d.selection.shapes.first()?;
         slide.animations.iter().find(|a| a.shape == *id).cloned()
     });
-    row.group(RibbonGroup::new("preview", "Preview", Icon::Preview.id().into()), |ui| {
+    row.group(RibbonGroup::new("preview", craft::i18n::Word::plain("Preview"), Icon::Preview.id().into()), |ui| {
         ToggleButton::command("animation.preview")
             .label(craft::i18n::Word::plain("Preview"))
             .icon(Icon::Preview.id())
@@ -32,7 +32,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .tooltip(craft::i18n::Word::plain("Play this slide's animations on the canvas"))
             .show(ui);
     });
-    row.group(RibbonGroup::new("animations", "Animation", Icon::AnimEntrance.id().into()), |ui| {
+    row.group(RibbonGroup::new("animations", craft::i18n::Word::plain("Animation"), Icon::AnimEntrance.id().into()), |ui| {
         ui.horizontal(|ui| {
             let quick: Vec<_> = deckcraft_model::anim::ANIMATIONS
                 .iter()
@@ -74,12 +74,16 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .collect();
             let mut more_pick = None;
             let mut more = |ui: &mut Ui, cx: &mut BodyCx<'_>| {
-                if let Some(index) =
-                    grid_pick(ui, TileGrid::new("Animations").groups(&groups).card_columns(7).enabled(has_sel), all.len(), more_selected, |i| {
+                if let Some(index) = grid_pick(
+                    ui,
+                    TileGrid::new(craft::i18n::Word::plain("Animations")).groups(&groups).card_columns(7).enabled(has_sel),
+                    all.len(),
+                    more_selected,
+                    |i| {
                         let a = all[i];
                         Tile::new(a.1).thumb(ThumbAspect::new(1, 1), move |cx, r| paint_anim_tile(cx, r, a.2))
-                    })
-                {
+                    },
+                ) {
                     more_pick = Some(index);
                     cx.request_close();
                 }
@@ -104,7 +108,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .enabled(cur.is_some())
                 .popup(PopupKind::Menu)
                 .show(ui);
-            Menu::new("Effect Options").opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
+            Menu::new(craft::i18n::Word::plain("Effect Options")).opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
                 for &(option, on) in &effect_rows {
                     if MenuItem::new(animation_option_label(effect, option)).radio_mark(on).show(ui).ran {
                         let _ = app.run("animation.options", json!({"option": option}));
@@ -119,7 +123,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             });
         });
     });
-    row.group(RibbonGroup::new("advanced-animation", "Advanced Animation", Icon::AddAnimation.id().into()), |ui| {
+    row.group(RibbonGroup::new("advanced-animation", craft::i18n::Word::plain("Advanced Animation"), Icon::AddAnimation.id().into()), |ui| {
         ui.horizontal(|ui| {
             let button = Button::new(craft::i18n::Word::plain("Add\nAnimation"))
                 .icon(Icon::AddAnimation.id())
@@ -127,7 +131,7 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .enabled(has_sel)
                 .popup(PopupKind::Menu)
                 .show(ui);
-            Menu::new("Add Animation").opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
+            Menu::new(craft::i18n::Word::plain("Add Animation")).opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
                 for (class, label) in [
                     (AnimClass::Entrance, "Entrance"),
                     (AnimClass::Emphasis, "Emphasis"),
@@ -154,12 +158,12 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .enabled(cur.is_some())
                 .popup(PopupKind::Menu)
                 .show(ui);
-            Menu::new("Trigger").opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
+            Menu::new(craft::i18n::Word::plain("Trigger")).opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
                 if MenuItem::new(craft::i18n::Word::plain("On Click of… (none)")).show(ui).ran {
                     let _ = app.run("animation.timing", json!({"trigger": null}));
                 }
                 let shapes: Vec<_> = app.session.active().map(|d| d.shapes().iter().map(|s| (s.id.0, s.name.clone())).collect()).unwrap_or_default();
-                Menu::submenu_row(ui, "On Click Of", |ui, _| {
+                Menu::submenu_row(ui, craft::i18n::Word::plain("On Click Of"), |ui, _| {
                     for (id, name) in &shapes {
                         if MenuItem::new(name.clone()).show(ui).ran {
                             let _ = app.run("animation.timing", json!({"trigger": id}));
@@ -179,11 +183,11 @@ pub(crate) fn animations(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             );
         });
     });
-    row.group(RibbonGroup::new("timing", "Timing", Icon::Duration.id().into()), |ui| {
+    row.group(RibbonGroup::new("timing", craft::i18n::Word::plain("Timing"), Icon::Duration.id().into()), |ui| {
         let starts = [
-            Entry::new("onClick".to_string(), "On Click"),
-            Entry::new("withPrevious".to_string(), "With Previous"),
-            Entry::new("afterPrevious".to_string(), "After Previous"),
+            Entry::new("onClick".to_string(), craft::i18n::Word::plain("On Click")),
+            Entry::new("withPrevious".to_string(), craft::i18n::Word::plain("With Previous")),
+            Entry::new("afterPrevious".to_string(), craft::i18n::Word::plain("After Previous")),
         ];
         let start = cur
             .as_ref()

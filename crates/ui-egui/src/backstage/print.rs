@@ -107,9 +107,9 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
             Text::new(craft::i18n::Word::plain("Settings")).role(TypeRole::Heading).show(ui);
             FieldGroup::new("Settings").show(ui, |ui, _| {
                 let scopes = [
-                    Entry::new(PrintScope::All, "Print All Slides"),
-                    Entry::new(PrintScope::Current, "Print Current Slide"),
-                    Entry::new(PrintScope::Custom, "Custom Range"),
+                    Entry::new(PrintScope::All, craft::i18n::Word::plain("Print All Slides")),
+                    Entry::new(PrintScope::Current, craft::i18n::Word::plain("Print Current Slide")),
+                    Entry::new(PrintScope::Custom, craft::i18n::Word::plain("Custom Range")),
                 ];
                 Field::new("Print range").show(ui, |ui, _| {
                     range_changed |=
@@ -134,7 +134,10 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, bs: &
                         .enabled(bs.print_layout != "slides")
                         .show(ui);
                 });
-                let orientations = [Entry::new(false, "Portrait Orientation"), Entry::new(true, "Landscape Orientation")];
+                let orientations = [
+                    Entry::new(false, craft::i18n::Word::plain("Portrait Orientation")),
+                    Entry::new(true, craft::i18n::Word::plain("Landscape Orientation")),
+                ];
                 Field::new("Orientation").show(ui, |ui, _| {
                     Select::new(craft::i18n::Word::plain("Orientation"), Bind::bound(&mut bs.print_landscape), &orientations)
                         .enabled(bs.print_layout != "slides")

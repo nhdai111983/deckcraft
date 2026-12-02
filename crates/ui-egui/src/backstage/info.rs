@@ -230,7 +230,7 @@ pub(super) fn about(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
         Stack::new().sizing(Sizing::Content).show(ui, |ui, _| {
             Text::new(craft::i18n::Word::plain("Appearance")).role(TypeRole::Heading).show(ui);
             let dark = app.ui.brightness == crate::state::Brightness::Dark;
-            let entries = [Entry::new(false, "Light"), Entry::new(true, "Dark")];
+            let entries = [Entry::new(false, craft::i18n::Word::plain("Light")), Entry::new(true, craft::i18n::Word::plain("Dark"))];
             if let Some(on) = Select::new(craft::i18n::Word::plain("Appearance"), Bind::given(dark), &entries).show(ui).value() {
                 let _ = app.run("view.dark", json!({"on": on}));
             }

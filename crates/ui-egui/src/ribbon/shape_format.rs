@@ -84,14 +84,14 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             apply_text_color(app, command, pick);
         }
     }
-    row.group(RibbonGroup::new("shapeFormat.insert", "Insert Shapes", Icon::Shapes.id().into()), |ui| {
+    row.group(RibbonGroup::new("shapeFormat.insert", craft::i18n::Word::plain("Insert Shapes"), Icon::Shapes.id().into()), |ui| {
         let response = Button::new(craft::i18n::Word::plain("Shapes"))
             .icon(Icon::Shapes.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Shapes").opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(craft::i18n::Word::plain("Shapes")).opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
             if let Some(preset) = shapes_gallery(ui, cx) {
                 let _ = app.run("tool.set", json!({"kind": "shape", "preset": preset}));
             }
@@ -108,7 +108,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Edit Shape").opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(craft::i18n::Word::plain("Edit Shape")).opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
             MenuItem::heading("Change Shape").show(ui);
             if let Some(preset) = shapes_gallery(ui, cx) {
                 let _ = app.run("shape.change", json!({"preset": preset}));
@@ -128,13 +128,13 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Merge Shapes").opened_by(&response.response, Trigger::Click).show(ui, |ui, _| {
+        Menu::new(craft::i18n::Word::plain("Merge Shapes")).opened_by(&response.response, Trigger::Click).show(ui, |ui, _| {
             for (op, label) in deckcraft_engine::cmd::merge::OPS {
-                MenuItem::command(CommandRef::with_params("shape.merge", json!({"op": op}))).label(label).show(ui);
+                MenuItem::command(CommandRef::with_params("shape.merge", json!({"op": op}))).label(crate::nexus_i18n::tr(label)).show(ui);
             }
         });
     });
-    row.group(RibbonGroup::new("shapeFormat.styles", "Shape Styles", Icon::QuickStyles.id().into()), |ui| {
+    row.group(RibbonGroup::new("shapeFormat.styles", craft::i18n::Word::plain("Shape Styles"), Icon::QuickStyles.id().into()), |ui| {
         let response = Button::new(craft::i18n::Word::plain("Shape Styles"))
             .icon(Icon::QuickStyles.id())
             .arrangement(Arrangement::Stacked)
@@ -142,7 +142,9 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .trailing_icon(DisclosureGlyph::menu_button())
             .popup(PopupKind::Menu)
             .show(ui);
-        Menu::new("Shape Styles").opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| quick_styles(app, ui, cx));
+        Menu::new(craft::i18n::Word::plain("Shape Styles"))
+            .opened_by(&response.response, Trigger::Click)
+            .show(ui, |ui, cx| quick_styles(app, ui, cx));
         Stack::new().show(ui, |ui, _| {
             let command = CommandRef::with_params("shape.fill", json!({"color": app.last_fill.clone()}));
             SplitButton::<String>::command(
@@ -177,10 +179,12 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .trailing_icon(DisclosureGlyph::menu_button())
                 .popup(PopupKind::Menu)
                 .show(ui);
-            Menu::new("Shape Effects").opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| effects_menu(app, ui, cx));
+            Menu::new(craft::i18n::Word::plain("Shape Effects"))
+                .opened_by(&response.response, Trigger::Click)
+                .show(ui, |ui, cx| effects_menu(app, ui, cx));
         });
     });
-    row.group(RibbonGroup::new("shapeFormat.wordArt", "Decorative Text Styles", Icon::TextEffects.id().into()), |ui| {
+    row.group(RibbonGroup::new("shapeFormat.wordArt", craft::i18n::Word::plain("Decorative Text Styles"), Icon::TextEffects.id().into()), |ui| {
         Stack::new().show(ui, |ui, _| {
             let response = Button::new(craft::i18n::Word::plain("Text Fill"))
                 .icon(Icon::TextFill.id())
@@ -188,7 +192,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .trailing_icon(DisclosureGlyph::menu_button())
                 .popup(PopupKind::Menu)
                 .show(ui);
-            Menu::new("Text Fill").opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
+            Menu::new(craft::i18n::Word::plain("Text Fill")).opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
                 if let Some(pick) = color_menu(app, ui, cx, "ribbon.shapeFormat.textFill", None) {
                     apply_text_color(app, "format.color", pick);
                 }
@@ -203,7 +207,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .trailing_icon(DisclosureGlyph::menu_button())
                 .popup(PopupKind::Menu)
                 .show(ui);
-            Menu::new("Text Outline").opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
+            Menu::new(craft::i18n::Word::plain("Text Outline")).opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
                 if let Some(pick) = color_menu(app, ui, cx, "ribbon.shapeFormat.textOutline", Some("No Outline")) {
                     apply_text_color(app, "format.textOutline", pick);
                 }
@@ -214,7 +218,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 .trailing_icon(DisclosureGlyph::menu_button())
                 .popup(PopupKind::Menu)
                 .show(ui);
-            Menu::new("Text Effects").opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
+            Menu::new(craft::i18n::Word::plain("Text Effects")).opened_by(&response.response, Trigger::Click).show(ui, |ui, cx| {
                 MenuItem::command("format.textShadow").label(craft::i18n::Word::plain("Shadow")).show(ui);
                 Divider::horizontal().show(ui);
                 MenuItem::heading("Transform").show(ui);
@@ -230,7 +234,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             });
         });
     });
-    row.group(RibbonGroup::new("shapeFormat.accessibility", "Accessibility", Icon::AltText.id().into()), |ui| {
+    row.group(RibbonGroup::new("shapeFormat.accessibility", craft::i18n::Word::plain("Accessibility"), Icon::AltText.id().into()), |ui| {
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "altText"})))
             .icon(Icon::AltText.id())
             .label(craft::i18n::Word::plain("Alt Text"))
@@ -239,7 +243,7 @@ pub(crate) fn shape_format(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     arrange_group(app, row);
     size_group(app, row);
-    row.group(RibbonGroup::new("shapeFormat.format", "Format", Icon::FormatBackground.id().into()), |ui| {
+    row.group(RibbonGroup::new("shapeFormat.format", craft::i18n::Word::plain("Format"), Icon::FormatBackground.id().into()), |ui| {
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "format"})))
             .icon(Icon::FormatBackground.id())
             .label(craft::i18n::Word::plain("Format Pane"))

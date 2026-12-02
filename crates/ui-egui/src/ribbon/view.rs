@@ -19,7 +19,7 @@ pub(crate) struct ZoomPick {
 
 /// Opens the presentation view and display groups.
 pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
-    row.group(RibbonGroup::new("views", "Presentation Views", Icon::ViewNormal.id().into()), |ui| {
+    row.group(RibbonGroup::new("views", craft::i18n::Word::plain("Presentation Views"), Icon::ViewNormal.id().into()), |ui| {
         for (icon, id) in [
             (Icon::ViewNormal, "view.normal"),
             (Icon::ViewOutline, "view.outline"),
@@ -30,14 +30,14 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         }
         Button::command("view.reading").icon(Icon::ViewReading.id()).arrangement(Arrangement::Stacked).show(ui);
     });
-    row.group(RibbonGroup::new("masters", "Master Views", Icon::SlideMaster.id().into()), |ui| {
+    row.group(RibbonGroup::new("masters", craft::i18n::Word::plain("Master Views"), Icon::SlideMaster.id().into()), |ui| {
         for (icon, id) in
             [(Icon::SlideMaster, "view.slideMaster"), (Icon::HandoutMaster, "view.handoutMaster"), (Icon::NotesMaster, "view.notesMaster")]
         {
             ToggleButton::command(CommandRef::with_params(id, json!({"toggle": true}))).icon(icon.id()).arrangement(Arrangement::Stacked).show(ui);
         }
     });
-    row.group(RibbonGroup::new("show", "Show", Icon::Gridlines.id().into()), |ui| {
+    row.group(RibbonGroup::new("show", craft::i18n::Word::plain("Show"), Icon::Gridlines.id().into()), |ui| {
         Stack::new().show(ui, |ui, _| {
             Checkbox::new(Bind::given(app.ui.ruler)).command("view.ruler").label(craft::i18n::Word::plain("Ruler")).show(ui);
             Checkbox::new(Bind::given(app.ui.gridlines)).command("view.gridlines").label(craft::i18n::Word::plain("Gridlines")).show(ui);
@@ -50,10 +50,10 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .show(ui);
         ToggleButton::command("view.notes").icon(Icon::Notes.id()).arrangement(Arrangement::Stacked).show(ui);
     });
-    row.group(RibbonGroup::new("zoom", "Zoom", Icon::ZoomGlass.id().into()), |ui| {
+    row.group(RibbonGroup::new("zoom", craft::i18n::Word::plain("Zoom"), Icon::ZoomGlass.id().into()), |ui| {
         let mut entries: Vec<Entry<Option<u16>>> =
             [400, 200, 150, 100, 75, 66, 50, 33].into_iter().map(|pct| Entry::new(Some(pct), format!("{pct}%"))).collect();
-        entries.push(Entry::new(None, "Fit"));
+        entries.push(Entry::new(None, craft::i18n::Word::plain("Fit")));
         let picked = SplitButton::command("view.zoomDialog", SplitMenu::Entries(&entries))
             .label(craft::i18n::Word::plain("Zoom"))
             .arrow_label("Zoom options")
@@ -76,7 +76,7 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
-    row.group(RibbonGroup::new("window", "Window", Icon::NewWindow.id().into()), |ui| {
+    row.group(RibbonGroup::new("window", craft::i18n::Word::plain("Window"), Icon::NewWindow.id().into()), |ui| {
         ToggleButton::command("view.newWindow")
             .icon(Icon::NewWindow.id())
             .arrangement(Arrangement::Stacked)
@@ -84,7 +84,7 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Open another window on this presentation")))
             .show(ui);
     });
-    row.group(RibbonGroup::new("appearance", "Appearance", Icon::Palette.id().into()), |ui| {
+    row.group(RibbonGroup::new("appearance", craft::i18n::Word::plain("Appearance"), Icon::Palette.id().into()), |ui| {
         ToggleButton::command("view.grayscale").icon(Icon::Grayscale.id()).arrangement(Arrangement::Stacked).show(ui);
         let dark = app.ui.brightness == state::Brightness::Dark;
         ToggleButton::new(craft::i18n::Word::plain("Dark Mode"), Bind::given(dark))
@@ -98,9 +98,13 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
 /// Chooses slide or section destinations for an inserted zoom.
 pub(super) fn zoom_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>) {
     let Some(doc) = app.session.active().map(|d| d.doc.clone()) else { return };
-    let entries = [Entry::new(0u8, "Slide Zoom"), Entry::new(1, "Section Zoom"), Entry::new(2, "Summary Zoom")];
+    let entries = [
+        Entry::new(0u8, craft::i18n::Word::plain("Slide Zoom")),
+        Entry::new(1, craft::i18n::Word::plain("Section Zoom")),
+        Entry::new(2, craft::i18n::Word::plain("Summary Zoom")),
+    ];
     let previous = app.insert_zoom.kind;
-    Segmented::new("Zoom kind", Bind::bound(&mut app.insert_zoom.kind), &entries).show(ui);
+    Segmented::new(craft::i18n::Word::plain("Zoom kind"), Bind::bound(&mut app.insert_zoom.kind), &entries).show(ui);
     if previous != app.insert_zoom.kind {
         app.insert_zoom.picked.clear();
     }

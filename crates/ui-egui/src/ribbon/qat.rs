@@ -152,7 +152,7 @@ pub(crate) fn bar(app: &mut SlideApp, ui: &mut egui::Ui) {
 
     let button =
         IconButton::new(Icon::ChevronDown.id()).label(craft::i18n::Word::plain("Customize Quick Access Toolbar")).popup(PopupKind::Menu).show(ui);
-    Menu::new("Customize Quick Access Toolbar").opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
+    Menu::new(craft::i18n::Word::plain("Customize Quick Access Toolbar")).opened_by(&button.response, Trigger::Click).show(ui, |ui, _| {
         MenuItem::heading("Customize Quick Access Toolbar").show(ui);
         let common = common();
         for c in &common {

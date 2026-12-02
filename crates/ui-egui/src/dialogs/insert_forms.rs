@@ -226,7 +226,7 @@ pub(crate) mod smartart {
             .map(|(id, label)| Entry::new(id.to_owned(), label))
             .collect();
             let mut value = fields.text("kind").unwrap_or("process").to_owned();
-            let shown = Segmented::new("Graphic", Bind::bound(&mut value), &entries).show(ui);
+            let shown = Segmented::new(craft::i18n::Word::plain("Graphic"), Bind::bound(&mut value), &entries).show(ui);
             custom.gesture(&shown.events);
             if !shown.events.is_empty() {
                 fields.set("kind", value);

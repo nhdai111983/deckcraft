@@ -128,7 +128,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
                     let mut edited = false;
                     let mut selection = sel.map(Selection::single).unwrap_or_default();
                     Text::new(craft::i18n::Word::plain("Pictures in album")).show(ui);
-                    let output = List::new("Pictures in album")
+                    let output = List::new(craft::i18n::Word::plain("Pictures in album"))
                         .select(SelectMode::Single)
                         .selection(Bind::bound(&mut selection))
                         .min_rows(5)

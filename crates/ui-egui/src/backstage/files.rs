@@ -271,7 +271,7 @@ pub(super) fn open_page(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>, b
             let places = [Place::Recent, Place::Browse];
             let source = keyed(&places, |place: &Place| *place);
             let shown = in_places(ui, |ui| {
-                List::new("Open from")
+                List::new(craft::i18n::Word::plain("Open from"))
                     .select(SelectMode::Single)
                     .selection(Bind::given(Selection::single(Place::Recent)))
                     .activate(ActivateOn::Click)
