@@ -1,7 +1,7 @@
 use super::caret::cell_on_slide;
 use super::{
-    Affine, Arc, AutoFit, Ctx, DocState, Paragraph, Point, Pos, Presentation, Result, Selection, Session, ShapeId, Target, TextSel, Value, ed,
-    resolve, xfrm_of,
+    Affine, Arc, AutoFit, Ctx, DocState, Paragraph, Point, Pos, Presentation, Result, Selection, Session, ShapeId, Target, TextSel, Value, resolve,
+    xfrm_of,
 };
 
 /// Refit a shape after its text changed: remember the shrink-on-overflow scale the layout
@@ -226,9 +226,17 @@ pub fn caret_line(st: &DocState, t: &TextSel) -> Option<(deckcraft_geom::Point, 
     Some((m * deckcraft_geom::Point::new(cx, top), m * deckcraft_geom::Point::new(cx, bot)))
 }
 
-/// The colour of text typed at the caret. The canvas draws the caret in it, so the caret shows
-/// wherever the text does: light on a dark slide, dark on a light one. `None` when that text
-/// has no fill to take a colour from.
+pub(super) fn pos_param(p: &Value, key: &str) -> Option<Pos> {
+    let a = p.get(key)?.as_array()?;
+    Some((a.first()?.as_u64()? as usize, a.get(1)?.as_u64()? as usize))
+}
+
+/// NexusOffice: the canvas asks for the edited text's frame several times a frame; it is laid out
+/// once per change of the presentation, and every change (typing, moving the box, undo) is seen.
+/// NexusOffice: the colour of the text at the caret (the run's resolved colour, else the theme's),
+/// so a caret drawn in it never vanishes on a dark slide. `None` in the notes or a table cell,
+/// where the caret keeps the chrome's colour. Upstream dropped it with the shared text editor
+/// (#2449); the fork keeps it for automation and its test.
 pub fn caret_color(st: &DocState, t: &TextSel) -> Option<deckcraft_color::Rgba> {
     if t.notes || t.cell.is_some() {
         return None;
@@ -238,17 +246,10 @@ pub fn caret_color(st: &DocState, t: &TextSel) -> Option<deckcraft_color::Rgba> 
     let ctx = ctx_for(&st.doc, &st.selection)?;
     let blank = Paragraph::default();
     let para = body.paragraphs.get(t.caret.0).unwrap_or(&blank);
-    let props = resolve::run(&ctx, sh, para, &ed::props_at(body, t.caret));
+    let props = resolve::run(&ctx, sh, para, &super::ed::props_at(body, t.caret));
     Some(resolve::text_color(&ctx, &props)).filter(|c| c.a > 0)
 }
 
-pub(super) fn pos_param(p: &Value, key: &str) -> Option<Pos> {
-    let a = p.get(key)?.as_array()?;
-    Some((a.first()?.as_u64()? as usize, a.get(1)?.as_u64()? as usize))
-}
-
-/// NexusOffice: the canvas asks for the edited text's frame several times a frame; it is laid out
-/// once per change of the presentation, and every change (typing, moving the box, undo) is seen.
 #[cfg(test)]
 mod frame_memo_tests {
     use serde_json::json;

@@ -53,6 +53,31 @@ fn main() {
     if let Err(e) = std::fs::write(&out, generate(&json, &people)) {
         println!("cargo::warning=writing {}: {e}", out.display());
     }
+    nexus_common_catalog(&out.with_file_name("craft_i18n_common_vi.tsv"));
+}
+
+/// NexusOffice: copy craft-i18n's shared Vietnamese catalog (`locales/vi/common.tsv` under
+/// `CRAFT_I18N_DIR`, pinned by `craft-i18n.rev`) for the framework's own words (dialog buttons,
+/// the tab strip, the update and font dialogs). Without it those words stay English; the app's own
+/// Vietnamese catalog (`nexus/locales/vi/deckcraft.tsv`) is in this repository and always embedded.
+fn nexus_common_catalog(out: &std::path::Path) {
+    println!("cargo::rerun-if-env-changed=CRAFT_I18N_DIR");
+    println!("cargo::rerun-if-env-changed=CRAFT_I18N_REQUIRED");
+    let text = std::env::var_os("CRAFT_I18N_DIR").map(|dir| std::path::PathBuf::from(dir).join("locales/vi/common.tsv")).and_then(|path| {
+        println!("cargo::rerun-if-changed={}", path.display());
+        std::fs::read_to_string(&path).ok()
+    });
+    let text = match text {
+        Some(text) => text,
+        None if std::env::var("CRAFT_I18N_REQUIRED").as_deref() == Ok("1") => {
+            println!("cargo::error=CRAFT_I18N_REQUIRED=1 but CRAFT_I18N_DIR has no locales/vi/common.tsv");
+            std::process::exit(1);
+        }
+        None => String::new(),
+    };
+    if let Err(e) = std::fs::write(out, text) {
+        println!("cargo::warning=writing {}: {e}", out.display());
+    }
 }
 
 fn read<T>(path: &std::path::Path, fallback: &str, parse: impl Fn(&str) -> Result<T, String>) -> Option<T> {
