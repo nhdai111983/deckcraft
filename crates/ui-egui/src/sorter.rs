@@ -281,7 +281,7 @@ fn section_menu(app: &mut SlideApp, ui: &mut Ui, index: usize, opener: &egui::Re
             (words.move_up.clone(), "section.move", json!({"index": index, "to": index.saturating_sub(1)}), index > 0),
             (words.move_down.clone(), "section.move", json!({"index": index, "to": index + 1}), index + 1 < count),
         ] {
-            MenuItem::command(CommandRef::with_params(command, params)).label(crate::nexus_i18n::tr(label)).enabled(enabled).show(ui);
+            MenuItem::command(CommandRef::with_params(command, params)).label(label).enabled(enabled).show(ui);
         }
     });
 }

@@ -259,7 +259,7 @@ pub(crate) fn slide_menu(ui: &mut Ui, app: &mut SlideApp, key: u64, opener: &Res
         let pane = CommandRef::with_params("view.pane", json!({"pane": "background"}));
         let _ = MenuItem::command(pane).label(words.format_background.clone()).show(ui);
         let label = if hidden { words.show_slide.clone() } else { words.hide_slide.clone() };
-        let _ = MenuItem::command(CommandRef::with_params("slide.hide", json!({"index": at}))).label(crate::nexus_i18n::tr(label)).show(ui);
+        let _ = MenuItem::command(CommandRef::with_params("slide.hide", json!({"index": at}))).label(label).show(ui);
     });
     if out.closed.is_some() && requested {
         app.pane_menu = None;
@@ -288,7 +288,7 @@ fn section_menu(ui: &mut Ui, app: &mut SlideApp, at: usize, opener: &Response, a
             (words.move_section_up.clone(), "section.move", json!({"index": at, "to": at.saturating_sub(1)})),
             (words.move_section_down.clone(), "section.move", json!({"index": at, "to": at + 1})),
         ] {
-            let _ = MenuItem::command(CommandRef::with_params(id, params)).label(crate::nexus_i18n::tr(label)).show(ui);
+            let _ = MenuItem::command(CommandRef::with_params(id, params)).label(label).show(ui);
         }
     });
     if out.closed.is_some() {
