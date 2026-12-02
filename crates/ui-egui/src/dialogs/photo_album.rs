@@ -34,7 +34,7 @@ fn album_item_label(v: &Value) -> String {
     }
 }
 
-const ALBUM_THEMES: &[&str] = &["DeckCraft", "Harbor", "Ember", "Meadow", "Nocturne", "Paper", "Coral Reef", "Slate"];
+const ALBUM_THEMES: &[&str] = &[deckcraft_engine::nexus::THEME_NAME, "Harbor", "Ember", "Meadow", "Nocturne", "Paper", "Coral Reef", "Slate"];
 
 fn current_theme(app: &SlideApp) -> String {
     app.session
@@ -42,7 +42,7 @@ fn current_theme(app: &SlideApp) -> String {
         .and_then(|d| d.doc.masters.first())
         .map(|m| m.theme.name.clone())
         .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| "DeckCraft".into())
+        .unwrap_or_else(|| deckcraft_engine::nexus::THEME_NAME.into())
 }
 
 fn album_json_id(v: &Value) -> Option<u64> {
@@ -262,7 +262,7 @@ pub(crate) fn open(app: &SlideApp, ctx: &egui::Context, params: &Value) -> Hoste
             choice("frame", "Frame shape", "rect", &[("none", "None"), ("rect", "Rectangle"), ("rounded", "Rounded"), ("simple", "Simple, white")]),
             Param::new("captions", "Captions under pictures", ParamKind::bool(false)),
             Param::new("grayscale", "ALL pictures black and white", ParamKind::bool(false)),
-            choice("theme", "Album theme", "DeckCraft", &ALBUM_THEMES.iter().map(|name| (*name, *name)).collect::<Vec<_>>()),
+            choice("theme", "Album theme", deckcraft_engine::nexus::THEME_NAME, &ALBUM_THEMES.iter().map(|name| (*name, *name)).collect::<Vec<_>>()),
             Param::new("album", "Album", ParamKind::int(None, None, 0)).shown(false),
             Param::new("editing", "Editing an album", ParamKind::bool(false)).shown(false),
             Param::new("themeWas", "Opening theme", ParamKind::text("")).shown(false),

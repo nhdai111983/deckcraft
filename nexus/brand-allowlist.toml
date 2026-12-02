@@ -226,3 +226,27 @@ reason = "Nguồn build: crate dùng chung lấy từ repo storytold đã duyệ
 path = "xtask/src/parity.rs"
 pattern = 'github\.com/storytold/craft-contrib/blob/main/rfcs/0052-headless-reach\.md'
 reason = "Liên kết tới RFC tiêu chuẩn chung trong tài liệu parity sinh cho người bảo trì (docs/parity-checklist.md), không phát hành"
+
+# ---------------------------------------------------------------------------------------------
+# craft::ui port (nhánh nexus-port/craft-ui, 02/12)
+# ---------------------------------------------------------------------------------------------
+
+[[allow]]
+path = "{crates/ui-egui/src/nexus_i18n.rs,crates/ui-egui/src/settings.rs,Cargo.toml}"
+pattern = '^\s*(//|#).*'
+reason = "Chú thích Rust/TOML (không biên dịch vào binary)"
+
+[[allow]]
+path = "crates/fonts/src/fontdb.rs"
+pattern = '"DeckCraft (Legacy|Legacy Semibold|Colr Squares)"'
+reason = "Tên họ phông thử nghiệm trong module #[cfg(test)] của fontdb.rs (upstream chuyển test vào đây), không phát hành"
+
+[[allow]]
+path = "Cargo.lock"
+pattern = 'github\.com/storytold/craft-ai-integrations'
+reason = "Nguồn build của crate phụ thuộc craft-libs (ghim rev trong Cargo.lock), không chạy lúc dùng, người dùng không thấy"
+
+[[allow]]
+path = "crates/ui-egui/src/backstage/info.rs"
+pattern = 'The people and models who built DeckCraft, which Nexus Slide is based on\.'
+reason = "Ghi công nguồn gốc (MIT/Apache-2.0) ở trang About, được phép theo nexus-branding-guard"

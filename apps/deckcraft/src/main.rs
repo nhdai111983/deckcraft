@@ -52,7 +52,7 @@ use deckcraft_ui_egui::{Platform, SlideApp};
 
 const NAMES: LogNames = LogNames::new("deckcraft");
 const PREFIX: Prefix = Prefix::new("DECKCRAFT");
-const ICON_128: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.deckcraft.png");
+const ICON_128: &[u8] = include_bytes!("../../../nexus/assets/hicolor/128x128/apps/vn.sonnytech.nexus.slides.png");
 
 struct App {
     app: SlideApp,
@@ -88,12 +88,15 @@ impl eframe::App for App {
 fn desktop_platform(install: InstallSpec, settings: Location, wake: Wake, at_exit: Option<Box<dyn FnOnce()>>) -> (Platform, FilePanels) {
     let (service, panels) = FileService::new(wake);
     let host = Host::builder(AppInfo {
-        id: "deckcraft",
+        id: deckcraft_engine::nexus::SETTINGS_DIR_XDG,
         name: deckcraft_ui_egui::os_window::name_for(deckcraft_ui_egui::os_window::identity()),
         version: env!("CARGO_PKG_VERSION"),
     })
     .icon_png(ICON_128)
     .files(Arc::new(service))
+    // NexusOffice: the interface speaks Vietnamese.
+    .i18n(deckcraft_ui_egui::nexus_i18n::catalogs())
+    .lang(deckcraft_ui_egui::nexus_i18n::lang_for(None))
     .build();
     let frame = install.frame.as_ref().map_or(Frame::Native, |decision| decision.frame.clone());
     (Platform { install, host, settings, intake: None, audio_out: None, control: None, frame, at_exit }, panels)

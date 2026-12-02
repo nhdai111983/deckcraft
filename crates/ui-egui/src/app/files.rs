@@ -84,7 +84,7 @@ fn open_request(purpose: &str) -> PickRequest {
         "theme" => request.filter("Themes and presentations", &["thmx", "pptx", "potx", "ppsx"]).filter("Office Theme", &["thmx"]),
         _ => request
             .filter("Presentations", &["deckcraft", "pptx", "potx", "ppsx", "ppt", "pot", "pps"])
-            .filter("DeckCraft", &["deckcraft"])
+            .filter("Nexus Slide", &["deckcraft"])
             .filter("PowerPoint", &["pptx", "potx", "ppsx"])
             .filter("PowerPoint 97-2003", &["ppt", "pot", "pps"])
             .filter("Outline", &["txt", "md", "rtf"]),
@@ -153,7 +153,7 @@ fn command_for(purpose: FilePurpose, name: &str, bytes: &[u8]) -> Result<&'stati
         FilePurpose::Open => open_command(name),
         FilePurpose::Infer => infer_command(name, bytes),
     };
-    cmd.ok_or_else(|| format!("{name}: DeckCraft can't open this kind of file"))
+    cmd.ok_or_else(|| format!("{name}: Nexus Slide can't open this kind of file"))
 }
 
 impl SlideApp {
@@ -234,7 +234,7 @@ impl SlideApp {
             "rtf" => ("rtf", "rtf", false),
             "deckcraft" => ("deckcraft", "deckcraft", false),
             "gif" => ("gif", "gif", false),
-            other => return self.file_failure(format!("DeckCraft can't export “{other}”")),
+            other => return self.file_failure(format!("Nexus Slide can't export “{other}”")),
         };
         let suggested = self.suggested_name(ext);
         let files = match format {

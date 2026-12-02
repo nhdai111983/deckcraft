@@ -1,8 +1,11 @@
-//! The app id every DeckCraft OS window carries, so docks show the DeckCraft icon on them and
+//! The app id every Nexus Slide OS window carries, so docks show the Nexus Slide icon on them and
 //! Wayland compositors' window rules can match them.
 
 /// Matches the `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
-pub const APP_ID: &str = "ai.storyteller.deckcraft";
+pub const APP_ID: &str = deckcraft_engine::nexus::APP_ID;
+
+/// NexusOffice: the nightly channel's own id beside [`APP_ID`] (the fork publishes no nightly).
+pub const NIGHTLY_APP_ID: &str = "vn.sonnytech.nexus.slides.nightly-v1";
 
 /// Immutable startup identity. The desktop selects it before any UI service is created.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +34,7 @@ pub fn identity() -> LaunchIdentity {
 pub const fn id_for(identity: LaunchIdentity) -> &'static str {
     match identity {
         LaunchIdentity::Stable => APP_ID,
-        LaunchIdentity::NightlyV1 => "ai.storyteller.deckcraft.nightly-v1",
+        LaunchIdentity::NightlyV1 => NIGHTLY_APP_ID,
     }
 }
 
@@ -41,8 +44,8 @@ pub fn app_id() -> &'static str {
 
 pub const fn name_for(identity: LaunchIdentity) -> &'static str {
     match identity {
-        LaunchIdentity::Stable => "DeckCraft",
-        LaunchIdentity::NightlyV1 => "DeckCraft Nightly",
+        LaunchIdentity::Stable => deckcraft_engine::nexus::APP_NAME,
+        LaunchIdentity::NightlyV1 => "Nexus Slide Nightly",
     }
 }
 

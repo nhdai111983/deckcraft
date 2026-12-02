@@ -1,5 +1,11 @@
 //! One background check at start-up (and on demand from Help) for a newer release, and the modal
 //! prompt that offers to update and restart. The flow itself is `craft::update::updater::Updater`.
+//!
+//! NexusOffice: Nexus Slide is installed and updated by the NexusOffice installer, never from
+//! upstream's DeckCraft releases (`crate::UPDATE_APP`, built on `craft::update::suite::DECKCRAFT`,
+//! downloads `storytold/deckcraft` assets). So the start-up check is never turned on and Help ›
+//! Check for Updates… only says where updates come from: the app makes no network request of its
+//! own. (The dialogs below stay for upstream parity and its tests.)
 
 use craft::ui::dialog::{DialogHost, DialogResult};
 use craft::ui::runtime::windows::{WindowAction, WindowHost};
@@ -11,13 +17,11 @@ use crate::SlideApp;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// What Help > Check for Updates… answers in Nightly, which ArtCraft Launcher updates.
-pub(crate) const NIGHTLY_UPDATES: &str = "DeckCraft Nightly is updated by ArtCraft Launcher";
+/// What Help > Check for Updates… answers in Nightly (NexusOffice: the fork publishes no nightly).
+pub(crate) const NIGHTLY_UPDATES: &str = "Nexus Slide Nightly is updated by the NexusOffice installer";
 
 pub(crate) struct Runtime {
     updater: Updater,
-    /// The desktop host turns the check at start on; tests and the web build leave it off.
-    enabled: bool,
     check_requested: bool,
     /// The stable self-updater (its feed, cache and records under Stable's folders) is a stable
     /// service only. The launch identity is read once, when the UI state is built, so every entry
@@ -29,16 +33,18 @@ impl Default for Runtime {
     fn default() -> Self {
         Self {
             updater: Updater::new(&crate::UPDATE_APP, VERSION),
-            enabled: false,
             check_requested: false,
             stable_services: crate::os_window::stable_services_allowed(),
         }
     }
 }
 
-pub(crate) fn enable(app: &mut SlideApp) {
-    app.updates_rt.enabled = true;
-}
+/// NexusOffice: never turns the start-up check on (see the module docs).
+pub(crate) fn enable(_app: &mut SlideApp) {}
+
+/// What Help › Check for Updates… says instead of checking upstream's releases.
+pub(crate) const NEXUS_UPDATES: &str =
+    "New versions of Nexus Slide arrive through the NexusOffice installer: install the latest NexusOffice to update.";
 
 /// Help > Check for Updates…: runs a check and reports the outcome either way. Nightly has no
 /// update check of its own (the Launcher owns the install) and never touches Stable's updater.
@@ -46,9 +52,7 @@ pub(crate) fn request_check(app: &mut SlideApp) -> Result<(), String> {
     if !app.updates_rt.stable_services {
         return Err(NIGHTLY_UPDATES.into());
     }
-    if !matches!(app.updates_rt.updater.status(), Status::Checking) {
-        app.updates_rt.check_requested = true;
-    }
+    app.notify(NEXUS_UPDATES);
     Ok(())
 }
 
@@ -65,11 +69,8 @@ pub(crate) fn tick(app: &mut SlideApp, ctx: &egui::Context) {
     if !rt.stable_services {
         return;
     }
-    if std::mem::take(&mut rt.check_requested) {
-        rt.updater.check_now();
-    } else if rt.enabled {
-        rt.updater.check_at_start();
-    }
+    // NexusOffice: no check, at start or asked for: updates come with the NexusOffice installer.
+    rt.check_requested = false;
     rt.updater.tick(ctx);
 }
 
@@ -161,6 +162,26 @@ mod tests {
         .textures_delta
         .clear();
         assert_eq!(app.updates_rt.updater.status(), &Status::Idle, "Nightly never drives the updater");
+    }
+
+    /// NexusOffice: Help › Check for Updates… on a stable launch answers, but never asks
+    /// upstream's DeckCraft releases (the NexusOffice installer updates Nexus Slide).
+    #[test]
+    fn nexus_check_for_updates_never_drives_the_updater() {
+        let mut h = crate::test_harness::harness(deckcraft_engine::Session::new(), crate::Services::default());
+        let ctx = h.ctx.clone();
+        let app = h.state_mut();
+        assert!(app.updates_rt.stable_services, "the test binary is a stable launch");
+        enable(app);
+        assert_eq!(request_check(app), Ok(()));
+        let mut host = DialogHost::new();
+        ctx.run_ui(egui::RawInput::default(), |ui| {
+            tick(app, ui.ctx());
+            run(app, ui.ctx(), &mut host);
+        })
+        .textures_delta
+        .clear();
+        assert_eq!(app.updates_rt.updater.status(), &Status::Idle, "no check of upstream's releases");
     }
 
     /// The identity is sampled when the UI state is built, so the answer cannot drift later.

@@ -1,4 +1,4 @@
-//! DeckCraft's presentation frontend over the engine and Craft's window shell.
+//! Nexus Slide's (DeckCraft's) presentation frontend over the engine and Craft's window shell.
 //!
 //! Ribbon actions, shortcuts, the palette and automation share [`SlideApp::run`].
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
@@ -7,7 +7,7 @@
 /// DeckCraft's identity for the update prompt and installed application menu.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.deckcraft.png")),
+    icon_png: Some(include_bytes!("../../../nexus/assets/hicolor/128x128/apps/vn.sonnytech.nexus.slides.png")),
     accent: Some([0xf0, 0x7a, 0x1e]),
     ..craft::update::suite::DECKCRAFT
 };
@@ -22,6 +22,7 @@ pub mod flavor;
 pub mod icons;
 pub mod media;
 pub mod menus;
+pub mod nexus_i18n;
 pub mod opening;
 pub mod os_window;
 pub mod panels;
