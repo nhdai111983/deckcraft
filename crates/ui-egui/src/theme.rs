@@ -69,7 +69,7 @@ impl Tokens {
             hover: Color32::from_rgb(0xEB, 0xEB, 0xEB),
             pressed: Color32::from_rgb(0xDE, 0xDE, 0xDE),
             selected: Color32::from_rgb(0xE6, 0xE6, 0xE6),
-            accent: Color32::from_rgb(0xD9, 0x5A, 0x1A),
+            accent: APP_INK,
             accent_text: Color32::WHITE,
             contextual: Color32::from_rgb(0xC2, 0x4E, 0x14),
             selection: Color32::from_rgb(0x7A, 0x7A, 0x7A),
@@ -101,10 +101,10 @@ impl Tokens {
             hover: Color32::from_rgb(0x40, 0x40, 0x40),
             pressed: Color32::from_rgb(0x4C, 0x4C, 0x4C),
             selected: Color32::from_rgb(0x47, 0x47, 0x47),
-            accent: Color32::from_rgb(0xF2, 0x6B, 0x1D),
-            accent_text: Color32::WHITE,
+            accent: APP_COLOR,
+            accent_text: Color32::from_rgb(0x1F, 0x1F, 0x1F),
             contextual: Color32::from_rgb(0xF5, 0x8A, 0x4B),
-            selection: Color32::from_rgb(0xF2, 0x6B, 0x1D),
+            selection: APP_COLOR,
             handle_fill: Color32::WHITE,
             handle_stroke: Color32::from_rgb(0x6E, 0x6E, 0x6E),
             guide: Color32::from_rgb(0xF2, 0x8A, 0x4B),
@@ -277,8 +277,16 @@ pub fn app_sizes() -> std::sync::Arc<craft::theme::AppSizes> {
 /// and number fields that write their number and unit as one run at their start, to two decimals ("1.39″", "0.75 pt")
 /// and whole percents, as the old app's fields did. Value menus (Zoom, Change Colors, Paste) mark their current value
 /// with the selection fill and no radio circles, as the old app's plain lists did.
+/// NexusOffice: Nexus Slide's app colour, Amber (the NexusOffice palette): the runtime's accent seed
+/// and the dark chrome's accent.
+pub const APP_COLOR: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);
+/// Amber's ink shade, the light chrome's accent: white text on it reaches WCAG 4.5:1 (Amber itself
+/// is 2.2:1 on white).
+pub const APP_INK: Color32 = Color32::from_rgb(0xB4, 0x53, 0x09);
+
 pub fn root_env() -> craft::ui::runtime::env::RootEnv {
-    let mut root = craft::ui::runtime::env::RootEnv::new();
+    // NexusOffice: the runtime derives a contrast-safe accent ramp from Amber in both modes.
+    let mut root = craft::ui::runtime::env::RootEnv::new().accent(Some(craft::theme::Rgba::rgb(0xF5, 0x9E, 0x0B)));
     root.sizes = app_sizes();
     root.values.set(craft::ui::text::NumberLook::Inline);
     root.values.set(craft::ui::text::NumberPrecision::Hundredths);
