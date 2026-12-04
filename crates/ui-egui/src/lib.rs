@@ -22,6 +22,7 @@ pub mod flavor;
 pub mod icons;
 pub mod media;
 pub mod menus;
+mod nexus_embed;
 pub mod nexus_i18n;
 pub mod opening;
 pub mod os_window;
@@ -130,6 +131,12 @@ struct InputTarget {
 pub struct SlideApp {
     /// Shared services also installed on the window context.
     pub(crate) host: craft::host::Host,
+    /// NexusOffice: this app's number among the tabs of a host window (`nexus_embed`); none in a
+    /// window of its own.
+    embed: Option<u64>,
+    /// NexusOffice: the first face of the interface's font stack, to tell whether another tab's
+    /// app replaced the window's fonts (`nexus_embed`).
+    font_faces: Vec<String>,
     control: Option<craft::automation::control::ControlChannel>,
     autosave: Option<craft::platform::autosave::Autosave>,
     notices: craft::ui::notices::NoticeCenter,
