@@ -90,11 +90,23 @@ pub(crate) fn ui_fonts() -> craft::ui::fonts::UiFonts<'static> {
 impl SlideApp {
     /// Installs one window's runtime, fonts, host services and persisted preferences.
     pub fn new(ctx: &egui::Context, platform: Platform) -> Result<Self, AppError> {
+        Self::create(ctx, platform, false)
+    }
+
+    /// NexusOffice: the app for a tab of a host window whose context already has the runtime (see
+    /// `nexus_embed`): installs its fonts and host services, not the runtime, and leaves closing the
+    /// window to the host.
+    pub fn embedded(ctx: &egui::Context, platform: Platform) -> Result<Self, AppError> {
+        Self::create(ctx, platform, true)
+    }
+
+    fn create(ctx: &egui::Context, platform: Platform, embedded: bool) -> Result<Self, AppError> {
         crate::icons::register();
         let Platform { mut install, host, settings: location, intake, audio_out, control, frame, at_exit } = platform;
         install.jobs = Some(host.jobs_shared().clone());
         let fonts = ui_fonts().ui_language(host.language_code());
-        embed::install(ctx, install, &fonts)?;
+        let stack = if embedded { fonts.install(ctx) } else { embed::install(ctx, install, &fonts)? };
+        let font_faces = stack.chain(&craft::ui::fonts::FontRef::proportional()).iter().take(1).cloned().collect();
         host.clone().install(ctx);
 
         let mut options = craft::settings::OpenOptions::<crate::settings::DeckSettings>::new(location);
@@ -207,6 +219,8 @@ impl SlideApp {
             intake,
             at_exit,
             left: false,
+            embed: embedded.then(crate::nexus_embed::next_tab_id),
+            font_faces,
         };
         for error in report.section_errors {
             app.notify(format!("{}: {}", error.section, error.message));
@@ -365,6 +379,8 @@ impl SlideApp {
             root.values.set(craft::ui::primitives::FlagMark::Wave);
             root.values.set(super::state::editor_zoom_scheme(ctx.pixels_per_point()));
             let mut input = FrameInput::new(root).commands(commands);
+            // NexusOffice: in a host window's tab, the tab in front puts its own services back first.
+            self.claim_host(ctx);
             input.host = craft::host::Host::try_of_ctx(ctx);
             input
         });
@@ -390,6 +406,10 @@ impl SlideApp {
         }
         self.autosave_if_due(ctx);
         self.tick_media_clock(ctx);
+        // NexusOffice: in a host window's tab, closing the window is the host's (it asks each tab).
+        if self.embed.is_some() {
+            return;
+        }
         // Exit work must finish before the platform quits inside this callback.
         embed::logic(ctx, || {
             let decision = self.close_decision();
@@ -404,6 +424,13 @@ impl SlideApp {
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if !Self::root_viewport_admitted(&ctx) {
+            return;
+        }
+        // NexusOffice: in a host window's tab, another tab's app may have replaced the window's
+        // fonts: install ours again and draw from the next pass, never with families egui no
+        // longer has (which panics).
+        if self.embed.is_some() && !self.own_fonts_installed(&ctx) {
+            self.reactivate(&ctx);
             return;
         }
         let started = craft::platform::clock::monotonic_ms();
