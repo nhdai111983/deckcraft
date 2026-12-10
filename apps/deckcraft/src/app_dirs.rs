@@ -12,7 +12,6 @@
 //! is exactly the one `main.rs` used before the Nightly channel; the `craft-nightly` fence
 //! ([`crate::profile_root`]) still refuses a `portable.txt` marker beside a nightly executable.
 
-use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -47,19 +46,7 @@ pub fn config_dir() -> Option<PathBuf> {
     current().dir.clone()
 }
 
-/// The platform's settings directory. Read from the environment every call, so tests can vary it.
-pub fn platform_dir(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    if cfg!(target_os = "macos") {
-        env("HOME").map(|h| PathBuf::from(h).join("Library/Application Support").join(deckcraft_engine::nexus::SETTINGS_DIR))
-    } else if cfg!(windows) {
-        env("APPDATA").map(|a| PathBuf::from(a).join(deckcraft_engine::nexus::SETTINGS_DIR))
-    } else {
-        env("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| env("HOME").map(|h| PathBuf::from(h).join(".config")))
-            .map(|c| c.join(deckcraft_engine::nexus::SETTINGS_DIR_XDG))
-    }
-}
+pub use crate::platform_dir::platform_dir;
 
 /// The crash-recovery folder: inside the profile for Nightly, the platform's own folder for stable
 /// (`deckcraft_engine::recovery::default_dir`, which keeps autosaves out of the synced config).
@@ -93,6 +80,7 @@ pub fn user_dictionary() -> Option<PathBuf> {
 mod tests {
     use super::*;
     use std::collections::BTreeMap;
+    use std::ffi::OsString;
 
     fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, OsString> {
         pairs.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect()

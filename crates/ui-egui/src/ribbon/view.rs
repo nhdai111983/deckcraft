@@ -39,12 +39,12 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     });
     row.group(RibbonGroup::new("show", craft::i18n::Word::plain("Show"), Icon::Gridlines.id().into()), |ui| {
         Stack::new().show(ui, |ui, _| {
-            Checkbox::new(Bind::given(app.ui.ruler)).command("view.ruler").label(craft::i18n::Word::plain("Ruler")).show(ui);
-            Checkbox::new(Bind::given(app.ui.gridlines)).command("view.gridlines").label(craft::i18n::Word::plain("Gridlines")).show(ui);
-            Checkbox::new(Bind::given(app.ui.guides)).command("view.guides").label(craft::i18n::Word::plain("Guides")).show(ui);
+            Checkbox::new(Bind::given(app.ui.ruler)).command("view.ruler").label(tl!("Ruler")).show(ui);
+            Checkbox::new(Bind::given(app.ui.gridlines)).command("view.gridlines").label(tl!("Gridlines")).show(ui);
+            Checkbox::new(Bind::given(app.ui.guides)).command("view.guides").label(tl!("Guides")).show(ui);
         });
         Button::command("view.gridOptions")
-            .label(craft::i18n::Word::plain("Grid Options"))
+            .label(crate::i18n::t_flat("Grid Options"))
             .icon(Icon::Gridlines.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
@@ -53,10 +53,10 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     row.group(RibbonGroup::new("zoom", craft::i18n::Word::plain("Zoom"), Icon::ZoomGlass.id().into()), |ui| {
         let mut entries: Vec<Entry<Option<u16>>> =
             [400, 200, 150, 100, 75, 66, 50, 33].into_iter().map(|pct| Entry::new(Some(pct), format!("{pct}%"))).collect();
-        entries.push(Entry::new(None, craft::i18n::Word::plain("Fit")));
+        entries.push(Entry::new(None, tl!("Fit")));
         let picked = SplitButton::command("view.zoomDialog", SplitMenu::Entries(&entries))
-            .label(craft::i18n::Word::plain("Zoom"))
-            .arrow_label("Zoom options")
+            .label(tl!("Zoom"))
+            .arrow_label(crate::i18n::fmt(tl!("{name} options"), &[("name", tl!("Zoom"))]))
             .icon(Icon::ZoomGlass.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
@@ -71,7 +71,7 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             }
         }
         Button::command("view.fit")
-            .label(craft::i18n::Word::plain("Fit to Window"))
+            .label(crate::i18n::t_flat("Fit to Window"))
             .icon(Icon::FitToWindow.id())
             .arrangement(Arrangement::Stacked)
             .show(ui);
@@ -81,13 +81,13 @@ pub(crate) fn view(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .icon(Icon::NewWindow.id())
             .arrangement(Arrangement::Stacked)
             .enabled(app.session.active().is_some())
-            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Open another window on this presentation")))
+            .tooltip(TooltipSpec::new(tl!("Open another window on this presentation")))
             .show(ui);
     });
     row.group(RibbonGroup::new("appearance", craft::i18n::Word::plain("Appearance"), Icon::Palette.id().into()), |ui| {
         ToggleButton::command("view.grayscale").icon(Icon::Grayscale.id()).arrangement(Arrangement::Stacked).show(ui);
         let dark = app.ui.brightness == state::Brightness::Dark;
-        ToggleButton::new(craft::i18n::Word::plain("Dark Mode"), Bind::given(dark))
+        ToggleButton::new(crate::i18n::t_flat("Dark Mode"), Bind::given(dark))
             .command("view.dark")
             .icon(Icon::Palette.id())
             .arrangement(Arrangement::Stacked)
@@ -135,7 +135,7 @@ pub(super) fn zoom_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>) {
     });
     Divider::horizontal().show(ui);
 
-    if Button::new(craft::i18n::Word::plain("Insert")).enabled(!app.insert_zoom.picked.is_empty()).show(ui).clicked() {
+    if Button::new(tl!("Insert")).enabled(!app.insert_zoom.picked.is_empty()).show(ui).clicked() {
         let mut picked = app.insert_zoom.picked.clone();
         picked.sort_unstable();
         let params = match app.insert_zoom.kind {

@@ -105,7 +105,7 @@ pub(crate) fn smartart_gallery(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<
         if layouts.len() > start {
             // Headers and tiles share one key space, and a category's id is also a layout's ("list", "process"), so a
             // header is keyed by its title: else the current layout's selection would land on its namesake header.
-            groups.push(TileGroup::new(title, start, layouts.len() - start, title));
+            groups.push(TileGroup::new(title, start, layouts.len() - start, crate::i18n::t(title)));
         }
     }
     let source = craft::behavior::keyed(&layouts, |(kind, _)| *kind).with_text(|(_, label)| (*label).into());
@@ -186,7 +186,7 @@ pub fn shapes_gallery(ui: &mut Ui, cx: &mut BodyCx<'_>) -> Option<&'static str> 
         groups.push(TileGroup::new(cat.label(), start, tiles.len() - start, cat.label()));
     }
     let source = craft::behavior::keyed(&tiles, |(name, _, _)| *name).with_text(|(_, label, _)| (*label).into());
-    let out = TileGrid::new(craft::i18n::Word::plain("Shapes"))
+    let out = TileGrid::new(tl!("Shapes"))
         .card_columns(12)
         .content_cells()
         .caption(CaptionPlace::None)
@@ -307,11 +307,11 @@ fn apply_line_pick(app: &mut SlideApp, pick: Option<deckcraft_model::ColorRef>) 
 
 /// Shows outline colours, weights and dashes for the opener's colour-answer key.
 pub(crate) fn line_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, key: &str) {
-    if let Some(pick) = crate::panels::color_row::color_menu(app, ui, cx, key, Some("No Outline")) {
+    if let Some(pick) = crate::panels::color_row::color_menu(app, ui, cx, key, Some(tl!("No Outline"))) {
         apply_line_pick(app, pick);
         cx.request_close();
     }
-    Menu::submenu_row(ui, craft::i18n::Word::plain("Weight"), |ui, cx| {
+    Menu::submenu_row(ui, tl!("Weight"), |ui, cx| {
         for w in [0.25, 0.5, 0.75, 1.0, 1.5, 2.25, 3.0, 4.5, 6.0] {
             if MenuItem::new(format!("{w} pt")).show(ui).ran {
                 let _ = app.run("shape.line", json!({"width": w}));
@@ -319,7 +319,7 @@ pub(crate) fn line_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, ke
             }
         }
     });
-    Menu::submenu_row(ui, craft::i18n::Word::plain("Dashes"), |ui, cx| {
+    Menu::submenu_row(ui, tl!("Dashes"), |ui, cx| {
         for (l, d) in [
             ("Solid", "solid"),
             ("Round Dot", "sysDot"),
@@ -329,7 +329,7 @@ pub(crate) fn line_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, ke
             ("Long Dash", "lgDash"),
             ("Long Dash Dot", "lgDashDot"),
         ] {
-            if MenuItem::new(l).show(ui).ran {
+            if MenuItem::new(tl!(l)).show(ui).ran {
                 let _ = app.run("shape.line", json!({"dash": d}));
                 cx.request_close();
             }
@@ -340,7 +340,7 @@ pub(crate) fn line_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, ke
 /// Shows the shape outline menu, including endpoint arrow styles.
 pub fn outline_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, key: &str) {
     line_menu(app, ui, cx, key);
-    Menu::submenu_row(ui, craft::i18n::Word::plain("Arrows"), |ui, cx| {
+    Menu::submenu_row(ui, tl!("Arrows"), |ui, cx| {
         for (l, h, tl) in [
             ("None", "none", "none"),
             ("Arrow at end", "none", "triangle"),
@@ -349,7 +349,7 @@ pub fn outline_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, key: &
             ("Stealth end", "none", "stealth"),
             ("Oval ends", "oval", "oval"),
         ] {
-            if MenuItem::new(l).show(ui).ran {
+            if MenuItem::new(tl!(l)).show(ui).ran {
                 let _ = app.run("shape.line", json!({"head": h, "tail": tl}));
                 cx.request_close();
             }
@@ -359,7 +359,7 @@ pub fn outline_menu(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, key: &
 
 /// Shows effects whose picks leave the menu open for further adjustments.
 pub fn effects_menu(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
-    Menu::submenu_row(ui, craft::i18n::Word::plain("Shadow"), |ui, _| {
+    Menu::submenu_row(ui, tl!("Shadow"), |ui, _| {
         for (l, v) in [
             ("No Shadow", "none"),
             ("Outer", "outer"),
@@ -368,20 +368,20 @@ pub fn effects_menu(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
             ("Inner", "inner"),
             ("Perspective", "perspective"),
         ] {
-            if MenuItem::new(l).keep_open(true).show(ui).ran {
+            if MenuItem::new(tl!(l)).keep_open(true).show(ui).ran {
                 let _ = app.run("shape.effects", json!({"shadow": v}));
             }
         }
     });
-    Menu::submenu_row(ui, craft::i18n::Word::plain("Reflection"), |ui, _| {
+    Menu::submenu_row(ui, tl!("Reflection"), |ui, _| {
         for (l, v) in [("No Reflection", "none"), ("Tight", "tight"), ("Half", "half"), ("Full", "full")] {
-            if MenuItem::new(l).keep_open(true).show(ui).ran {
+            if MenuItem::new(tl!(l)).keep_open(true).show(ui).ran {
                 let _ = app.run("shape.effects", json!({"reflection": v}));
             }
         }
     });
-    Menu::submenu_row(ui, craft::i18n::Word::plain("Glow"), |ui, _| {
-        if MenuItem::new(craft::i18n::Word::plain("No Glow")).keep_open(true).show(ui).ran {
+    Menu::submenu_row(ui, tl!("Glow"), |ui, _| {
+        if MenuItem::new(tl!("No Glow")).keep_open(true).show(ui).ran {
             let _ = app.run("shape.effects", json!({"glow": null}));
         }
         for r in [5.0, 8.0, 11.0, 18.0] {
@@ -390,14 +390,14 @@ pub fn effects_menu(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
             }
         }
     });
-    Menu::submenu_row(ui, craft::i18n::Word::plain("Soft Edges"), |ui, _| {
+    Menu::submenu_row(ui, tl!("Soft Edges"), |ui, _| {
         for r in [0.0, 1.0, 2.5, 5.0, 10.0, 25.0] {
-            if MenuItem::new(if r == 0.0 { "No Soft Edges".to_string() } else { format!("{r} pt") }).keep_open(true).show(ui).ran {
+            if MenuItem::new(if r == 0.0 { tl!("No Soft Edges").to_string() } else { format!("{r} pt") }).keep_open(true).show(ui).ran {
                 let _ = app.run("shape.effects", json!({"softEdges": r}));
             }
         }
     });
-    Menu::submenu_row(ui, craft::i18n::Word::plain("Bevel"), |ui, _| {
+    Menu::submenu_row(ui, tl!("Bevel"), |ui, _| {
         for b in [
             "none",
             "circle",
@@ -418,7 +418,7 @@ pub fn effects_menu(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
             }
         }
     });
-    if MenuItem::new(craft::i18n::Word::plain("Format Shape…")).keep_open(true).show(ui).ran {
+    if MenuItem::new(tl!("Format Shape…")).keep_open(true).show(ui).ran {
         let _ = app.run("view.pane", json!({"pane": "format", "tab": "effects"}));
     }
 }
@@ -437,7 +437,7 @@ pub(super) fn quick_styles(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>)
     ];
     let indices: Vec<usize> = (0..6 * slots.len()).collect();
     let source = craft::behavior::keyed(&indices, |index| *index);
-    let out = TileGrid::new(craft::i18n::Word::plain("Quick Styles"))
+    let out = TileGrid::new(tl!("Quick Styles"))
         .natural_height(true)
         .card_columns(slots.len())
         .thumb_size(ThumbSize::Large)
@@ -486,8 +486,25 @@ fn paint_freeform_icon(p: &egui::Painter, r: Rect, name: &str, ink: Color32) {
     p.add(egui::Shape::line(pts, egui::Stroke::new(1.3, ink)));
 }
 
-/// Shows the slide layout gallery for a command.
-pub(crate) fn layout_gallery(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, cmd: &str) {
+/// Height of one row of layout tiles: a tile and the gap below it.
+const LAYOUT_ROW_HEIGHT: f32 = 104.0;
+/// The most rows of layout tiles the gallery shows before it scrolls them itself.
+const LAYOUT_GALLERY_MAX_ROWS: u16 = 7;
+/// The menu's own padding around the gallery.
+const LAYOUT_GALLERY_PADDING: f32 = 20.0;
+/// The fewest rows worth a scroll area of their own; a smaller room leaves the scroll to the menu.
+const LAYOUT_GALLERY_MIN_ROWS: u16 = 2;
+
+/// How many rows of layout tiles fit in `room` points: `None` when too few do to give the gallery its own scroll.
+fn layout_gallery_rows(room: f32) -> Option<u16> {
+    let fit = ((room - LAYOUT_GALLERY_PADDING) / LAYOUT_ROW_HEIGHT).floor();
+    // A float to integer cast saturates; a negative or NaN room is no rows.
+    let rows = (fit.max(0.0) as u16).min(LAYOUT_GALLERY_MAX_ROWS);
+    (rows >= LAYOUT_GALLERY_MIN_ROWS).then_some(rows)
+}
+
+/// Shows the slide layout gallery for a command. `below` is the height the caller's own items take under the gallery.
+pub(crate) fn layout_gallery(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>, cmd: &str, below: f32) {
     use crate::thumb_source::{self, DeckThumbs, ThumbKey};
     let Some(doc) = app.session.active().map(|active| active.doc.clone()) else { return };
     let Some(master) = doc.masters.first() else { return };
@@ -495,9 +512,15 @@ pub(crate) fn layout_gallery(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_
     let thumbs = thumb_source::thumbnails(ui.ctx());
     let pictures = DeckThumbs::new(doc.clone(), app.ui.grayscale);
     let source = craft::behavior::keyed(layouts, |layout| layout.id).with_text(|layout| layout.name.as_str().into());
-    let out = TileGrid::new(craft::i18n::Word::plain("Slide layouts"))
-        .id_salt(cmd)
-        .natural_height(true)
+    // #2398: a template with many layouts scrolls the gallery itself, within the room the menu has
+    // left once the items below it are placed, so those items stay on screen and the wheel over the
+    // gallery reaches every layout. Where the menu has room for hardly a row, it is the only scroll owner.
+    let grid = TileGrid::new("Slide layouts").id_salt(cmd);
+    let grid = match layout_gallery_rows(cx.rect.height() - below) {
+        Some(rows) => grid.max_rows(rows),
+        None => grid.natural_height(true),
+    };
+    let out = grid
         .card_columns(4)
         .aspect(LAYOUT_TILE_ASPECT)
         .caption(CaptionPlace::Below)

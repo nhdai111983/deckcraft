@@ -250,3 +250,33 @@ reason = "Nguồn build của crate phụ thuộc craft-libs (ghim rev trong Car
 path = "crates/ui-egui/src/backstage/info.rs"
 pattern = 'The people and models who built DeckCraft, which Nexus Slide is based on\.'
 reason = "Ghi công nguồn gốc (MIT/Apache-2.0) ở trang About, được phép theo nexus-branding-guard"
+
+[[allow]]
+path = "{apps/deckcraft/src/platform_dir.rs,crates/mcp/src/agents.rs,crates/mcp/src/headless.rs,crates/ui-egui/build.rs,crates/ui-egui/src/agents.rs,crates/ui-egui/src/agents/tests.rs,crates/ui-egui/src/app/control.rs,crates/ui-egui/src/backstage/tests.rs,crates/ui-egui/src/dialogs/preferences.rs,crates/ui-egui/src/i18n.rs,crates/ui-egui/src/i18n/tests.rs}"
+pattern = '^\s*//.*'
+reason = "Chú thích Rust trong các tệp mới/đổi của đợt đồng bộ 10/12 (agent dùng cửa sổ, hệ dịch craft-i18n): không biên dịch vào binary. Chuỗi người dùng thấy đã đổi sang Nexus Slide"
+
+[[allow]]
+path = "{apps/deckcraft-cli/Cargo.toml,crates/mcp/Cargo.toml,crates/ui-egui/Cargo.toml}"
+pattern = '^\s*#.*'
+reason = "Chú thích # trong Cargo.toml (đồng bộ 10/12), không hiện cho người dùng"
+
+[[allow]]
+path = "{Cargo.lock,apps/deckcraft/Cargo.toml}"
+pattern = 'github\.com/storytold/cpal'
+reason = "Nguồn build: bản cpal của upstream (âm thanh FreeBSD/PulseAudio, ghim rev, đồng bộ 10/12); không vào gói, người dùng không thấy"
+
+[[allow]]
+path = "{crates/mcp/src/agents/tests.rs,crates/ui-egui/src/agents/tests.rs,crates/ui-egui/src/dialogs/preferences.rs}"
+pattern = '"DeckCraft test"'
+reason = "Nhãn kết nối giả trong test (#[cfg(test)], đồng bộ 10/12), không phát hành"
+
+[[allow]]
+path = "crates/ui-egui/build.rs"
+pattern = 'String::from\("/// \(locale, shared catalog, DeckCraft.s catalog\)'
+reason = "Doc comment build.rs ghi vào file sinh ra trong OUT_DIR (craft_i18n.rs), không hiện cho người dùng"
+
+[[allow]]
+path = "crates/mcp/src/tools.rs"
+pattern = '\.replace\("Documents/ArtCraft/Agents", "Documents"\)'
+reason = "Chính chỗ bỏ tên upstream khỏi mô tả công cụ agent_folders của craft-libs (test nexus_brand khẳng định mô tả công cụ không còn ArtCraft)"

@@ -153,7 +153,7 @@ fn toolbar(ui: &mut Ui, has_selection: bool, commands: &mut Vec<Command>) {
         })
         .show(ui, |ui, _| {
             for (label, command) in [("Show All", "selection.showAll"), ("Hide All", "selection.hideAll")] {
-                if Button::new(crate::nexus_i18n::tr(label)).show(ui).clicked() {
+                if Button::new(tl!(label)).show(ui).clicked() {
                     commands.push((command, json!({})));
                 }
             }
@@ -294,7 +294,7 @@ fn context_menu(ui: &mut Ui, response: &egui::Response, uid: u64, row: &Row, com
         Entry::new("arrange.sendBackward", craft::i18n::Word::plain("Send Backward")),
         Entry::new("arrange.sendToBack", craft::i18n::Word::plain("Send to Back")),
         Entry::separator(),
-        Entry::new("rename", craft::i18n::Word::plain("Rename")),
+        Entry::new("rename", tl!("Rename")),
         Entry::new("shape.visible", if row.hidden { "Show" } else { "Hide" }),
         Entry::new("shape.lock", if row.locked { "Unlock" } else { "Lock" }),
     ];

@@ -6,50 +6,40 @@
 //! labels translates the ribbon, the title bar, the menus and the dialogs without touching each
 //! call site: `nexus/locales/vi/deckcraft.tsv` (this fork's wording, always embedded) over
 //! craft-i18n's `locales/vi/common.tsv` (the framework's shared words, embedded when the build has
-//! `CRAFT_I18N_DIR`). A label with no row shows in English.
+//! `CRAFT_I18N_DIR`), both in upstream's catalogs ([`crate::i18n`]) since the 10/12 sync. A label
+//! with no row shows in English.
 //!
 //! [`Word`]: craft::i18n::Word
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock};
 
 use craft::i18n::{I18n, Lang};
-
-/// The fork's own Vietnamese catalog.
-const APP_VI: &str = include_str!("../../../nexus/locales/vi/deckcraft.tsv");
-/// craft-i18n's shared Vietnamese catalog, empty in a build without `CRAFT_I18N_DIR`.
-const COMMON_VI: &str = include_str!(concat!(env!("OUT_DIR"), "/craft_i18n_common_vi.tsv"));
 
 /// The locale code of the Vietnamese interface.
 pub const VI: &str = "vi";
 
-static CATALOGS: LazyLock<Arc<I18n>> = LazyLock::new(|| {
-    let (i18n, problems) = I18n::from_owned([(VI.to_owned(), COMMON_VI.to_owned(), APP_VI.to_owned())], &[VI]);
-    for problem in problems {
-        log::warn!("interface catalog: {problem}");
-    }
-    Arc::new(i18n)
-});
-
-/// The catalogs for `Host::builder(..).i18n(..)`.
+/// The catalogs for `Host::builder(..).i18n(..)`: upstream's embedded catalogs, which carry this
+/// fork's Vietnamese ([`crate::i18n::LANGUAGES`], `build.rs`).
 pub fn catalogs() -> Arc<I18n> {
-    Arc::clone(&CATALOGS)
+    crate::i18n::host_i18n()
 }
 
-/// The interface language for a saved preference: `"en"` keeps upstream's English, anything else
-/// (no preference included) is Vietnamese, the NexusOffice default.
+/// The interface language for a saved preference: a language the build offers keeps it (`"en"`
+/// keeps upstream's English), anything else (no preference included) is Vietnamese, the
+/// NexusOffice default.
 pub fn lang_for(pref: Option<&str>) -> Lang {
-    let code = match pref.map(str::trim) {
-        Some(code) if code.eq_ignore_ascii_case("en") => "en",
-        _ => VI,
-    };
-    CATALOGS.from_code(code).unwrap_or(Lang::EN)
+    let lang = pref.and_then(crate::i18n::Lang::from_code).or_else(|| crate::i18n::Lang::from_code(VI)).unwrap_or(crate::i18n::Lang::EN);
+    crate::i18n::host_lang(lang)
 }
 
 /// The Vietnamese text of `english` (English when the catalog has no row), for text drawn outside
 /// the runtime's words (status messages, toasts).
 pub fn vi(english: &str) -> &str {
-    CATALOGS.t(lang_for(None), english)
+    match crate::i18n::Lang::from_code(VI) {
+        Some(lang) => crate::i18n::tr(lang, english),
+        None => english,
+    }
 }
 
 /// Whether this process draws the Vietnamese interface: the app sets it once, before its window is

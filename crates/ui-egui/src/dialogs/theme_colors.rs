@@ -66,14 +66,14 @@ pub(crate) fn open(_app: &SlideApp, ctx: &egui::Context, params: &Value) -> Host
         .full_width();
         ParamDialog::new(
             "themeColors",
-            craft::i18n::Word::plain("Create New Theme Colors"),
-            vec![colors, Param::new("schemeName", craft::i18n::Word::plain("Name"), ParamKind::text("Custom"))],
+            tl!("Create New Theme Colors"),
+            vec![colors, Param::new("schemeName", tl!("Name"), ParamKind::text("Custom"))],
         )
         .values(Bind::bound(fields))
         .layout(ParamLayout::Document)
         .caption_column(true)
-        .ok_label(Label::from("Save"))
-        .footer_note("Applies to this presentation's theme colours.")
+        .ok_label(Label::from(tl!("Save")))
+        .footer_note(tl!("Applies to this presentation's theme colours."))
     })
     .held_ok()
 }

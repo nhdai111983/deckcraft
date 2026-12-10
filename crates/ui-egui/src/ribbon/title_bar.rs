@@ -24,17 +24,15 @@ pub fn title_bar(app: &mut SlideApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
         |ui, _| super::qat::bar(app, ui),
         |ui, _| {
             // The icon names the appearance, so the button rests flat in both, as the old title bar's did: no on plate.
-            switch_appearance = IconButton::new(if dark { Icon::Sparkle } else { Icon::Palette }.id())
-                .label(craft::i18n::Word::plain("Light/Dark appearance"))
-                .show(ui)
-                .clicked();
+            switch_appearance =
+                IconButton::new(if dark { Icon::Sparkle } else { Icon::Palette }.id()).label(tl!("Light/Dark appearance")).show(ui).clicked();
             ToggleButton::command(CommandRef::with_params("view.pane", json!({"pane": "comments", "toggle": true})))
-                .label(craft::i18n::Word::plain("Comments"))
+                .label(tl!("Comments"))
                 .icon(Icon::CommentsBubble.id())
                 .icon_only()
                 .show(ui);
-            Button::command(CommandRef::new("show.fromCurrent")).label(craft::i18n::Word::plain("Present")).variant(Variant::PRIMARY).show(ui);
-            IconButton::command(Icon::Search.id(), "app.palette").label(craft::i18n::Word::plain("Search commands")).show(ui);
+            Button::command(CommandRef::new("show.fromCurrent")).label(tl!("  Present  ").trim()).variant(Variant::PRIMARY).show(ui);
+            IconButton::command(Icon::Search.id(), "app.palette").label(tl!("Search commands")).show(ui);
         },
     );
     if switch_appearance {

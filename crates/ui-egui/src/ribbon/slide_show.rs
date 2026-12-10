@@ -8,67 +8,63 @@ use craft::ui::layout_components::Stack;
 
 /// Opens the slide show's start, setup, rehearsal and playback controls.
 pub(crate) fn slide_show(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
-    row.group(RibbonGroup::new("slideShow.start", craft::i18n::Word::plain("Start"), Icon::PlayFromStart.id().into()), |ui| {
+    row.group(RibbonGroup::new("slideShow.start", "Start", Icon::PlayFromStart.id().into()), |ui| {
         Button::command("show.start")
             .icon(Icon::PlayFromStart.id())
-            .label(craft::i18n::Word::plain("Play from Start"))
+            .label(crate::i18n::t_flat("Play from Start"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
         Button::command("show.fromCurrent")
             .icon(Icon::PlayFromCurrent.id())
-            .label(craft::i18n::Word::plain("Play from Current Slide"))
+            .label(crate::i18n::t_flat("Play from Current Slide"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
         ToggleButton::command("show.presenter")
             .icon(Icon::PresenterView.id())
-            .label(craft::i18n::Word::plain("Presenter View"))
+            .label(tl!("Presenter View"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "customShow"})))
             .icon(Icon::CustomShow.id())
-            .label(craft::i18n::Word::plain("Custom Show"))
+            .label(crate::i18n::t_flat("Custom Show"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
     row.group(RibbonGroup::new("slideShow.setup", craft::i18n::Word::plain("Set Up"), Icon::SetUpShow.id().into()), |ui| {
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "setupShow"})))
             .icon(Icon::SetUpShow.id())
-            .label(craft::i18n::Word::plain("Set Up Slide Show"))
+            .label(tl!("Set Up Slide Show"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
-        ToggleButton::command("slide.hide")
-            .icon(Icon::HideSlide.id())
-            .label(craft::i18n::Word::plain("Hide Slide"))
-            .arrangement(Arrangement::Stacked)
-            .show(ui);
+        ToggleButton::command("slide.hide").icon(Icon::HideSlide.id()).label(tl!("Hide Slide")).arrangement(Arrangement::Stacked).show(ui);
     });
     row.group(RibbonGroup::new("slideShow.rehearse", craft::i18n::Word::plain("Rehearse"), Icon::RehearseTimings.id().into()), |ui| {
         Button::command(CommandRef::with_params("show.start", json!({"rehearse": true})))
             .icon(Icon::RehearseTimings.id())
-            .label(craft::i18n::Word::plain("Rehearse Timings"))
+            .label(crate::i18n::t_flat("Rehearse Timings"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
-        Button::new(craft::i18n::Word::plain("Record"))
+        Button::new(tl!("Record"))
             .icon(Icon::Record.id())
             .arrangement(Arrangement::Stacked)
             .enabled(false)
-            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Record")).disabled_text("Recording narration needs audio capture (coming soon)"))
+            .tooltip(TooltipSpec::new(tl!("Record")).disabled_text(tl!("Recording narration needs audio capture (coming soon)")))
             .show(ui);
     });
     row.group(RibbonGroup::new("slideShow.options", craft::i18n::Word::plain("Show Options"), Icon::SetUpShow.id().into()), |ui| {
         Stack::new().show(ui, |ui, _| {
             let timings = app.session.active().is_none_or(|d| d.doc.show.use_timings);
-            let output = Checkbox::new(Bind::given(timings)).label(craft::i18n::Word::plain("Use Timings")).show(ui);
+            let output = Checkbox::new(Bind::given(timings)).label(tl!("Use Timings")).show(ui);
             if let Some(value) = output.events.committed() {
                 let _ = app.run("show.setup", json!({"useTimings": value}));
             }
             let narration = app.session.active().is_none_or(|d| !d.doc.show.without_narration);
-            let output = Checkbox::new(Bind::given(narration)).label(craft::i18n::Word::plain("Play Narrations")).show(ui);
+            let output = Checkbox::new(Bind::given(narration)).label(tl!("Play Narrations")).show(ui);
             if let Some(value) = output.events.committed() {
                 let _ = app.run("show.setup", json!({"noNarration": !value}));
             }
             let media = app.session.active().is_none_or(|d| d.doc.show.show_media_controls);
-            let output = Checkbox::new(Bind::given(media)).label(craft::i18n::Word::plain("Show Media Controls")).show(ui);
+            let output = Checkbox::new(Bind::given(media)).label(tl!("Show Media Controls")).show(ui);
             if let Some(value) = output.events.committed() {
                 let _ = app.run("show.setup", json!({"showMediaControls": value}));
             }
@@ -78,27 +74,27 @@ pub(crate) fn slide_show(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
 
 /// Opens rehearsal recording and its help link.
 pub(crate) fn record(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
-    row.group(RibbonGroup::new("record.start", craft::i18n::Word::plain("Start"), Icon::Record.id().into()), |ui| {
-        Button::new(craft::i18n::Word::plain("Cameo"))
+    row.group(RibbonGroup::new("record.start", "Start", Icon::Record.id().into()), |ui| {
+        Button::new(tl!("Cameo"))
             .icon(Icon::Cameo.id())
             .arrangement(Arrangement::Stacked)
             .enabled(false)
-            .tooltip(TooltipSpec::new(craft::i18n::Word::plain("Cameo")).disabled_text("Camera capture is not available yet"))
+            .tooltip(TooltipSpec::new(tl!("Cameo")).disabled_text(tl!("Camera capture is not available yet")))
             .show(ui);
         Button::command(CommandRef::with_params("show.start", json!({"rehearse": true})))
             .icon(Icon::PlayFromStart.id())
-            .label(craft::i18n::Word::plain("From Beginning"))
+            .label(crate::i18n::t_flat("From Beginning"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
         let from = app.session.active().map_or(0, |d| d.selection.slide);
         Button::command(CommandRef::with_params("show.start", json!({"from": from, "rehearse": true})))
             .icon(Icon::PlayFromCurrent.id())
-            .label(craft::i18n::Word::plain("From Current Slide"))
+            .label(crate::i18n::t_flat("From Current Slide"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
-    row.group(RibbonGroup::new("record.help", craft::i18n::Word::plain("Learn More"), Icon::Help.id().into()), |ui| {
-        if Button::new(craft::i18n::Word::plain("Learn More")).icon(Icon::Help.id()).arrangement(Arrangement::Stacked).show(ui).clicked() {
+    row.group(RibbonGroup::new("record.help", "Learn More", Icon::Help.id().into()), |ui| {
+        if Button::new(crate::i18n::t_flat("Learn More")).icon(Icon::Help.id()).arrangement(Arrangement::Stacked).show(ui).clicked() {
             app.open_url(deckcraft_engine::links::APP_PAGE);
         }
     });

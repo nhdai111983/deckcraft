@@ -1638,3 +1638,4 @@
 	Animation\nPainter	Sao chép\nhiệu ứng
 	Duration	Thời lượng
 	Delay	Trễ
+	Agents use Nexus Slide without a window. To let them into the open window, start Nexus Slide with --control PORT and run nexus-slide-cli mcp --connect PORT.	AI agent dùng Nexus Slide mà không cần cửa sổ. Muốn cho agent vào cửa sổ đang mở, hãy chạy Nexus Slide với --control PORT rồi chạy nexus-slide-cli mcp --connect PORT.

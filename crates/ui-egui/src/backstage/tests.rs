@@ -187,6 +187,29 @@ fn open_lists_recent_files_and_opens_one() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// #2661: choosing the already-active presentation from Recent on the rendered Home page
+/// brings it forward: the File view closes (it is not restored by the page's close handling)
+/// even though neither the document count nor the active document changed.
+#[test]
+fn recent_row_for_the_active_presentation_closes_the_file_view() {
+    let dir = temp_dir("recent-active");
+    let path = dir.join("Quarterly review.pptx").to_string_lossy().to_string();
+    let mut session = Session::with_new();
+    session.execute("file.saveAs", &json!({"path": path})).unwrap();
+    let files = Arc::new(ScriptedFiles::new().with_file(&path, std::fs::read(&path).unwrap()));
+    let mut h = harness(session, files);
+    h.state_mut().ui.recent = vec![path.clone()];
+    h.state_mut().run("app.backstage", json!({"page": "home"})).unwrap();
+    h.run_steps(3);
+    assert!(h.state().backstage_open());
+    page_choice(&h, "Quarterly review.pptx").click();
+    h.run_steps(3);
+    assert!(!h.state().backstage_open(), "the active presentation comes forward out of the File view");
+    assert_eq!(h.state().session.documents().len(), 1, "no second copy");
+    assert!(h.state().fresh_status().is_some_and(|m| m.ends_with("is already open")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A recent row's remove button and the automation command drop only that file, and the command refuses a path that
 /// is not in the list instead of reporting success.
 #[test]
@@ -247,6 +270,56 @@ fn save_as_and_export_run_the_file_commands() {
     assert!(!h.state().session.active().unwrap().is_dirty());
     assert!(h.state().backstage.is_none());
     assert_eq!(files.requests().len(), picks, "saving in place asks for no path");
+}
+
+/// The bug this prevents: Save of an opened .pptm (Open XML bytes, so it keeps its path) wrote
+/// native DeckCraft bytes over it in place.
+#[test]
+fn save_of_an_opened_pptm_asks_for_a_new_file_and_leaves_it_alone() {
+    let original = deckcraft_engine::cmd::file::save_bytes(&Session::with_new().doc().unwrap().doc, "pptx").unwrap();
+    let pptm = Path::new("deck.pptm");
+    let files = Arc::new(ScriptedFiles::new().saving_suggested().with_file(pptm, original.clone()));
+    let mut h = harness(Session::new(), files.clone());
+    h.state_mut().open_path("deck.pptm").unwrap();
+    assert_eq!(h.state().session.active().unwrap().path.as_deref(), Some("deck.pptm"));
+    h.state_mut().run("slide.new", json!({})).unwrap();
+    let slides = h.state().session.active().unwrap().doc.slides.len();
+
+    h.state_mut().save();
+
+    assert_eq!(files.file(pptm), Some(original), "the macro-enabled file is never written");
+    let requests = files.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].kind, PickKind::Save);
+    assert!(requests[0].save_as);
+    let copy = saved_path(&files, "pptx");
+    assert_ne!(copy.as_path(), pptm);
+    let doc = h.state().session.active().unwrap();
+    assert_eq!(doc.path.as_deref(), copy.to_str());
+    assert!(!doc.is_dirty());
+    let mut reopened = Session::new();
+    reopened
+        .execute("file.openBytes", &json!({"name": "copy.pptx", "data": deckcraft_engine::cmd::base64_encode(&files.file(&copy).unwrap())}))
+        .unwrap();
+    assert_eq!(reopened.doc().unwrap().doc.slides.len(), slides, "the copy is a PowerPoint file with the edit");
+}
+
+#[test]
+fn save_as_to_an_unwritable_extension_is_refused() {
+    let files = Arc::new(ScriptedFiles::answering([Picked::Saved { path: PathBuf::from("other.pptm"), file_type: None }]));
+    let mut h = harness(Session::with_new(), files.clone());
+    h.state_mut().run("slide.new", json!({})).unwrap();
+    let before = h.state().session.active().unwrap().path.clone();
+
+    h.state_mut().save_as_dialog("deckcraft");
+
+    assert!(files.file(Path::new("other.pptm")).is_none(), "nothing is written under a type Nexus Slide can't write");
+    assert!(files.written().is_empty());
+    let status = h.state().status.as_ref().map(|(msg, _)| msg.clone()).unwrap_or_default();
+    assert!(status.contains("file type"), "the status says why: {status}");
+    let doc = h.state().session.active().unwrap();
+    assert!(doc.is_dirty());
+    assert_eq!(doc.path, before);
 }
 
 #[test]
@@ -422,6 +495,23 @@ fn info_shows_and_edits_the_properties() {
     h.run_steps(3);
     assert_eq!(h.state().session.active().unwrap().doc.props.author, "Ada");
     assert!(h.state().backstage_open());
+}
+
+/// File › Info shows the file's location as it is, even when it matches a catalog entry; the
+/// interface text around it is still translated (#2236 review).
+#[test]
+fn info_shows_a_path_literally_and_translates_the_text_around_it() {
+    crate::i18n::use_fixture("de", "@id\tlanguage.name\tDeutsch\n\tNotes\tNotizen\n\tNot saved yet\tNoch nicht gespeichert\n");
+    let mut h = new_app();
+    h.state_mut().session.active_mut().unwrap().path = Some("Notes".into());
+    h.state_mut().run("app.language", json!({"language": "de"})).unwrap();
+    h.state_mut().run("app.backstage", json!({"page": "info"})).unwrap();
+    h.run_steps(3);
+    assert!(h.query_all_by_label("Notizen").next().is_none(), "the path went through the catalog");
+    assert!(h.query_all_by_label("Notes").next().is_some(), "the path is shown as it is");
+    h.state_mut().session.active_mut().unwrap().path = None;
+    h.run_steps(3);
+    assert!(h.query_all_by_label("Noch nicht gespeichert").next().is_some(), "interface text is still looked up");
 }
 
 #[test]

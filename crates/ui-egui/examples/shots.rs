@@ -52,6 +52,10 @@ fn window(width: f32, height: f32, vietnamese: bool) -> Harness<'static, Window>
             at_exit: None,
         };
         let mut app = SlideApp::new(&cc.egui_ctx, platform).unwrap_or_else(|e| panic!("window: {e}"));
+        if !vietnamese {
+            // "Tự động" is Vietnamese in the Nexus build: the English shots pick English.
+            app.ui.language = "en".into();
+        }
         if let Err(e) = deckcraft_engine::sample::open_sample(&mut app.session) {
             eprintln!("sample deck: {e}");
         }
