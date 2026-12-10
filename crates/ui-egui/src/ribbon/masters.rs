@@ -25,20 +25,12 @@ fn master_checks(app: &SlideApp) -> (bool, bool, bool) {
 /// Opens the slide master's layout, placeholder and theme groups.
 pub(crate) fn slide_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
     let (preserve, title, footers) = master_checks(app);
-    row.group(RibbonGroup::new("master.layouts", craft::i18n::Word::plain("Edit Master"), Icon::NewSlide.id().into()), |ui| {
-        Button::command("master.insertLayout")
-            .icon(Icon::NewSlide.id())
-            .label(craft::i18n::Word::plain("Insert Layout"))
-            .arrangement(Arrangement::Stacked)
-            .show(ui);
-        Button::command("master.deleteLayout")
-            .icon(Icon::DeleteSlide.id())
-            .label(craft::i18n::Word::plain("Delete"))
-            .arrangement(Arrangement::Stacked)
-            .show(ui);
+    row.group(RibbonGroup::new("master.layouts", "Edit Master", Icon::NewSlide.id().into()), |ui| {
+        Button::command("master.insertLayout").icon(Icon::NewSlide.id()).label(tl!("Insert Layout")).arrangement(Arrangement::Stacked).show(ui);
+        Button::command("master.deleteLayout").icon(Icon::DeleteSlide.id()).label(tl!("Delete")).arrangement(Arrangement::Stacked).show(ui);
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "renameLayout"})))
             .icon(Icon::Layout.id())
-            .label(craft::i18n::Word::plain("Rename"))
+            .label(tl!("Rename"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
@@ -49,59 +41,55 @@ pub(crate) fn slide_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
                 ("Title", "master.placeholders", "title", title),
                 ("Footers", "master.placeholders", "footers", footers),
             ] {
-                if let Some(value) = Checkbox::new(Bind::given(on)).label(crate::nexus_i18n::tr(label)).show(ui).value() {
+                if let Some(value) = Checkbox::new(Bind::given(on)).label(tl!(label)).show(ui).value() {
                     let _ = app.run(command, json!({key: *value}));
                 }
             }
         });
     });
-    row.group(RibbonGroup::new("master.placeholders", craft::i18n::Word::plain("Insert Placeholder"), Icon::Table.id().into()), |ui| {
-        let opener = Button::new(craft::i18n::Word::plain("Insert Placeholder"))
+    row.group(RibbonGroup::new("master.placeholders", tl!("Insert Placeholder"), Icon::Table.id().into()), |ui| {
+        let opener = Button::new(tl!("Insert Placeholder"))
             .icon(Icon::Table.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
             .show(ui);
-        Menu::new(craft::i18n::Word::plain("Insert Placeholder")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(tl!("Insert Placeholder")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
             for (label, kind) in
                 [("Content", "content"), ("Text", "text"), ("Picture", "picture"), ("Chart", "chart"), ("Table", "table"), ("Media", "media")]
             {
-                if MenuItem::command(CommandRef::with_params("master.insertPlaceholder", json!({"kind": kind})))
-                    .label(crate::nexus_i18n::tr(label))
-                    .show(ui)
-                    .ran
-                {
+                if MenuItem::command(CommandRef::with_params("master.insertPlaceholder", json!({"kind": kind}))).label(tl!(label)).show(ui).ran {
                     cx.request_close();
                 }
             }
         });
     });
-    row.group(RibbonGroup::new("master.themes", craft::i18n::Word::plain("Themes"), Icon::Themes.id().into()), |ui| {
-        let opener = Button::new(craft::i18n::Word::plain("Themes"))
+    row.group(RibbonGroup::new("master.themes", tl!("Themes"), Icon::Themes.id().into()), |ui| {
+        let opener = Button::new(tl!("Themes"))
             .icon(Icon::Themes.id())
             .arrangement(Arrangement::Stacked)
             .trailing_icon(DisclosureGlyph::menu_button())
             .show(ui);
-        Menu::new(craft::i18n::Word::plain("Themes")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
+        Menu::new(tl!("Themes")).opened_by(&opener.response, Trigger::Click).show(ui, |ui, cx| {
             for theme in deckcraft_model::theme::builtin_themes() {
                 if MenuItem::command(CommandRef::with_params("design.theme", json!({"name": theme.name}))).label(theme.name).show(ui).ran {
                     cx.request_close();
                 }
             }
             Divider::horizontal().show(ui);
-            if MenuItem::command("app.browseThemeDialog").label(craft::i18n::Word::plain("Browse for Themes…")).show(ui).ran {
+            if MenuItem::command("app.browseThemeDialog").label(tl!("Browse for Themes…")).show(ui).ran {
                 cx.request_close();
             }
         });
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "background"})))
             .icon(Icon::FormatBackground.id())
-            .label(craft::i18n::Word::plain("Background Styles"))
+            .label(crate::i18n::t_flat("Background Styles"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
-    row.group(RibbonGroup::new("master.close", craft::i18n::Word::plain("Close"), Icon::Close.id().into()), |ui| {
+    row.group(RibbonGroup::new("master.close", tl!("Close"), Icon::Close.id().into()), |ui| {
         Button::command("view.closeMaster")
             .icon(Icon::Close.id())
-            .label(craft::i18n::Word::plain("Close Master View"))
+            .label(crate::i18n::t_flat("Close Master View"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
@@ -122,24 +110,24 @@ pub(crate) fn notes_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         for column in columns {
             Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
                 for (label, key, on) in column {
-                    if let Some(value) = Checkbox::new(Bind::given(on)).label(crate::nexus_i18n::tr(label)).show(ui).value() {
+                    if let Some(value) = Checkbox::new(Bind::given(on)).label(tl!(label)).show(ui).value() {
                         let _ = app.run("notes.placeholders", json!({key: *value}));
                     }
                 }
             });
         }
     });
-    row.group(RibbonGroup::new("notes.background", craft::i18n::Word::plain("Background"), Icon::FormatBackground.id().into()), |ui| {
+    row.group(RibbonGroup::new("notes.background", tl!("Background"), Icon::FormatBackground.id().into()), |ui| {
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "background"})))
             .icon(Icon::FormatBackground.id())
-            .label(craft::i18n::Word::plain("Background Styles"))
+            .label(crate::i18n::t_flat("Background Styles"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
-    row.group(RibbonGroup::new("notes.close", craft::i18n::Word::plain("Close"), Icon::Close.id().into()), |ui| {
+    row.group(RibbonGroup::new("notes.close", tl!("Close"), Icon::Close.id().into()), |ui| {
         Button::command("view.closeMaster")
             .icon(Icon::Close.id())
-            .label(craft::i18n::Word::plain("Close Master View"))
+            .label(crate::i18n::t_flat("Close Master View"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
@@ -179,24 +167,24 @@ pub(crate) fn handout_master(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         for column in columns {
             Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
                 for &(label, key, on) in &column {
-                    if let Some(value) = Checkbox::new(Bind::given(on)).label(crate::nexus_i18n::tr(label)).show(ui).value() {
+                    if let Some(value) = Checkbox::new(Bind::given(on)).label(tl!(label)).show(ui).value() {
                         let _ = app.run("handout.placeholders", json!({key: *value}));
                     }
                 }
             });
         }
     });
-    row.group(RibbonGroup::new("handout.background", craft::i18n::Word::plain("Background"), Icon::FormatBackground.id().into()), |ui| {
+    row.group(RibbonGroup::new("handout.background", tl!("Background"), Icon::FormatBackground.id().into()), |ui| {
         Button::command(CommandRef::with_params("view.pane", json!({"pane": "background"})))
             .icon(Icon::FormatBackground.id())
-            .label(craft::i18n::Word::plain("Background Styles"))
+            .label(crate::i18n::t_flat("Background Styles"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
-    row.group(RibbonGroup::new("handout.close", craft::i18n::Word::plain("Close"), Icon::Close.id().into()), |ui| {
+    row.group(RibbonGroup::new("handout.close", tl!("Close"), Icon::Close.id().into()), |ui| {
         Button::command("view.closeMaster")
             .icon(Icon::Close.id())
-            .label(craft::i18n::Word::plain("Close Master View"))
+            .label(crate::i18n::t_flat("Close Master View"))
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
