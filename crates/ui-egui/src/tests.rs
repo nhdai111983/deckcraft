@@ -2524,3 +2524,37 @@ fn comments_pane_keeps_its_width_and_resizes() {
     let wide = drag(&mut h, -150.0);
     assert!(wide > narrow + 140.0, "dragging left widens the pane: {narrow} -> {wide}");
 }
+
+/// NexusOffice: Ctrl+Z with nothing to undo, or Ctrl+B with nothing selected, does nothing: no
+/// error in the status bar (it used to say "command `edit.undo` is not available right now").
+#[test]
+fn a_shortcut_that_cannot_run_leaves_no_status_message() {
+    let mut harness = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+        |ui, app: &mut SlideApp| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        SlideApp::new(Session::with_new(), Services::default()),
+    );
+    harness.state_mut().ui.language = crate::i18n::Language::Vi;
+    harness.run_steps(2);
+    harness.state_mut().session.execute("edit.deselect", &json!({})).unwrap();
+    harness.run_steps(1);
+    let before = harness.state().session.active().unwrap().revision;
+    assert!(harness.state().status.is_none(), "a fresh deck starts with no message");
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::B);
+    harness.run_steps(2);
+    assert!(harness.state().status.is_none(), "no message: {:?}", harness.state().status);
+    assert_eq!(harness.state().session.active().unwrap().revision, before, "nothing changed");
+    // The same keys reach the slide: with a shape selected, Ctrl+D duplicates it.
+    let id =
+        harness.state_mut().session.execute("shape.insert", &json!({"preset": "rect", "rect": [80.0, 80.0, 100.0, 60.0]})).unwrap()["id"].clone();
+    harness.state_mut().session.execute("edit.select", &json!({"ids": [id]})).unwrap();
+    harness.run_steps(1);
+    let shapes = |h: &egui_kittest::Harness<'_, SlideApp>| h.state().session.active().unwrap().shapes().len();
+    let n = shapes(&harness);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::D);
+    harness.run_steps(2);
+    assert!(shapes(&harness) > n, "Ctrl+D reached the slide");
+}

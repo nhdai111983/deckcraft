@@ -56,6 +56,11 @@ pub(crate) fn with_presentation_extension(path: String) -> String {
     if ext.is_some_and(|e| PRESENTATION_TYPES.contains(&e.as_str())) { path } else { format!("{path}.pptx") }
 }
 
+/// The file name of `path`, for a message (the whole path when it has none).
+pub(crate) fn file_name(path: &str) -> String {
+    std::path::Path::new(path).file_name().map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned())
+}
+
 /// What to do with the path picked in a dialog.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum AfterPick {
@@ -174,7 +179,7 @@ impl SlideApp {
                             let _ = self.run("file.close", json!({}));
                         }
                     }
-                    Err(e) => self.notify(e.to_string()),
+                    Err(e) => self.notify(format!("Couldn't save {}: {e}", file_name(&path))),
                 }
             }
             AfterPick::Export { format, ext, all, extra } => {
@@ -184,8 +189,9 @@ impl SlideApp {
                 if let (Some(o), Some(x)) = (params.as_object_mut(), extra.as_object()) {
                     o.extend(x.clone());
                 }
-                if self.run("file.export", params).is_ok() {
-                    self.set_status(self.ui.language.fill("Exported {path}", &[("path", &path)]));
+                match self.run("file.export", params) {
+                    Ok(_) => self.set_status(self.ui.language.fill("Exported {path}", &[("path", &path)])),
+                    Err(e) => self.set_status(format!("Couldn't export {}: {e}", file_name(&path))),
                 }
             }
             AfterPick::Run { cmd, mut extra } => {

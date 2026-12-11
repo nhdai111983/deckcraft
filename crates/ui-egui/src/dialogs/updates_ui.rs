@@ -30,8 +30,7 @@ impl Default for Runtime {
 pub(crate) fn enable(_app: &mut SlideApp) {}
 
 /// The message Help › Check for Updates… shows instead of checking upstream's releases
-/// (English, Vietnamese). The fork has no interface-language switch yet, so the English text is
-/// shown; the Vietnamese one is for the Vietnamese interface (nx/vi-dialogs).
+/// (English, Vietnamese), in the interface's language.
 pub(crate) const NEXUS_UPDATES: (&str, &str) = (
     "New versions of Nexus Slide arrive through the NexusOffice installer: install the latest NexusOffice to update.",
     "Phiên bản mới của Nexus Slide được cập nhật qua bộ cài NexusOffice: cài NexusOffice mới nhất để cập nhật.",
@@ -39,7 +38,11 @@ pub(crate) const NEXUS_UPDATES: (&str, &str) = (
 
 /// Help > Check for Updates…: NexusOffice: says where updates come from; checks nothing.
 pub(crate) fn request_check(app: &mut SlideApp) {
-    app.notify(NEXUS_UPDATES.0);
+    let text = match app.ui.language {
+        crate::i18n::Language::En => NEXUS_UPDATES.0,
+        crate::i18n::Language::Vi => NEXUS_UPDATES.1,
+    };
+    app.notify(text);
 }
 
 /// Starts the helper of an update that is ready, so that it installs once the process has exited.

@@ -337,9 +337,9 @@ impl SlideApp {
     pub fn fresh_status(&mut self) -> Option<String> {
         let (msg, at) = self.status.clone()?;
         if now_ms() - at < STATUS_LINGER_MS {
-            // NexusOffice: a message the catalogue knows ("Choose a font") in the interface's
-            // language; the control channel still reads `status` as the command left it.
-            Some(self.ui.language.tr(&msg).into_owned())
+            // NexusOffice: the message in the interface's language (an engine error too, never
+            // English in Vietnamese); the control channel still reads `status` as it was raised.
+            Some(crate::i18n::message(self.ui.language, &msg))
         } else {
             self.status = None;
             None

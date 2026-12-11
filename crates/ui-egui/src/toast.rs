@@ -17,15 +17,23 @@ pub struct Toast {
 
 /// The notice for fonts a presentation uses that aren't installed, or `None` when all are.
 pub fn missing_fonts_message(fonts: &[String]) -> Option<String> {
+    missing_fonts_message_in(crate::i18n::Language::En, fonts)
+}
+
+/// NexusOffice: [`missing_fonts_message`] in `language`.
+pub fn missing_fonts_message_in(language: crate::i18n::Language, fonts: &[String]) -> Option<String> {
     let names = match fonts {
         [] => return None,
         [a] => a.clone(),
-        [a, b] => format!("{a} and {b}"),
-        [a, b, c] => format!("{a}, {b} and {c}"),
-        [a, b, c, rest @ ..] => format!("{a}, {b}, {c} and {} more", rest.len()),
+        [a, b] => language.fill("{a} and {b}", &[("a", a), ("b", b)]),
+        [a, b, c] => language.fill("{a}, {b} and {c}", &[("a", a), ("b", b), ("c", c)]),
+        [a, b, c, rest @ ..] => language.fill("{a}, {b}, {c} and {n} more", &[("a", a), ("b", b), ("c", c), ("n", &rest.len().to_string())]),
     };
-    let (it, them) = if fonts.len() == 1 { ("isn't", "it") } else { ("aren't", "them") };
-    Some(format!("{names} {it} installed on this computer. Text that uses {them} is shown in a similar font."))
+    Some(if fonts.len() == 1 {
+        language.fill("{name} isn't installed on this computer. Text that uses it is shown in a similar font.", &[("name", &names)])
+    } else {
+        language.fill("{names} aren't installed on this computer. Text that uses them is shown in a similar font.", &[("names", &names)])
+    })
 }
 
 /// Toast the active presentation's missing fonts, once per opened document.
@@ -34,7 +42,7 @@ pub fn note_missing_fonts(app: &mut SlideApp) {
     if !app.fonts_noted.insert(d.uid) {
         return;
     }
-    if let Some(text) = missing_fonts_message(&d.missing_fonts) {
+    if let Some(text) = missing_fonts_message_in(app.ui.language, &d.missing_fonts) {
         app.toast = Some(Toast { text, at: crate::now_ms() });
     }
 }
@@ -47,7 +55,10 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
         return;
     }
     let t = Tokens::get(ctx);
-    let text = toast.text.clone();
+    // NexusOffice: in the interface's language; `toast.text` keeps the message as it was raised.
+    let lang = crate::i18n::current(ctx);
+    let text = crate::i18n::message(lang, &toast.text);
+    let close_label = lang.tr("Close").into_owned();
     let mut close = false;
     egui::Area::new(egui::Id::unique("toast")).anchor(Align2::CENTER_BOTTOM, vec2(0.0, -44.0)).order(egui::Order::Foreground).show(ctx, |ui| {
         egui::Frame::NONE
@@ -61,12 +72,12 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
                 ui.horizontal(|ui| {
                     ui.add(egui::Label::new(egui::RichText::new(&text).font(theme::font(13.0)).color(t.text)).wrap());
                     let (r, resp) = ui.allocate_exact_size(vec2(20.0, 20.0), egui::Sense::click());
-                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Close"));
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, close_label.as_str()));
                     if resp.hovered() {
                         ui.painter().rect_filled(r, CornerRadius::same(4), t.hover);
                     }
                     icons::paint(ui.painter(), r.shrink(3.0), Icon::Close, t.text_dim, false);
-                    if resp.on_hover_text("Close").clicked() {
+                    if resp.on_hover_text(close_label.as_str()).clicked() {
                         close = true;
                     }
                 });

@@ -127,6 +127,11 @@ impl Session {
                     return Ok(json!({"handled": true}));
                 }
                 "enter" | "return" | "f2" => {
+                    // NexusOffice: a picture, chart, video, group or whole table has no text to
+                    // edit: the key does nothing (as in PowerPoint) instead of failing.
+                    if !self.selection_holds_text() {
+                        return Ok(json!({"handled": false, "reason": "the selected object doesn't hold text"}));
+                    }
                     self.execute("text.edit", &json!({}))?;
                     return Ok(json!({"handled": true}));
                 }
@@ -179,6 +184,14 @@ impl Session {
         };
         let found = crate::command_specs().iter().find(|c| c.shortcut.is_some_and(|s| shortcut_matches(s, key_name, mods))).map(|c| c.id);
         if let Some(id) = found {
+            // NexusOffice: a shortcut whose command can't run now (Ctrl+Z with nothing to undo,
+            // Ctrl+B with nothing selected) does nothing, as in PowerPoint, instead of failing; the
+            // answer still says why, for the control channel and MCP.
+            if let Some(spec) = crate::find_command(id)
+                && let Err(why) = (spec.enabled)(self)
+            {
+                return Ok(json!({"handled": false, "command": id, "disabled": why}));
+            }
             let r = self.execute(id, &json!({}))?;
             return Ok(json!({"handled": true, "command": id, "result": r}));
         }
@@ -234,7 +247,7 @@ impl Session {
         let st = self.doc()?;
         if st.selection.text.is_none() {
             let Some(id) = st.selection.shapes.first().copied() else { return Ok(json!({"handled": false})) };
-            if st.selection.shapes.len() != 1 {
+            if st.selection.shapes.len() != 1 || !self.selection_holds_text() {
                 return Ok(json!({"handled": false}));
             }
             // Typing on a selected shape replaces its text (PowerPoint behaviour).
@@ -285,12 +298,21 @@ impl Session {
             return Ok(true);
         }
         let Some(id) = st.selection.shapes.first().copied() else { return Ok(false) };
-        if st.selection.shapes.len() != 1 || text.is_empty() {
+        if st.selection.shapes.len() != 1 || text.is_empty() || !self.selection_holds_text() {
             return Ok(false);
         }
         self.execute("text.edit", &json!({"id": id}))?;
         self.execute("text.selectAll", &json!({}))?;
         Ok(true)
+    }
+
+    /// NexusOffice: whether the first selected object is one whose text `text.edit` can open (a
+    /// shape, text box or connector). A picture, chart, video, group, diagram or a table selected
+    /// as a whole has none, so typing or Enter on it does nothing.
+    fn selection_holds_text(&self) -> bool {
+        let Ok(st) = self.doc() else { return false };
+        let Some(id) = st.selection.shapes.first().copied() else { return false };
+        st.shape(id).is_some_and(|sh| matches!(sh.kind, deckcraft_model::ShapeKind::Shape | deckcraft_model::ShapeKind::Connector { .. }))
     }
 
     fn cycle_selection(&mut self, forward: bool) -> Result<()> {

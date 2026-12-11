@@ -797,8 +797,8 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ui.add_space(4.0);
         let mut clear = d.get("pngTransparent", "false") == "true";
         if ui
-            .checkbox(&mut clear, "Transparent background")
-            .on_hover_text("Leave the slide background out: only what is on the slide is drawn")
+            .checkbox(&mut clear, tl(ui, "Transparent background"))
+            .on_hover_text(tl(ui, "Leave the slide background out: only what is on the slide is drawn"))
             .changed()
         {
             d.fields.insert("pngTransparent".into(), clear.to_string());

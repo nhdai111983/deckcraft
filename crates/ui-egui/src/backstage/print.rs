@@ -182,7 +182,11 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
         ui.painter().line_segment([r.center_top(), r.center_bottom()], Stroke::new(1.0, t.separator));
         ui.add_space(20.0);
         ui.vertical(|ui| match &slides {
-            Err(e) => dim_raw(ui, e),
+            // NexusOffice: the range's problem in the interface's language.
+            Err(e) => {
+                let e = crate::i18n::message(crate::i18n::current(ui.ctx()), e);
+                dim_raw(ui, &e);
+            }
             Ok(s) if s.is_empty() => dim(ui, "Nothing to print: every slide in the range is hidden."),
             Ok(s) => preview(app, ui, bs, &doc, s),
         });
@@ -370,8 +374,8 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                     ui.add_space(12.0);
                     let png = matches!(bs.file_type, "png" | "pngAll");
                     if png {
-                        ui.checkbox(&mut bs.png_transparent, "Transparent background")
-                            .on_hover_text("Leave the slide background out: only what is on the slide is drawn");
+                        ui.checkbox(&mut bs.png_transparent, crate::i18n::tl(ui, "Transparent background"))
+                            .on_hover_text(crate::i18n::tl(ui, "Leave the slide background out: only what is on the slide is drawn"));
                         ui.add_space(8.0);
                     }
                     if square_button(ui, Icon::SaveAs, "Save As", true).clicked() {
