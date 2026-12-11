@@ -581,3 +581,25 @@ fn format_painter_ignores_a_shift_press_that_leaves_the_selection() {
     assert!(s.painter.is_some(), "the painter stays armed");
     assert!(!bold_at(&mut s, (1, 0)));
 }
+
+/// NexusOffice: a shortcut whose command can't run now, and typing or Enter on an object that
+/// holds no text (a group), do nothing instead of failing; the presentation is unchanged.
+#[test]
+fn keys_that_cannot_act_do_nothing_without_an_error() {
+    let mut s = Session::with_new();
+    s.mac_keys = false;
+    s.execute("edit.deselect", &json!({})).unwrap();
+    let r = s.key("z", CTRL).unwrap();
+    assert_eq!(r["handled"], false, "{r}");
+    assert!(r["disabled"].is_string(), "the answer still says why: {r}");
+    let a = s.execute("shape.insert", &json!({"preset": "rect", "rect": [40.0, 40.0, 80.0, 60.0]})).unwrap()["id"].clone();
+    let b = s.execute("shape.insert", &json!({"preset": "rect", "rect": [200.0, 40.0, 80.0, 60.0]})).unwrap()["id"].clone();
+    s.execute("edit.select", &json!({"ids": [a, b]})).unwrap();
+    s.execute("arrange.group", &json!({})).unwrap();
+    let before = s.doc().unwrap().revision;
+    assert_eq!(s.type_text("x").unwrap()["handled"], false);
+    assert_eq!(s.key("enter", NONE).unwrap()["handled"], false);
+    assert_eq!(s.key("f2", NONE).unwrap()["handled"], false);
+    assert_eq!(s.doc().unwrap().revision, before, "the group is unchanged");
+    assert!(s.doc().unwrap().selection.text.is_none(), "no text editing started");
+}

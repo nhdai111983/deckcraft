@@ -63,3 +63,74 @@ fn open_errors_ignore_the_file_name() {
     assert!(e.contains("mật khẩu"), "{e}");
     assert_eq!(open_error(Language::En, "boom", "x"), "boom");
 }
+
+/// The English words of `raw` that a Vietnamese message must not show (`keep` are names the
+/// message may repeat, such as a file's).
+fn english_words<'a>(raw: &'a str, keep: &[&str]) -> Vec<&'a str> {
+    raw.split(|c: char| !c.is_ascii_alphabetic()).filter(|w| w.len() >= 4 && !keep.iter().any(|k| k.contains(*w))).collect()
+}
+
+fn assert_vietnamese(raw: &str, keep: &[&str]) -> String {
+    let shown = message(Language::Vi, raw);
+    assert!(!shown.trim().is_empty(), "{raw:?} shows nothing");
+    for w in english_words(raw, keep) {
+        assert!(!shown.contains(w), "{raw:?} → {shown:?} still shows {w:?}");
+    }
+    shown
+}
+
+/// Engine errors, file errors and unknown messages are never shown in English in Vietnamese.
+#[test]
+fn engine_and_file_errors_show_no_english() {
+    let undo = assert_vietnamese("command `edit.undo` is not available right now: nothing to undo", &[]);
+    let bold = assert_vietnamese("command `format.bold` is not available right now: select text or a shape", &[]);
+    assert_ne!(undo, bold, "the reason is told apart");
+    assert_vietnamese("invalid parameters for `text.edit`: this object doesn't hold text", &[]);
+    assert_vietnamese("internal error in `shape.merge` (the presentation was kept as it was): index out of bounds", &[]);
+    let busy = r"D:\Họp\Báo cáo.pptx: The process cannot access the file because it is being used by another process. (os error 32)";
+    let shown = assert_vietnamese(busy, &["Báo cáo.pptx"]);
+    assert!(shown.contains("Báo cáo.pptx"), "the file is named: {shown}");
+    let save = format!("Couldn't save Báo cáo.pptx: {busy}");
+    let saved = assert_vietnamese(&save, &["Báo cáo.pptx"]);
+    assert!(saved.len() > shown.len() && saved.matches("Báo cáo.pptx").count() == 1, "says what failed, names the file once: {saved}");
+    assert_vietnamese("the flux capacitor overheated near the warp coil", &[]);
+    assert_vietnamese(
+        "1 slide in this file couldn't be read and was left out. It was opened as a repaired copy; save it under a new name to keep the original file.",
+        &[],
+    );
+    assert_vietnamese("clip.wmv was inserted, but it can't be played (WMV2 isn't supported yet)", &["clip.wmv"]);
+}
+
+/// A message already in Vietnamese is shown as it is; English stays English.
+#[test]
+fn translated_and_english_messages_pass_through() {
+    let done = Language::Vi.fill("Saved {path}", &[("path", "/tmp/the report.pptx")]);
+    assert_eq!(message(Language::Vi, &done), done);
+    let raw = "command `edit.undo` is not available right now: nothing to undo";
+    assert_eq!(message(Language::En, raw), raw);
+    assert_eq!(message(Language::Vi, "Choose a font"), Language::Vi.tr("Choose a font"));
+}
+
+/// The message templates are NFC, each written once, and never empty.
+#[test]
+fn the_message_templates_are_nfc_and_unique() {
+    let mut keys: Vec<&str> = Vec::new();
+    for (en, vi) in vi::MESSAGES {
+        assert!(!vi.trim().is_empty(), "{en:?} has an empty translation");
+        assert!(!vi.chars().any(|c| ('\u{0300}'..='\u{0323}').contains(&c)), "{en:?} → {vi:?} is not NFC");
+        keys.push(en);
+    }
+    let before = keys.len();
+    keys.sort_unstable();
+    keys.dedup();
+    assert_eq!(before, keys.len(), "a message is translated twice");
+}
+
+/// An open error the keywords don't know is said without its English reason.
+#[test]
+fn unknown_open_errors_keep_no_english() {
+    let e = open_error(Language::Vi, "/x/a.ppt: the presentation was made by PowerPoint 95 or earlier", "/x/a.ppt");
+    assert!(e.starts_with("a.ppt: ") && !e.contains("earlier"), "{e}");
+    let e = open_error(Language::Vi, "/x/a.pptx: frobnication of the quux failed", "/x/a.pptx");
+    assert!(!e.contains("frobnication") && !e.contains("failed"), "{e}");
+}

@@ -14,8 +14,11 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 
+mod messages;
 pub mod units;
 mod vi;
+
+pub use messages::message;
 
 /// The interface language.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -89,6 +92,15 @@ impl Language {
         match self {
             Language::En => None,
             Language::Vi => vi::translate(text),
+        }
+    }
+
+    /// NexusOffice: the message templates (English engine wording → this language) that
+    /// [`message`] matches; empty for English.
+    pub(crate) fn messages(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Language::En => &[],
+            Language::Vi => vi::MESSAGES,
         }
     }
 
@@ -172,27 +184,43 @@ pub fn open_error(language: Language, error: &str, path: &str) -> String {
         }
     }
     let lower = reason.to_lowercase();
+    let io = messages::io_kind(&lower);
     let vi = if lower.contains("password-protected") {
         "tệp có mật khẩu; Nexus Slide chưa mở được bản trình chiếu có mật khẩu".to_string()
-    } else if lower.contains("os error 2") || lower.contains("no such file") || lower.contains("cannot find the file") {
+    } else if io == Some(messages::Io::NotFound) {
         "không tìm thấy tệp".to_string()
-    } else if lower.contains("os error 13")
-        || lower.contains("os error 5")
-        || lower.contains("permission denied")
-        || lower.contains("access is denied")
-    {
+    } else if io == Some(messages::Io::Denied) {
         "không có quyền đọc tệp".to_string()
-    } else if lower.contains("too large") || lower.contains("larger than") {
+    } else if io == Some(messages::Io::TooLarge) || lower.contains("too large") || lower.contains("larger than") {
         "tệp quá lớn, chưa mở được".to_string()
-    } else if lower.contains("not a presentation")
-        || lower.contains("zip")
-        || lower.contains("invalid")
-        || lower.contains("corrupt")
-        || lower.contains("xml")
+    } else if let Some(io) = io {
+        language.tr(io.key()).into_owned()
+    } else if lower.contains("powerpoint 95") {
+        "tệp được tạo bằng PowerPoint 95 trở về trước; Nexus Slide chưa mở được loại tệp này".to_string()
+    } else if [
+        "not a presentation",
+        "not a pptx",
+        "not a nexus slide file",
+        "not a powerpoint",
+        "not a compound file",
+        "compound file",
+        "no stream",
+        "zip",
+        "invalid",
+        "corrupt",
+        "damaged",
+        "malformed",
+        "xml",
+        "unsupported",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
     {
         "tệp bị hỏng hoặc không phải bản trình chiếu (mở được .pptx, .potx, .ppsx, .deckcraft, dàn ý .txt/.md)".to_string()
     } else {
-        format!("tệp không mở được ({})", reason.trim().trim_start_matches(':').trim())
+        // Never the English reason: it goes to the log instead.
+        log::warn!("presentation didn't open: {}", reason.trim());
+        "tệp không mở được".to_string()
     };
     format!("{name}: {vi}")
 }

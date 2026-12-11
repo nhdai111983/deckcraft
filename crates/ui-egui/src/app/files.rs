@@ -226,7 +226,10 @@ impl SlideApp {
                     self.set_status(self.ui.language.fill("Exported {path}", &[("path", &path)]));
                     true
                 }
-                Err(_) => false,
+                Err(e) => {
+                    self.set_status(format!("Couldn't export {}: {e}", file_dialogs::file_name(&path)));
+                    false
+                }
             };
         }
         let Some(doc) = self.session.active().map(|d| d.doc.clone()) else { return false };
@@ -494,7 +497,7 @@ impl SlideApp {
             if let Some(path) = pick(&suggested) {
                 match self.session.execute("file.saveAs", &json!({"path": path})) {
                     Ok(_) => self.note_saved(&path),
-                    Err(e) => self.set_status(e.to_string()),
+                    Err(e) => self.set_status(format!("Couldn't save {}: {e}", file_dialogs::file_name(&path))),
                 }
             }
         } else if self.services.host_save.is_some() {
@@ -540,7 +543,10 @@ impl SlideApp {
                     let saved = self.ui.language.tr("Saved").into_owned();
                     self.set_status(saved);
                 }
-                Err(e) => self.set_status(e.to_string()),
+                Err(e) => {
+                    let name = self.session.active().and_then(|d| d.path.as_deref()).map(file_dialogs::file_name).unwrap_or_default();
+                    self.set_status(format!("Couldn't save {name}: {e}"));
+                }
             }
         } else {
             // NexusOffice: a hosted window saves new presentations as PowerPoint by default (the
