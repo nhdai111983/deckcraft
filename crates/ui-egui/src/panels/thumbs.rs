@@ -409,9 +409,11 @@ fn master_list(app: &mut SlideApp, ui: &mut Ui) {
                     Stroke::new(if selected { 3.0 } else { 1.0 }, if selected { t.accent } else { t.border }),
                     egui::StrokeKind::Outside,
                 );
+                // NexusOffice: layout and master names in the interface language (QC #202).
+                let lang = crate::i18n::current(ui.ctx());
                 let name = match li {
-                    Some(l) => m.layouts.get(l).map(|x| x.name.clone()).unwrap_or_default(),
-                    None => format!("{} Slide Master", m.name),
+                    Some(l) => m.layouts.get(l).map(|x| lang.tr(&x.name).into_owned()).unwrap_or_default(),
+                    None => lang.fill("{name} Slide Master", &[("name", &m.name)]),
                 };
                 let resp = resp.on_hover_text(name);
                 if resp.clicked() {

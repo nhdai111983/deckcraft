@@ -46,6 +46,20 @@ fn the_catalogue_is_nfc_and_has_no_empty_entries() {
     assert_eq!(before, keys.len(), "a label is translated twice");
 }
 
+/// QC bấm khắp nơi 14/12 (NexusOffices #202): every shape in Insert › Shapes, and the freehand
+/// tools beside the lines, has a Vietnamese name, so a preset the catalog gains shows up here.
+#[test]
+fn every_shape_in_the_gallery_has_a_vietnamese_name() {
+    let vi = Language::Vi;
+    let missing: Vec<&str> = deckcraft_geom::preset::CATALOG
+        .iter()
+        .map(|p| p.label)
+        .chain(deckcraft_engine::tools::FREEFORM_TOOLS.iter().map(|(_, label)| *label))
+        .filter(|label| label.chars().any(|c| c.is_ascii_alphabetic()) && vi.tr(label) == *label)
+        .collect();
+    assert!(missing.is_empty(), "shapes without a Vietnamese name: {missing:?}");
+}
+
 /// Values are filled in one pass: a value holding `{name}` stays as it is.
 #[test]
 fn fill_substitutes_once() {
