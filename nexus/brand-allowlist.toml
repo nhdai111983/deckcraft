@@ -280,3 +280,22 @@ reason = "Doc comment build.rs ghi vào file sinh ra trong OUT_DIR (craft_i18n.r
 path = "crates/mcp/src/tools.rs"
 pattern = '\.replace\("Documents/ArtCraft/Agents", "Documents"\)'
 reason = "Chính chỗ bỏ tên upstream khỏi mô tả công cụ agent_folders của craft-libs (test nexus_brand khẳng định mô tả công cụ không còn ArtCraft)"
+
+# ---------------------------------------------------------------------------------------------
+# Đồng bộ upstream 14/12/2026
+# ---------------------------------------------------------------------------------------------
+
+[[allow]]
+path = "apps/deckcraft/src/install_location.rs"
+pattern = '(^\s*//.*|"(/Volumes/DeckCraft)?[^"]*/DeckCraft\.app/Contents/MacOS/DeckCraft")'
+reason = "Chú thích và đường dẫn mẫu trong module #[cfg(test)] (macOS); hai câu người dùng thấy đã đổi sang Nexus Slide"
+
+[[allow]]
+path = "{crates/engine/src/cmd/file.rs,crates/ui-egui/src/app/files.rs,crates/ui-egui/src/backstage/tests.rs}"
+pattern = '(OpenedFileFormat::DeckCraft|^\s*DeckCraft,$)'
+reason = "Tên biến thể enum Rust chỉ định dạng tệp .deckcraft (định danh trong mã, không hiện cho người dùng)"
+
+[[allow]]
+path = "packaging/macos/package.sh"
+pattern = 'skipped deckcraft-cli --version'
+reason = "Dòng log lúc đóng gói: deckcraft-cli là tên tệp cargo build ra, trước khi chép thành nexus-slide-cli"
