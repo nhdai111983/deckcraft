@@ -140,7 +140,10 @@ pub fn shapes_gallery(ui: &mut Ui) -> Option<&'static str> {
                         ui.painter().rect_filled(r, CornerRadius::same(3), t.hover);
                     }
                     paint_preset(ui.painter(), r.shrink(4.0), p.name, Color32::TRANSPARENT, t.text);
-                    if resp.on_hover_text(p.label).clicked() {
+                    // NexusOffice: the shape's name in the interface language, said and shown.
+                    let label = crate::i18n::tl(ui, p.label).into_owned();
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
+                    if resp.on_hover_text(label).clicked() {
                         out = Some(p.name);
                     }
                 }
@@ -151,6 +154,8 @@ pub fn shapes_gallery(ui: &mut Ui) -> Option<&'static str> {
                             ui.painter().rect_filled(r, CornerRadius::same(3), t.hover);
                         }
                         paint_freeform_icon(ui.painter(), r.shrink(5.0), name, t.text);
+                        let label = crate::i18n::tl(ui, label).into_owned();
+                        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
                         if resp.on_hover_text(label).clicked() {
                             out = Some(name);
                         }
