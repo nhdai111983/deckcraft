@@ -1569,6 +1569,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Flowchart", "Lưu đồ"),
     ("Stars and Banners", "Sao và băng rôn"),
     ("Callouts", "Chú thích hình"),
+    ("\"Not Allowed\" Symbol", "Biểu tượng \"Cấm\""),
     // QC bấm khắp nơi 14/12 (NexusOffices #202): tên hình trong bộ sưu tập Hình, hộp Ngôn ngữ, bảng
     // tìm lệnh.
     ("Connector: Elbow", "Đường nối: gấp khúc"),
