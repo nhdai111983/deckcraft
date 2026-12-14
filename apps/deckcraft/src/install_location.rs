@@ -26,7 +26,9 @@ impl Misplaced {
             Self::Volume => {
                 "Nexus Slide is running from a mounted volume or disk image: drag it to Applications, eject the volume and reopen it to make it the default app"
             }
-            Self::Translocated => "Nexus Slide is running from a temporary location: move it to Applications and reopen it to make it the default app",
+            Self::Translocated => {
+                "Nexus Slide is running from a temporary location: move it to Applications and reopen it to make it the default app"
+            }
         }
     }
 }
