@@ -739,6 +739,11 @@ pub fn user_generation() -> u64 {
     user_state().lock().map(|u| u.generation).unwrap_or(0)
 }
 
+/// Is `word` in the user dictionary (as written, or lower-case)?
+pub fn in_user_dictionary(word: &str) -> bool {
+    with_user(|u| u.contains(word) || u.contains(&word.to_lowercase())).unwrap_or(false)
+}
+
 fn with_user<T>(f: impl FnOnce(&HashSet<String>) -> T) -> Option<T> {
     let mut u = user_state().lock().ok()?;
     if u.words.is_none() {

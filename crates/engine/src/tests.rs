@@ -7674,3 +7674,20 @@ fn crop_to_an_aspect_ratio_keeps_the_picture_unstretched() {
     assert!(x.w > x.h, "landscape frame: {x:?}");
     assert!(s.execute("picture.crop", &json!({"ids": [square], "aspect": "wide"})).is_err());
 }
+
+/// Windows has no Hunspell dictionaries, so spelling found only a handful of common misspellings
+/// there: English is now checked against the proofing dictionaries every build carries, with
+/// suggestions. Vietnamese in a deck whose text is marked English is not marked as misspelt.
+#[test]
+fn spelling_without_hunspell_uses_the_built_in_english_and_leaves_vietnamese() {
+    let mut s = session();
+    s.execute("shape.insert", &json!({"preset": "rect", "rect": [100, 100, 300, 100], "text": "Please recieve the report"})).unwrap();
+    s.execute("shape.insert", &json!({"preset": "rect", "rect": [100, 250, 300, 100], "text": "Doanh thu tháng này của chi nhánh Hà Nội"})).unwrap();
+    // en-GB: no Hunspell file of that name on the test machines, so the built-in check answers.
+    let v = s.execute("review.spelling", &json!({"lang": "en-GB"})).unwrap();
+    let words: Vec<&str> = v.as_array().unwrap().iter().filter_map(|w| w["word"].as_str()).collect();
+    assert!(words.contains(&"recieve"), "{words:?}");
+    assert!(!words.iter().any(|w| ["Doanh", "thu", "tháng", "này", "của", "chi", "nhánh"].contains(w)), "{words:?}");
+    let fix = v.as_array().unwrap().iter().find(|w| w["word"] == "recieve").map(|w| w["suggestions"].clone()).unwrap_or_default();
+    assert!(fix.as_array().is_some_and(|a| a.iter().any(|x| x == "receive")), "{fix:?}");
+}

@@ -303,6 +303,20 @@ fn accessibility(s: &mut Session, _p: &Value) -> Result<Value> {
     Ok(Value::Array(out))
 }
 
+/// Is `word` right when no Hunspell dictionary for its language is installed (Windows has none):
+/// the user dictionary, then the proofing dictionaries every build carries (craft-proof: English
+/// always, from its built-in word list without the Language data). A language neither has gets
+/// the [`COMMON`] misspellings only.
+fn builtin_correct(word: &str, lang: &str) -> bool {
+    if crate::spell::in_user_dictionary(word) {
+        return true;
+    }
+    if craft_proof::has_dictionary(Some(lang)) {
+        return craft_proof::is_correct_for(word, Some(lang));
+    }
+    !COMMON.contains(&word.to_lowercase().as_str())
+}
+
 /// Frequent misspellings, used when no dictionary for the language is installed.
 const COMMON: &[&str] = &[
     "teh",
@@ -369,17 +383,27 @@ fn spelling(s: &mut Session, p: &Value) -> Result<Value> {
             out.push(v);
         }
         let rep: std::collections::HashSet<usize> = crate::spell::repeated(para, &default).iter().map(|w| w.start).collect();
+        let vietnamese = craft_proof::vi::looks_vietnamese(&para.text());
         for w in crate::spell::paragraph_words(para, &default) {
             if ignore.contains(&w.text.to_lowercase()) || rep.contains(&w.start) {
+                continue;
+            }
+            // Vietnamese in a run marked with another language (a deck started in English) is not
+            // that language's misspelling.
+            let vi_run = w.lang.get(..2).is_some_and(|l| l.eq_ignore_ascii_case("vi"));
+            if !vi_run && (vietnamese || craft_proof::vi::is_vietnamese_word(&w.text)) {
                 continue;
             }
             let dict = dicts.entry(w.lang.clone()).or_insert_with(|| crate::spell::dictionary(&w.lang)).clone();
             let bad = match &dict {
                 Some(d) => !crate::spell::is_correct(d, &w.text),
-                None => COMMON.contains(&w.text.to_lowercase().as_str()),
+                None => !builtin_correct(&w.text, &w.lang),
             };
             if bad {
-                let sug = dict.as_ref().map(|d| d.suggest(&w.text, 5)).unwrap_or_default();
+                let sug = match &dict {
+                    Some(d) => d.suggest(&w.text, 5),
+                    None => craft_proof::suggest_in(&w.text, 5, craft_proof::ProofLang::from_tag(Some(&w.lang))),
+                };
                 let mut v = json!({"start": w.start, "end": w.end, "word": w.text, "lang": w.lang, "suggestions": sug});
                 if let (Some(o), Some(a)) = (v.as_object_mut(), at.as_object()) {
                     o.extend(a.clone());
