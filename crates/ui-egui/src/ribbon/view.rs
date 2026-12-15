@@ -1,4 +1,4 @@
-use super::{Icon, SlideApp, Target, Ui, big_button, big_button_ex, group, json, rows, run, theme};
+use super::{Icon, SlideApp, Target, Ui, big_button, big_button_ex, big_toggle, group, json, rows, run, theme};
 
 pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
     use crate::ViewMode;
@@ -11,22 +11,22 @@ pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
             (Icon::ViewReading, "Reading\nView", "view.reading", None),
         ] {
             let sel = mode.is_some_and(|m| app.ui.view == m);
-            if big_button_ex(ui, icon, label, true, false, sel).0.clicked() {
+            if big_toggle(ui, icon, label, true, sel).clicked() {
                 let _ = app.run(id, json!({}));
             }
         }
     });
     group(ui, |ui| {
         let in_master = app.session.active().is_some_and(|d| d.selection.target != Target::Slides);
-        if big_button_ex(ui, Icon::SlideMaster, "Slide\nMaster", true, false, in_master).0.clicked() {
+        if big_toggle(ui, Icon::SlideMaster, "Slide\nMaster", true, in_master).clicked() {
             let _ = app.run(if in_master { "view.closeMaster" } else { "view.slideMaster" }, json!({}));
         }
         let in_handout = app.session.active().is_some_and(|d| d.selection.target == Target::Handout);
-        if big_button_ex(ui, Icon::HandoutMaster, "Handout\nMaster", true, false, in_handout).0.clicked() {
+        if big_toggle(ui, Icon::HandoutMaster, "Handout\nMaster", true, in_handout).clicked() {
             let _ = app.run(if in_handout { "view.closeMaster" } else { "view.handoutMaster" }, json!({}));
         }
         let in_notes = app.session.active().is_some_and(|d| d.selection.target == Target::NotesMaster);
-        if big_button_ex(ui, Icon::NotesMaster, "Notes\nMaster", true, false, in_notes).0.clicked() {
+        if big_toggle(ui, Icon::NotesMaster, "Notes\nMaster", true, in_notes).clicked() {
             let _ = app.run(if in_notes { "view.closeMaster" } else { "view.notesMaster" }, json!({}));
         }
     });
@@ -49,7 +49,7 @@ pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
             let _ = app.run("view.gridOptions", json!({}));
         }
         let n = app.ui.notes;
-        if big_button_ex(ui, Icon::Notes, "Notes", true, false, n).0.clicked() {
+        if big_toggle(ui, Icon::Notes, "Notes", true, n).clicked() {
             app.ui.notes = !n;
         }
     });
@@ -86,11 +86,11 @@ pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let gs = app.ui.grayscale;
-        if big_button_ex(ui, Icon::Grayscale, "Grayscale", true, false, gs).0.clicked() {
+        if big_toggle(ui, Icon::Grayscale, "Grayscale", true, gs).clicked() {
             app.ui.grayscale = !gs;
         }
         let dark = app.ui.brightness == theme::Brightness::Dark;
-        if big_button_ex(ui, Icon::Palette, "Dark\nMode", true, false, dark).0.clicked() {
+        if big_toggle(ui, Icon::Palette, "Dark\nMode", true, dark).clicked() {
             let _ = app.run("view.dark", json!({}));
         }
     });

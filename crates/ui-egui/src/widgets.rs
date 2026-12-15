@@ -120,6 +120,20 @@ pub fn big_button_ex(ui: &mut Ui, icon: Icon, label: &str, enabled: bool, split:
     (if split { main_resp } else { resp }, arrow_resp)
 }
 
+/// A large button that turns something on or off (a view, a tool, a pane, a setting): screen
+/// readers hear it as a toggle and whether it is on, not only the highlight sighted users see.
+pub fn big_toggle(ui: &mut Ui, icon: Icon, label: &str, enabled: bool, on: bool) -> Response {
+    let (r, _) = big_button_ex(ui, icon, label, enabled, false, on);
+    mark_toggle(&r, label, enabled, on);
+    r
+}
+
+/// Names `r` a toggle button that is `on` or off. `label` is the English key, as the button's.
+pub fn mark_toggle(r: &Response, label: &str, enabled: bool, on: bool) {
+    let name = crate::i18n::tr(&r.ctx, &label.replace('\n', " ")).into_owned();
+    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, on, &name));
+}
+
 fn wrap_label(label: &str) -> Vec<&str> {
     if let Some((a, b)) = label.split_once('\n') {
         return vec![a, b];

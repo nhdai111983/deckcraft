@@ -2583,3 +2583,25 @@ fn a_shortcut_that_cannot_run_leaves_no_status_message() {
     harness.run_steps(2);
     assert!(shapes(&harness) > n, "Ctrl+D reached the slide");
 }
+
+/// Ribbon buttons that turn something on or off (Grayscale, a pen, Bold…) are toggles to a screen
+/// reader, with their state: the highlight alone told only sighted users (NexusOffices#223).
+#[test]
+fn ribbon_toggles_say_whether_they_are_on() {
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1400.0, 800.0)).build_ui_state(
+        |ui, app: &mut SlideApp| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        SlideApp::new(Session::with_new(), Services::default()),
+    );
+    h.state_mut().ui.tab = "View".into();
+    h.run_steps(3);
+    let state = |h: &egui_kittest::Harness<'_, SlideApp>| h.query_all_by_label("Grayscale").next().map(|n| n.accesskit_node().toggled());
+    assert_eq!(state(&h), Some(Some(egui::accesskit::Toggled::False)));
+    h.state_mut().ui.grayscale = true;
+    h.run_steps(2);
+    assert_eq!(state(&h), Some(Some(egui::accesskit::Toggled::True)));
+    // An action button is not a toggle.
+    assert_eq!(h.query_all_by_label("Grid Options").next().map(|n| n.accesskit_node().toggled()), Some(None));
+}

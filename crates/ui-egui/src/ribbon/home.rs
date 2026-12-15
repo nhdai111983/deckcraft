@@ -34,7 +34,9 @@ fn clipboard_group(app: &mut SlideApp, ui: &mut Ui) {
             small(app, ui, Icon::Copy, "Copy", "edit.copy", json!({}));
             let on = app.session.painter.is_some();
             let en = enabled(app, "format.painter");
-            let r = small_button(ui, Icon::FormatPainter, "Format", en, on).on_hover_text("Format Painter (double-click to keep it on)");
+            let r = small_button(ui, Icon::FormatPainter, "Format", en, on);
+            widgets::mark_toggle(&r, "Format", en, on);
+            let r = r.on_hover_text("Format Painter (double-click to keep it on)");
             if r.double_clicked() {
                 run(app, "format.painter", json!({"sticky": true}));
             } else if r.clicked() {
@@ -281,6 +283,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 ui.spacing_mut().item_spacing.x = 1.0;
                 let b = |k: &str| st.get(k).and_then(Value::as_bool).unwrap_or(false);
                 let (m, a) = small_button_named(ui, Icon::Bullets, "", "Bullets", en, b("bullets"), true);
+                widgets::mark_toggle(&m, "Bullets", en, b("bullets"));
                 if m.on_hover_text("Bullets").clicked() {
                     run(app, "format.bullets", json!({}));
                 }
@@ -303,6 +306,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                     });
                 }
                 let (m, a) = small_button_named(ui, Icon::Numbering, "", "Numbering", en, b("numbering"), true);
+                widgets::mark_toggle(&m, "Numbering", en, b("numbering"));
                 if m.on_hover_text("Numbering").clicked() {
                     run(app, "format.numbering", json!({}));
                 }
