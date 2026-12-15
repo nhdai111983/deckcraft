@@ -284,3 +284,22 @@ fn notes_menu_language_dialog_and_repeated_words() {
     let st = h.state().session.active().unwrap().clone();
     assert!(h.state_mut().squiggles.settle(&st).is_empty(), "nothing in text marked Do Not Check is flagged, repeats included");
 }
+
+/// F7 opens Spelling, as the ribbon button does: it ran the check as a query nothing showed, so
+/// the key looked dead (hands-on QC of NexusOffice on Windows).
+#[test]
+fn f7_opens_the_spelling_dialog() {
+    let _gpu = crate::gpu_lock::gpu_lock();
+    let mut h = Harness::builder().with_size(egui::vec2(1100.0, 700.0)).build_ui_state(
+        |ui, app: &mut SlideApp| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        SlideApp::new(Session::with_new(), Services::default()),
+    );
+    h.run_steps(3);
+    assert!(h.state().dialog.is_none());
+    h.key_press(egui::Key::F7);
+    h.run_steps(3);
+    assert_eq!(h.state().dialog.as_ref().map(|d| d.id.as_str()), Some("spelling"));
+}
