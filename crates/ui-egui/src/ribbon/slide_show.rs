@@ -1,4 +1,4 @@
-use super::{Icon, SlideApp, Ui, big, big_button, big_button_ex, group, json, rows, run};
+use super::{Icon, SlideApp, Ui, big, big_button, big_toggle, group, json, rows, run};
 
 // ---------- Slide Show / Record / Review / View ----------
 
@@ -12,7 +12,7 @@ pub(super) fn slide_show(app: &mut SlideApp, ui: &mut Ui) {
             app.start_show(i, false);
         }
         let on = app.ui.presenter_view;
-        if big_button_ex(ui, Icon::PresenterView, "Presenter\nView", true, false, on).0.clicked() {
+        if big_toggle(ui, Icon::PresenterView, "Presenter\nView", true, on).clicked() {
             app.ui.presenter_view = !on;
         }
         big(app, ui, Icon::CustomShow, "Custom\nShow", "app.dialog", json!({"id": "customShow"}));
@@ -20,7 +20,7 @@ pub(super) fn slide_show(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         big(app, ui, Icon::SetUpShow, "Set Up\nSlide Show", "app.dialog", json!({"id": "setupShow"}));
         let hidden = app.session.active().and_then(|d| d.current_slide().map(|s| s.hidden)).unwrap_or(false);
-        if big_button_ex(ui, Icon::HideSlide, "Hide\nSlide", true, false, hidden).0.clicked() {
+        if big_toggle(ui, Icon::HideSlide, "Hide\nSlide", true, hidden).clicked() {
             run(app, "slide.hide", json!({}));
         }
     });

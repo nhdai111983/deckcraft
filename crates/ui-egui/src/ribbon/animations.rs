@@ -1,5 +1,5 @@
 use super::{
-    Align2, AnimClass, CornerRadius, Icon, Rect, Sense, SlideApp, Tokens, Ui, big, big_button, big_button_ex, dropdown, enabled, group, icons, json,
+    Align2, AnimClass, CornerRadius, Icon, Rect, Sense, SlideApp, Tokens, Ui, big, big_button, big_toggle, dropdown, enabled, group, icons, json,
     pos2, rows, run, theme, vec2, widgets,
 };
 
@@ -15,7 +15,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let playing = app.anim_preview_active();
-        let (resp, _) = big_button_ex(ui, Icon::Preview, "Preview", true, false, playing);
+        let resp = big_toggle(ui, Icon::Preview, "Preview", true, playing);
         if resp.on_hover_text("Play this slide's animations on the canvas").clicked() {
             run(app, "animation.preview", json!({}));
         }
@@ -143,7 +143,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
         });
         let on = app.session.anim_painter.is_some();
         let en = enabled(app, "animation.painter");
-        let (r, _) = big_button_ex(ui, Icon::AnimationPainter, "Animation\nPainter", en, false, on);
+        let r = big_toggle(ui, Icon::AnimationPainter, "Animation\nPainter", en, on);
         let r = r.on_hover_text("Animation Painter (double-click to keep it on)");
         if r.double_clicked() {
             run(app, "animation.painter", json!({"sticky": true}));

@@ -1,7 +1,7 @@
 use super::arrange::arrange_group;
 use super::galleries::cref_param;
 use super::{
-    Color32, CornerRadius, Icon, Rect, Sense, ShapeKind, SlideApp, Stroke, Ui, Value, big, big_button, big_button_ex, color_split, group, json,
+    Color32, CornerRadius, Icon, Rect, Sense, ShapeKind, SlideApp, Stroke, Ui, Value, big, big_button, big_toggle, color_split, group, json,
     menu_item, pos2, rows, run, scheme, small, theme, toggle, vec2, widgets,
 };
 
@@ -149,7 +149,7 @@ pub(super) fn table_design(app: &mut SlideApp, ui: &mut Ui) {
         let cur = app.session.tool.kind.clone();
         for (icon, label, preset) in [(Icon::Pencil, "Draw Table", DRAW_TABLE), (Icon::Eraser, "Table Eraser", TABLE_ERASER)] {
             let on = matches!(&cur, ToolKind::Shape { preset: p } if p == preset);
-            if big_button_ex(ui, icon, label, true, false, on).0.clicked() {
+            if big_toggle(ui, icon, label, true, on).clicked() {
                 app.session.set_tool(if on { ToolKind::Select } else { ToolKind::Shape { preset: preset.into() } });
             }
         }

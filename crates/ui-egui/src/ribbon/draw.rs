@@ -1,4 +1,4 @@
-use super::{Icon, SlideApp, Ui, big_button, big_button_ex, group, json, run};
+use super::{Icon, SlideApp, Ui, big_button, big_toggle, group, json, run};
 
 // ---------- Draw ----------
 
@@ -7,11 +7,11 @@ pub(super) fn draw(app: &mut SlideApp, ui: &mut Ui) {
     let cur = app.session.tool.kind.clone();
     group(ui, |ui| {
         let sel = matches!(cur, ToolKind::Select);
-        if big_button_ex(ui, Icon::LassoSelect, "Select", true, false, sel).0.clicked() {
+        if big_toggle(ui, Icon::LassoSelect, "Select", true, sel).clicked() {
             app.session.set_tool(ToolKind::Select);
         }
         let er = matches!(&cur, ToolKind::Ink { mode, .. } if mode == "eraser");
-        if big_button_ex(ui, Icon::Eraser, "Eraser", true, false, er).0.clicked() {
+        if big_toggle(ui, Icon::Eraser, "Eraser", true, er).clicked() {
             app.session.set_tool(ToolKind::Ink { mode: "eraser".into(), color: deckcraft_color::Rgba::BLACK, width: 2.0 });
         }
     });
@@ -25,7 +25,7 @@ pub(super) fn draw(app: &mut SlideApp, ui: &mut Ui) {
         ];
         for (icon, label, mode, color, width) in pens {
             let on = matches!(&cur, ToolKind::Ink { mode: m, color: c, .. } if m == mode && *c == color);
-            if big_button_ex(ui, icon, label, true, false, on).0.clicked() {
+            if big_toggle(ui, icon, label, true, on).clicked() {
                 app.session.set_tool(ToolKind::Ink { mode: mode.into(), color, width });
             }
         }

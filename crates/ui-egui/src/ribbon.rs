@@ -9,7 +9,8 @@ use crate::SlideApp;
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::widgets::{
-    self, RIBBON_H, big_button, big_button_ex, color_split, dropdown, group, icon_toggle, rows, small_button, small_button_ex, small_button_named,
+    self, RIBBON_H, big_button, big_button_ex, big_toggle, color_split, dropdown, group, icon_toggle, rows, small_button, small_button_ex,
+    small_button_named,
 };
 
 mod animations;
@@ -340,7 +341,11 @@ fn small(app: &mut SlideApp, ui: &mut Ui, icon: Icon, label: &str, id: &str, p: 
 
 fn toggle(app: &mut SlideApp, ui: &mut Ui, icon: Icon, label: &str, id: &str, on: bool) {
     let en = enabled(app, id);
-    if icon_toggle(ui, icon, &tip(id, label), en, on).clicked() {
+    let name = tip(id, label);
+    let r = icon_toggle(ui, icon, &name, en, on);
+    // Bold, Italic, alignment…: screen readers hear whether it is on.
+    widgets::mark_toggle(&r, &name, en, on);
+    if r.clicked() {
         run(app, id, json!({}));
     }
 }

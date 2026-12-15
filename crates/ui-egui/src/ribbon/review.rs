@@ -1,4 +1,4 @@
-use super::{Icon, SlideApp, Ui, Value, big, big_button, big_button_ex, enabled, group, json, rows, run, small_button, tip};
+use super::{Icon, SlideApp, Ui, Value, big, big_button, big_toggle, enabled, group, json, rows, run, small_button, tip};
 
 fn comment_nav(app: &mut SlideApp, ui: &mut Ui, forward: bool) {
     let (icon, label, id) = if forward { (Icon::NextComment, "Next", "comment.next") } else { (Icon::PrevComment, "Previous", "comment.prev") };
@@ -51,7 +51,7 @@ pub(super) fn review(app: &mut SlideApp, ui: &mut Ui) {
         });
         big(app, ui, Icon::DeleteComment, "Delete", "comment.delete", json!({}));
         let show = app.ui.pane.as_deref() == Some("comments");
-        if big_button_ex(ui, Icon::ShowComments, "Show\nComments", true, false, show).0.clicked() {
+        if big_toggle(ui, Icon::ShowComments, "Show\nComments", true, show).clicked() {
             let _ = app.run("view.pane", json!({"pane": "comments", "toggle": true}));
         }
     });
