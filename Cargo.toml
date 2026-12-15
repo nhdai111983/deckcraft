@@ -19,6 +19,8 @@ craft-cfb = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef92
 craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef92da80fb3ce5a056d59ca591ee66faf1", version = "0.1.0" }
 # DrawingML colours, themes, charts, tables and text (craft-libs#778, #792).
 craft-drawingml = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef92da80fb3ce5a056d59ca591ee66faf1", version = "0.1.0" }
+# Proofing dictionaries every build carries: spelling where no Hunspell dictionary is installed.
+craft-proof = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef92da80fb3ce5a056d59ca591ee66faf1", version = "0.1.0" }
 # SVG pictures: bounded parsing and drawing (usvg/resvg behind craft-libs' limits).
 craft-svg = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef92da80fb3ce5a056d59ca591ee66faf1", version = "0.1.0", features = ["tree-render"] }
 # PresentationML PPTX/POTX/PPSX reader and writer (craft-libs#778).

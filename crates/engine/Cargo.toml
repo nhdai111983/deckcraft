@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 craft-svg = { workspace = true }
 craft-mime = { workspace = true }
+craft-proof = { workspace = true }
 deckcraft-geom = { workspace = true }
 deckcraft-collate = { workspace = true }
 deckcraft-color = { workspace = true }
