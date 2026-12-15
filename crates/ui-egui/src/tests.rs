@@ -2588,6 +2588,7 @@ fn a_shortcut_that_cannot_run_leaves_no_status_message() {
 /// reader, with their state: the highlight alone told only sighted users (NexusOffices#223).
 #[test]
 fn ribbon_toggles_say_whether_they_are_on() {
+    use egui_kittest::kittest::NodeT;
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1400.0, 800.0)).build_ui_state(
         |ui, app: &mut SlideApp| {
             app.logic(ui.ctx());
