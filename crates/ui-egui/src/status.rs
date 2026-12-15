@@ -455,6 +455,6 @@ mod tests {
         h.state_mut().run("shape.insert", json!({"preset": "rect", "rect": [100, 100, 200, 100]})).unwrap();
         h.state_mut().run("edit.copy", json!({})).unwrap();
         h.run_steps(3);
-        assert_eq!(h.get_by_value("Copied").accesskit_node().live(), Some(egui::accesskit::Live::Polite));
+        assert_eq!(h.get_by_value("Copied").accesskit_node().live(), egui::accesskit::Live::Polite);
     }
 }
