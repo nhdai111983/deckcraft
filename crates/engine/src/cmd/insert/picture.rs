@@ -73,29 +73,97 @@ pub fn content_type(name: &str, bytes: &[u8]) -> &'static str {
     }
 }
 
-/// Natural size of an image in points (96 dpi), fitted inside the slide.
-fn fitted(s: &Session, bytes: &[u8]) -> (f64, f64) {
-    let (w, h) = image::ImageReader::new(std::io::Cursor::new(bytes))
+/// The bounds an SVG picture is parsed within: its elements nest at most this deep, and the tree
+/// usvg builds from them (`<use>`, patterns, masks) too, well inside a command thread's stack.
+fn svg_limits() -> craft_svg::tree::Limits {
+    craft_svg::tree::Limits { depth: 128, tree_depth: 64, ..Default::default() }
+}
+
+fn svg_tree(bytes: &[u8]) -> Option<craft_svg::tree::usvg::Tree> {
+    let limits = svg_limits();
+    let options = craft_svg::tree::usvg::Options { image_href_resolver: craft_svg::tree::image_resolver(limits), ..Default::default() };
+    craft_svg::tree::parse(bytes, &limits, &options).ok()
+}
+
+/// An SVG picture's own size in points, when it has one.
+fn svg_size(bytes: &[u8]) -> Option<(f64, f64)> {
+    if !(craft_svg::sniff::is_svg(bytes) || craft_svg::sniff::is_svgz(bytes)) {
+        return None;
+    }
+    let size = svg_tree(bytes)?.size();
+    let (w, h) = (f64::from(size.width()), f64::from(size.height()));
+    // SVG user units are CSS pixels: 96 per inch, 72 points.
+    (w > 0.0 && h > 0.0).then_some((w * 0.75, h * 0.75))
+}
+
+/// An SVG picture drawn with its longer side `side` px. Text in the SVG isn't drawn: its fonts
+/// aren't loaded.
+fn svg_raster(bytes: &[u8], side: u32) -> Option<image::RgbaImage> {
+    let tree = svg_tree(bytes)?;
+    let size = tree.size();
+    let (w, h) = (size.width(), size.height());
+    if !(w > 0.0 && h > 0.0) {
+        return None;
+    }
+    let k = side.max(1) as f32 / w.max(h);
+    let (pw, ph) = (((w * k).round() as u32).max(1), ((h * k).round() as u32).max(1));
+    let ts = craft_svg::tree::usvg::Transform::from_scale(k, k);
+    let pm = craft_svg::tree::draw::render(&tree, ts, pw, ph, 0, SVG_MAX_RGBA).ok()?;
+    let mut img = image::RgbaImage::new(pw, ph);
+    for (px, c) in img.pixels_mut().zip(pm.pixels()) {
+        let c = c.demultiply();
+        *px = image::Rgba([c.red(), c.green(), c.blue(), c.alpha()]);
+    }
+    Some(img)
+}
+
+/// Most bytes an SVG picture's drawing may hold (RGBA).
+const SVG_MAX_RGBA: u64 = 256 << 20;
+
+/// An SVG picture as the PNG the slide shows: drawn at twice its own size (sharp on a 2× screen
+/// and in print at the size it was inserted), its longer side 1024 to 4096 px. Returns the PNG
+/// and the picture's own size in points. The renderer reads no SVG: the drawing happens here,
+/// once, so slides, thumbnails and PDF export all show the same picture.
+fn svg_as_png(bytes: &[u8]) -> Option<(Vec<u8>, (f64, f64))> {
+    let (w, h) = svg_size(bytes)?;
+    let side = ((w.max(h) / 0.75 * 2.0).round() as u32).clamp(1024, 4096);
+    let img = svg_raster(bytes, side)?;
+    let mut png = Vec::new();
+    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    Some((png, (w, h)))
+}
+
+/// Natural size of an image in points (96 dpi), fitted inside the slide (`own`: a size the
+/// picture gives itself, as an SVG does).
+fn fitted(s: &Session, bytes: &[u8], own: Option<(f64, f64)>) -> (f64, f64) {
+    let w_h = image::ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .ok()
         .and_then(|r| r.into_dimensions().ok())
-        .map(|(w, h)| (w as f64 * 0.75, h as f64 * 0.75))
-        .unwrap_or((288.0, 216.0));
+        .map(|(w, h)| (w as f64 * 0.75, h as f64 * 0.75));
+    let (w, h) = own.or(w_h).unwrap_or((288.0, 216.0));
     let size = s.active().map(|d| d.doc.slide_size).unwrap_or(deckcraft_model::defaults::WIDE);
     let k = (size.width * 0.9 / w.max(1.0)).min(size.height * 0.9 / h.max(1.0)).min(1.0);
     (w * k, h * k)
 }
 
 pub(super) fn picture(s: &mut Session, p: &Value) -> Result<Value> {
-    let (name, bytes) = media_bytes(p, "insert.picture")?;
-    let ct = content_type(&name, &bytes);
+    let (mut name, mut bytes) = media_bytes(p, "insert.picture")?;
+    let mut ct = content_type(&name, &bytes);
     if !ct.starts_with("image/") {
         return Err(bad("insert.picture", format!("{name} is not a picture")));
     }
-    if ct != "image/svg+xml" && deckcraft_render::decode_image(&bytes).is_none() {
+    // An SVG becomes the PNG it draws (`logo.svg` → `logo.png`), with the drawing's own size.
+    let mut own = None;
+    if ct == "image/svg+xml" {
+        let (png, size) = svg_as_png(&bytes).ok_or_else(|| EngineError::Other(format!("{name}: the picture can't be read")))?;
+        let stem = name.rsplit_once('.').map_or(name.as_str(), |(s, _)| s).to_string();
+        (name, bytes, ct, own) = (format!("{stem}.png"), png, "image/png", Some(size));
+    }
+    if deckcraft_render::decode_image(&bytes).is_none() {
         return Err(EngineError::Other(format!("{name}: the picture can't be read")));
     }
-    let (w, h) = fitted(s, &bytes);
+    let (w, h) = fitted(s, &bytes, own);
     // Into a selected empty picture/content placeholder, if there is one.
     let target_ph = s.active().and_then(|d| {
         d.selected_shapes()
