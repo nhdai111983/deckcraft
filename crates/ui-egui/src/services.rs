@@ -90,4 +90,8 @@ pub struct Services {
     pub open_document: Option<Box<dyn Fn(&str) -> bool>>,
     /// How many displays are connected, when the host can tell: Presenter View needs a second.
     pub displays: Option<Box<dyn FnMut() -> Option<usize>>>,
+    /// NexusOffice: the top-left corner, in physical pixels, of a display other than the one the
+    /// window is on, when there is one: with Presenter View the slides go there and the
+    /// presenter's window stays where the editor was.
+    pub show_display: Option<Box<dyn FnMut() -> Option<[i32; 2]>>>,
 }
