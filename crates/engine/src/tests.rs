@@ -7674,3 +7674,21 @@ fn crop_to_an_aspect_ratio_keeps_the_picture_unstretched() {
     assert!(x.w > x.h, "landscape frame: {x:?}");
     assert!(s.execute("picture.crop", &json!({"ids": [square], "aspect": "wide"})).is_err());
 }
+
+/// Insert ▸ Pictures takes an SVG: the frame has the drawing's own proportions and the slide
+/// shows it (it drew nothing before); an SVG that can't be read is refused, not inserted blank.
+#[test]
+fn an_svg_picture_is_drawn_at_its_own_proportions() {
+    let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#ff0000"/></svg>"##;
+    let mut s = session();
+    let id = s.execute("insert.picture", &json!({"data": cmd::base64_encode(svg), "name": "logo.svg"})).unwrap()["id"].clone();
+    let sh = s.doc().unwrap().shapes().iter().find(|x| json!(x.id) == id).unwrap().clone();
+    let x = sh.xfrm.unwrap();
+    assert!((x.w / x.h - 2.0).abs() < 0.01, "2:1 frame: {x:?}");
+    let d = s.active().unwrap();
+    let (png, _, _) = cmd::file::render_png(&d.doc, 0, 1.0, false);
+    let img = image::load_from_memory(&png).unwrap().to_rgba8();
+    let px = img.get_pixel(((x.x + x.w / 2.0) as u32).min(img.width() - 1), ((x.y + x.h / 2.0) as u32).min(img.height() - 1));
+    assert!(px[0] > 200 && px[1] < 60 && px[2] < 60, "the SVG's red is on the slide: {px:?}");
+    assert!(s.execute("insert.picture", &json!({"data": cmd::base64_encode(b"<svg"), "name": "bad.svg"})).is_err());
+}
