@@ -132,54 +132,7 @@ fn decode_at(bytes: &[u8], side: u32) -> Option<image::RgbaImage> {
     if crate::metafile::is_metafile(bytes) {
         return crate::metafile::rasterize(bytes, side);
     }
-    if craft_svg::sniff::is_svg(bytes) || craft_svg::sniff::is_svgz(bytes) {
-        return svg_raster(bytes, side);
-    }
     decode_raster(bytes, MAX_RGBA)
-}
-
-/// The bounds an SVG picture is parsed within: its elements nest at most this deep, and the tree
-/// usvg builds from them (`<use>`, patterns, masks) too, well inside a render thread's stack.
-fn svg_limits() -> craft_svg::tree::Limits {
-    craft_svg::tree::Limits { depth: 128, tree_depth: 64, ..Default::default() }
-}
-
-fn svg_tree(bytes: &[u8]) -> Option<craft_svg::tree::usvg::Tree> {
-    let limits = svg_limits();
-    let options = craft_svg::tree::usvg::Options { image_href_resolver: craft_svg::tree::image_resolver(limits), ..Default::default() };
-    craft_svg::tree::parse(bytes, &limits, &options).ok()
-}
-
-/// An SVG picture's own size in points, when it has one.
-pub fn svg_size(bytes: &[u8]) -> Option<(f64, f64)> {
-    if !(craft_svg::sniff::is_svg(bytes) || craft_svg::sniff::is_svgz(bytes)) {
-        return None;
-    }
-    let size = svg_tree(bytes)?.size();
-    let (w, h) = (f64::from(size.width()), f64::from(size.height()));
-    // SVG user units are CSS pixels: 96 per inch, 72 points.
-    (w > 0.0 && h > 0.0).then_some((w * 0.75, h * 0.75))
-}
-
-/// An SVG picture drawn with its longer side `side` px. Text in the SVG isn't drawn: its fonts
-/// aren't loaded.
-fn svg_raster(bytes: &[u8], side: u32) -> Option<image::RgbaImage> {
-    let tree = svg_tree(bytes)?;
-    let size = tree.size();
-    let (w, h) = (size.width(), size.height());
-    if !(w > 0.0 && h > 0.0) {
-        return None;
-    }
-    let k = side.max(1) as f32 / w.max(h);
-    let (pw, ph) = (((w * k).round() as u32).max(1), ((h * k).round() as u32).max(1));
-    let ts = craft_svg::tree::usvg::Transform::from_scale(k, k);
-    let pm = craft_svg::tree::draw::render(&tree, ts, pw, ph, 0, MAX_RGBA).ok()?;
-    let mut img = image::RgbaImage::new(pw, ph);
-    for (px, c) in img.pixels_mut().zip(pm.pixels()) {
-        let c = c.demultiply();
-        *px = image::Rgba([c.red(), c.green(), c.blue(), c.alpha()]);
-    }
-    Some(img)
 }
 
 impl Cache {
