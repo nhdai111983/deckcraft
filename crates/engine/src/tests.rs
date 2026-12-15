@@ -7692,6 +7692,16 @@ fn spelling_without_hunspell_uses_the_built_in_english_and_leaves_vietnamese() {
     assert!(fix.as_array().is_some_and(|a| a.iter().any(|x| x == "receive")), "{fix:?}");
 }
 
+/// The Spelling dialog says which dictionary checks: English is built in, so it is available
+/// even where no Hunspell file is installed (the dialog said only common misspellings were found).
+#[test]
+fn the_built_in_english_dictionary_counts_as_available() {
+    let mut s = session();
+    let info = s.execute("review.dictionary", &json!({"lang": "en-GB"})).unwrap();
+    assert_eq!(info["builtIn"], json!(true), "{info}");
+    assert_eq!(info["available"], json!(true), "{info}");
+}
+
 /// Insert ▸ Pictures takes an SVG: the frame has the drawing's own proportions and the slide
 /// shows it (it drew nothing before); an SVG that can't be read is refused, not inserted blank.
 #[test]

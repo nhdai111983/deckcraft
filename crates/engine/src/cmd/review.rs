@@ -47,7 +47,7 @@ pub fn specs() -> Vec<CommandSpec> {
             spelling_change
         ),
         cmd!(noundo "review.addToDictionary", "Add to Dictionary", ["Review", "Proofing"], None, "{word} → {word, file} (append to the user dictionary file; not an undo step)", always, add_to_dictionary),
-        cmd!(query "review.dictionary", "Spelling Dictionary", ["Review", "Proofing"], None, "{lang?} → {lang, available, found, folders} (whether review.spelling has a dictionary, and which file)", always, dictionary_info),
+        cmd!(query "review.dictionary", "Spelling Dictionary", ["Review", "Proofing"], None, "{lang?} → {lang, available, builtIn, found, folders} (whether review.spelling has a dictionary, built in or which file)", always, dictionary_info),
         cmd!(query "review.thesaurus", "Thesaurus", ["Review", "Proofing"], None, "{word? (default: the selected word, or the word at the caret)} → {word, senses: [{word, synonyms}]}", has_doc, thesaurus),
         cmd!(
             "review.replaceWord",
@@ -596,8 +596,14 @@ fn dictionary_info(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let dirs = crate::spell::search_dirs();
     let found = crate::spell::find_in(&dirs, &lang).map(|(a, _)| a.with_extension("").display().to_string());
-    let available = crate::spell::dictionary(&lang).is_some();
-    Ok(json!({"lang": lang, "available": available, "found": found, "folders": dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>()}))
+    // The proofing dictionaries every build carries (craft-proof) check the language too, when
+    // no Hunspell file is installed: the Spelling dialog must not say only common misspellings
+    // are found then.
+    let built_in = craft_proof::has_dictionary(Some(&lang));
+    let available = crate::spell::dictionary(&lang).is_some() || built_in;
+    Ok(
+        json!({"lang": lang, "available": available, "builtIn": built_in, "found": found, "folders": dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>()}),
+    )
 }
 
 fn start(s: &mut Session, from: usize) -> Result<Value> {

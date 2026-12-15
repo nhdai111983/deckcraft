@@ -38,6 +38,12 @@ pub fn ui_shortcut(app: &mut SlideApp, key: egui::Key, m: Mods) -> bool {
             app.save();
             return true;
         }
+        // NexusOffice: F7 opens Spelling, as the ribbon button does. The engine's F7 runs the check
+        // as a query, whose result nothing showed: the key looked dead.
+        (F7, false, false, false) if app.session.active().is_some() => {
+            app.dialog = Some(crate::dialogs::Dialog::new("spelling"));
+            return true;
+        }
         // NexusOffice: a host with tabs opens the new presentation in a tab of its own.
         (N, true, false, false) if app.services.new_document.is_some() => {
             let _ = app.run("file.new", json!({}));
