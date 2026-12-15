@@ -1408,3 +1408,41 @@ fn transition_preview_for_first_slide_transitions_from_black() {
     assert_eq!(tr.from, None, "slide 0 transitions from black (None)");
     assert_eq!(tr.dur, 0.5);
 }
+
+/// NexusOffice: with Presenter View and a second display, the slides go full screen on that
+/// display (the window moves there before it fills the screen) and come back when the show ends.
+#[test]
+fn presenter_view_sends_the_slides_to_the_other_display() {
+    let session = deckcraft_engine::Session::with_new();
+    let services = crate::Services { show_display: Some(Box::new(|| Some([2560, 92]))), ..Default::default() };
+    let mut harness = egui_kittest::Harness::builder().with_size(vec2(1000.0, 700.0)).build_ui_state(
+        |ui, app: &mut SlideApp| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        SlideApp::new(session, services),
+    );
+    harness.run_steps(2);
+    let moves = |h: &egui_kittest::Harness<'_, SlideApp>| -> Vec<egui::Pos2> {
+        h.output()
+            .viewport_output
+            .values()
+            .flat_map(|v| v.commands.iter())
+            .filter_map(|c| match c {
+                egui::ViewportCommand::OuterPosition(p) => Some(*p),
+                _ => None,
+            })
+            .collect()
+    };
+    // Without Presenter View the slides stay on the window's display.
+    harness.state_mut().start_show(0, false);
+    harness.step();
+    assert!(moves(&harness).is_empty());
+    harness.state_mut().show = None;
+    harness.run_steps(2);
+    harness.state_mut().start_presenter_view(0);
+    harness.step();
+    let to = moves(&harness);
+    let ppp = harness.ctx.pixels_per_point();
+    assert!(to.iter().any(|p| p.x * ppp >= 2560.0), "moved onto the second display: {to:?}");
+}

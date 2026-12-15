@@ -49,6 +49,9 @@ impl SlideApp {
             self.show_instance = self.show_instance.wrapping_add(1).max(1);
             let mut show = show::Show::new(&d.doc, from, reading, presenter);
             show.instance = self.show_instance;
+            if presenter && !reading {
+                show.audience_display = self.services.show_display.as_mut().and_then(|f| f());
+            }
             show.keep_cursor = self.ui.show_keep_cursor;
             self.show = Some(show);
         }

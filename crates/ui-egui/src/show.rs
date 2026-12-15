@@ -42,6 +42,13 @@ pub struct Show {
     pub state: ShowState,
     pub reading: bool,
     pub presenter: bool,
+    /// NexusOffice: with Presenter View, the top-left corner (physical pixels) of the display the
+    /// slides go to, from [`crate::Services::show_display`]; `None`: the window's own display.
+    pub audience_display: Option<[i32; 2]>,
+    /// The editor window's outer top-left (points) before the show moved it to
+    /// [`Show::audience_display`]: where it goes back when the show ends, and where the
+    /// presenter's window opens.
+    pub(crate) editor_at: Option<egui::Pos2>,
     /// Preview from the Transitions/Animations tab: exits after the current slide.
     pub preview_only: bool,
     /// Play every step automatically (animation preview).
@@ -223,6 +230,8 @@ impl Show {
             state: ShowState::start_at(doc, from),
             reading,
             presenter,
+            audience_display: None,
+            editor_at: None,
             preview_only: false,
             autoplay: false,
             rehearse: false,

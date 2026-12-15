@@ -209,6 +209,14 @@ fn paint_hidden(ui: &Ui, doc: &Presentation, show: &Show) {
     }
 }
 
+/// Where the window goes for the slides, in points: just inside the top-left corner of the
+/// audience display (a window placed exactly on a display's edge can land on its neighbour).
+fn audience_position(ctx: &egui::Context, show: &Show) -> Option<egui::Pos2> {
+    let [x, y] = show.audience_display.filter(|_| show.presenter && !show.reading)?;
+    let ppp = ctx.pixels_per_point();
+    Some(egui::pos2(x as f32 / ppp + 40.0, y as f32 / ppp + 40.0))
+}
+
 fn begin_show(ctx: &egui::Context, show: &mut Show, doc: &Presentation, now: f64, remote: bool) {
     if !show.started {
         show.started = true;
@@ -221,6 +229,12 @@ fn begin_show(ctx: &egui::Context, show: &mut Show, doc: &Presentation, now: f64
         show.timer = PresenterTimer::start(now);
         show.last_move = now;
         if show_fills_screen(show.reading, &doc.show.show_type) && !(show.presenter && remote) {
+            // Presenter View with a second display: the slides go full screen there, and the
+            // presenter's window opens where the editor was.
+            if let Some(at) = audience_position(ctx, show) {
+                show.editor_at = ctx.input(|i| i.viewport().outer_rect).map(|r| r.min);
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(at));
+            }
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
         }
         show.after_enter(doc, now);
@@ -869,6 +883,9 @@ fn finish(app: &mut SlideApp, mut show: Show, f: &Fr, keep: bool) {
         app.media.stop_owned(crate::media::Owner::Show);
         if !show.reading {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+            if let Some(at) = show.editor_at.take() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(at));
+            }
         }
         if show.rehearse {
             if let Some((_, tl)) = &show.timeline {
