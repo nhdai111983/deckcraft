@@ -1697,3 +1697,25 @@ fn presenter_view_follows_the_host_count_then_the_counter() {
     assert_eq!(presenter(None, Some(None)), Some(true), "a counter that can't tell keeps it");
     assert_eq!(presenter(None, None), Some(false), "no count at all: one display");
 }
+
+/// Chart Design › Add Chart Element: a vertical axis title chosen from the menu appears on the
+/// chart, and the menu then shows it as on.
+#[test]
+fn add_chart_element_sets_an_axis_title() {
+    let mut chart = 0;
+    let mut h = harness((1600.0, 1000.0), Language::En, false, |a| {
+        chart = a.run("insert.chart", json!({})).unwrap()["id"].as_u64().unwrap();
+        a.run("edit.select", json!({"ids": [chart]})).unwrap();
+        a.ui.tab = "Chart Design".into();
+    });
+    h.get_by_label("Add Chart Element").click();
+    h.run_steps(4);
+    h.get_by_label("Vertical Axis Title").click();
+    h.run_steps(4);
+    let st = h.state().session.active().unwrap();
+    let titles = st.doc.slides[0]
+        .shapes
+        .iter()
+        .find_map(|s| if let deckcraft_model::ShapeKind::Chart(c) = &s.kind { Some(c.axis_titles.clone()) } else { None });
+    assert_eq!(titles, Some((None, Some("Axis Title".to_string()))));
+}
