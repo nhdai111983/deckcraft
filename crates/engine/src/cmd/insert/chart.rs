@@ -213,6 +213,21 @@ pub(super) fn chart_options(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(v) = bool_param(p, "gridlines") {
             c.gridlines = v;
         }
+        if let Some(v) = bool_param(p, "minorGridlines") {
+            c.minor_gridlines = v;
+        }
+        // NexusOffice: Add Chart Element › Axes and Axis Titles.
+        if let Some(v) = bool_param(p, "valueAxis") {
+            c.y_hidden = !v;
+        }
+        if let Some(t) = p.get("axisTitles") {
+            if let Some(v) = t.get("category") {
+                c.axis_titles.0 = v.as_str().map(String::from);
+            }
+            if let Some(v) = t.get("value") {
+                c.axis_titles.1 = v.as_str().map(String::from);
+            }
+        }
         if let Some(v) = str_param(p, "palette") {
             c.palette = v.to_string();
         }

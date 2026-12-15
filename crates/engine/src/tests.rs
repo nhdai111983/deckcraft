@@ -7029,6 +7029,29 @@ fn chart_options_text_color_sets_clears_and_refuses() {
     assert_eq!(chart_of(&s, id).text_color, None);
 }
 
+/// Add Chart Element › Axis Titles, Axes and Gridlines: `chart.options` sets them, the slide draws
+/// the titles, and null takes a title away again.
+#[test]
+fn chart_options_set_axis_titles_the_value_axis_and_minor_gridlines() {
+    let mut s = session();
+    let id = s.execute("insert.chart", &json!({"type": "column", "title": "Sales"})).unwrap()["id"].as_u64().unwrap();
+    let before = cmd::file::render_png(&s.active().unwrap().doc, 0, 1.0, false).0;
+    s.execute(
+        "chart.options",
+        &json!({"id": id, "axisTitles": {"category": "Quý", "value": "Doanh thu"}, "minorGridlines": true, "valueAxis": false}),
+    )
+    .unwrap();
+    let c = chart_of(&s, id);
+    assert_eq!(c.axis_titles, (Some("Quý".into()), Some("Doanh thu".into())));
+    assert!(c.minor_gridlines && c.y_hidden);
+    let after = cmd::file::render_png(&s.active().unwrap().doc, 0, 1.0, false).0;
+    assert_ne!(before, after, "the slide shows the change");
+    s.execute("chart.options", &json!({"id": id, "axisTitles": {"value": null}, "valueAxis": true})).unwrap();
+    let c = chart_of(&s, id);
+    assert_eq!(c.axis_titles, (Some("Quý".into()), None), "only the title named changes");
+    assert!(!c.y_hidden);
+}
+
 /// Font Color on a selected chart colours the chart's text (it used to answer and change nothing).
 #[test]
 fn format_color_on_a_selected_chart_sets_its_text_color() {
