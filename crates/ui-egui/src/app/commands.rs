@@ -30,6 +30,12 @@ impl SlideApp {
         }
         let r = if UI_COMMANDS.iter().any(|c| c.0 == id) {
             self.run_ui(id, &params)
+        } else if let Some(png) = self.system_clipboard_picture(id, &params) {
+            // Paste from the ribbon, a menu or the palette with a picture on the system clipboard
+            // (a screenshot, an image copied in a browser): the picture, as Ctrl+V pastes it.
+            // `edit.paste` alone only knows what this window copied.
+            let data = deckcraft_engine::cmd::base64_encode(&png);
+            self.session.execute("insert.picture", &json!({"name": "Pasted image.png", "data": data})).map_err(|e| e.to_string())
         } else if id == "file.save" && self.services.host_save.is_some() && params.get("path").is_none() {
             // A page that keeps the files (`?host=parent`): Save by id (the command palette) goes
             // to the page like Ctrl+S. The engine would write to the presentation's path, which a
@@ -51,6 +57,14 @@ impl SlideApp {
         }
         self.drain_requests();
         r
+    }
+
+    /// The system clipboard's picture, for a plain `edit.paste` (no params of its own).
+    fn system_clipboard_picture(&mut self, id: &str, params: &Value) -> Option<Vec<u8>> {
+        if id != "edit.paste" || params.as_object().is_some_and(|o| !o.is_empty()) {
+            return None;
+        }
+        self.services.clipboard_image.as_mut().and_then(|f| f())
     }
 
     fn flag(&mut self, params: &Value, cur: bool) -> bool {

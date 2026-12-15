@@ -487,6 +487,31 @@ fn ctrl_v_pastes_an_image_when_no_paste_event_arrives() {
     assert_eq!(pictures(harness.state()), 1);
 }
 
+/// The ribbon's Paste with a picture on the system clipboard (a screenshot) pasted nothing: it
+/// ran `edit.paste`, which only knows what this window copied. It now pastes the picture once,
+/// as Ctrl+V does; with no picture there, Paste is the window's own paste as before.
+#[test]
+fn paste_button_pastes_the_system_clipboard_picture() {
+    let session = Session::with_new();
+    let png = {
+        let d = session.active().unwrap();
+        deckcraft_engine::cmd::file::render_png(&d.doc, 0, 0.1, false).0
+    };
+    let on_clipboard = std::rc::Rc::new(std::cell::Cell::new(true));
+    let has = on_clipboard.clone();
+    let services = Services { clipboard_image: Some(Box::new(move || has.get().then(|| png.clone()))), ..Default::default() };
+    let mut app = SlideApp::new(session, services);
+    let pictures = |app: &SlideApp| {
+        let d = app.session.active().unwrap();
+        d.doc.slides[0].shapes.iter().filter(|s| matches!(s.kind, deckcraft_model::ShapeKind::Picture { .. })).count()
+    };
+    app.run("edit.paste", json!({})).unwrap();
+    assert_eq!(pictures(&app), 1);
+    on_clipboard.set(false);
+    let _ = app.run("edit.paste", json!({}));
+    assert_eq!(pictures(&app), 1, "no picture on the clipboard: nothing more pasted");
+}
+
 /// #78: after Tab in a text box, typing and deleting no longer reached the text.
 #[test]
 fn typing_goes_on_after_tab_in_a_text_box() {
