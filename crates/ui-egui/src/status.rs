@@ -51,6 +51,9 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
             let clip = Rect::from_min_max(pos2(mx, rect.min.y), pos2(right_x.max(mx), rect.max.y));
             let mr = p.with_clip_rect(clip).text(pos2(mx, rect.center().y), Align2::LEFT_CENTER, &msg, theme::font(12.0), t.accent);
             shown_text(ui, mr.intersect(clip), "status_message", &msg);
+            // A message is news: screen readers say it when it appears (#223).
+            let live = ui.scope_id().with("status_message");
+            ui.ctx().accesskit_node_builder(live, |node| node.set_live(egui::accesskit::Live::Polite));
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
         }
         let mut right = ui.new_child(
@@ -431,5 +434,27 @@ mod tests {
         h.state_mut().set_status("Saved a copy");
         h.run_steps(3);
         assert_eq!(h.get_by_value("Saved a copy").accesskit_node().role(), Role::Label);
+    }
+
+    /// NexusOffices#223: Copy changes nothing on screen, so the status bar says it, in a polite
+    /// live region a screen reader speaks; a copy at a caret copies nothing and says nothing.
+    #[test]
+    fn copying_is_said_in_the_live_status() {
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+            |ui, app: &mut SlideApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            SlideApp::new(Session::with_new(), Services::default()),
+        );
+        h.run_steps(3);
+        // A new slide with nothing selected: Copy has nothing to copy.
+        let _ = h.state_mut().run("edit.copy", json!({}));
+        h.run_steps(3);
+        assert!(h.query_by_value("Copied").is_none(), "nothing was copied");
+        h.state_mut().run("shape.insert", json!({"preset": "rect", "rect": [100, 100, 200, 100]})).unwrap();
+        h.state_mut().run("edit.copy", json!({})).unwrap();
+        h.run_steps(3);
+        assert_eq!(h.get_by_value("Copied").accesskit_node().live(), Some(egui::accesskit::Live::Polite));
     }
 }

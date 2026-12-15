@@ -55,6 +55,19 @@ impl SlideApp {
             Ok(_) => {}
             Err(e) => self.set_status(e.clone()),
         }
+        // NexusOffice (#223): a command whose result shows away from the focused button says it,
+        // in the status bar's live region.
+        // A copy at a caret copies nothing, so it says nothing.
+        let copied_nothing = matches!(id, "edit.copy" | "edit.cut")
+            && r.as_ref().is_ok_and(|v| v.get("text").and_then(Value::as_str).is_none_or(str::is_empty))
+            && self.session.clipboard.shapes.is_empty()
+            && self.session.clipboard.slides.is_empty();
+        if r.is_ok()
+            && !copied_nothing
+            && let Some(said) = done_message(id)
+        {
+            self.set_status(said);
+        }
         self.drain_requests();
         r
     }
@@ -336,4 +349,17 @@ impl SlideApp {
         }
         Ok(Value::Null)
     }
+}
+
+/// What a command says once it has run, when nothing near the focused button shows it.
+fn done_message(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "edit.copy" => "Copied",
+        "edit.cut" => "Cut to the clipboard",
+        "slide.reset" => "Slide reset to its layout",
+        "transition.applyAll" => "Transition applied to all slides",
+        "insert.slideNumber" => "Slide numbers updated",
+        "comment.delete" => "Comment deleted",
+        _ => return None,
+    })
 }
