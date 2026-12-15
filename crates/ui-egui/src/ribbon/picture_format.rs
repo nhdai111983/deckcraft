@@ -182,6 +182,21 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
                 run(app, "shape.change", json!({"preset": p}));
             }
             ui.separator();
+            ui.menu_button(crate::i18n::tr(ui.ctx(), "Aspect Ratio"), |ui| {
+                for (group, ratios) in [
+                    ("Square", &["1:1"][..]),
+                    ("Portrait", &["2:3", "3:4", "3:5", "4:5", "9:16"][..]),
+                    ("Landscape", &["3:2", "4:3", "5:3", "5:4", "16:9", "16:10"][..]),
+                ] {
+                    ui.label(crate::i18n::tr(ui.ctx(), group));
+                    for r in ratios {
+                        if ui.button(*r).clicked() {
+                            run(app, "picture.crop", json!({"aspect": r}));
+                        }
+                    }
+                }
+            });
+            ui.separator();
             for (l, v) in [("Crop 10% each side", 0.1), ("Crop 20% each side", 0.2), ("Reset Crop", 0.0)] {
                 if ui.button(crate::i18n::tl(ui, l)).clicked() {
                     run(app, "picture.crop", json!({"left": v, "top": v, "right": v, "bottom": v}));
