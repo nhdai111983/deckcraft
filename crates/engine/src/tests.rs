@@ -7633,3 +7633,44 @@ fn shape_adjust_and_quick_style_reject_invalid_index() {
     assert_eq!(s.doc().unwrap().shape(id).unwrap().style, before.style);
     s.execute("shape.adjust", &json!({"value": 0.4})).unwrap();
 }
+
+/// Crop ▸ Aspect Ratio: a wide picture cropped to 1:1 loses its sides, a square frame then
+/// shows it unstretched; cropped to 16:9 a square picture loses its top and bottom.
+#[test]
+fn crop_to_an_aspect_ratio_keeps_the_picture_unstretched() {
+    let png = |w: u32, h: u32| {
+        let mut out = Vec::new();
+        image::RgbaImage::new(w, h).write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+        out
+    };
+    let mut s = session();
+    let wide = s
+        .execute("insert.picture", &json!({"data": cmd::base64_encode(&png(400, 200)), "name": "wide.png", "rect": [100.0, 100.0, 200.0, 100.0]}))
+        .unwrap()["id"]
+        .clone();
+    let square = s
+        .execute("insert.picture", &json!({"data": cmd::base64_encode(&png(300, 300)), "name": "sq.png", "rect": [400.0, 100.0, 160.0, 160.0]}))
+        .unwrap()["id"]
+        .clone();
+    let pic = |s: &Session, id: &Value| s.doc().unwrap().shapes().iter().find(|sh| json!(sh.id) == *id).unwrap().clone();
+    let crop = |sh: &deckcraft_model::Shape| match &sh.kind {
+        deckcraft_model::ShapeKind::Picture { fill } => fill.crop,
+        _ => panic!("not a picture"),
+    };
+    s.execute("picture.crop", &json!({"ids": [wide], "aspect": "1:1"})).unwrap();
+    let w = pic(&s, &wide);
+    let x = w.xfrm.unwrap();
+    let c = crop(&w);
+    assert!(c[0] > 0.0 && c[2] > 0.0 && c[1] == 0.0 && c[3] == 0.0, "sides cropped: {c:?}");
+    assert!((x.w - x.h).abs() < 1e-6, "square frame: {x:?}");
+    // What shows (the uncropped share of the picture's pixels) has the frame's shape.
+    let shown = (400.0 * (1.0 - c[0] - c[2])) / (200.0 * (1.0 - c[1] - c[3]));
+    assert!((shown - x.w / x.h).abs() < 1e-6);
+    s.execute("picture.crop", &json!({"ids": [square], "aspect": "16:9"})).unwrap();
+    let q = pic(&s, &square);
+    let c = crop(&q);
+    let x = q.xfrm.unwrap();
+    assert!(c[1] > 0.0 && c[3] > 0.0 && c[0] == 0.0, "top and bottom cropped: {c:?}");
+    assert!(x.w > x.h, "landscape frame: {x:?}");
+    assert!(s.execute("picture.crop", &json!({"ids": [square], "aspect": "wide"})).is_err());
+}

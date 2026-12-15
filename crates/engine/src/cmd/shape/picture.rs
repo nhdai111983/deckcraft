@@ -1,6 +1,10 @@
 use super::{NO_ID_SPACE, Result, Session, Value, bad, bool_or, bool_param, edit_geometry, edit_shapes, f64_param, json};
 
 pub(super) fn crop(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(a) = p.get("aspect") {
+        let ratio = aspect_ratio(a).ok_or_else(|| bad("picture.crop", "`aspect` is \"w:h\" with two positive numbers, e.g. \"16:9\""))?;
+        return crop_to_aspect(s, p, ratio);
+    }
     let c = [f64_param(p, "left"), f64_param(p, "top"), f64_param(p, "right"), f64_param(p, "bottom")];
     edit_geometry(s, p, "picture.crop", |sh| {
         if let deckcraft_model::ShapeKind::Picture { fill } = &mut sh.kind {
@@ -9,6 +13,45 @@ pub(super) fn crop(s: &mut Session, p: &Value) -> Result<Value> {
                     *slot = v.clamp(-10.0, 0.95);
                 }
             }
+        }
+        Ok(())
+    })
+}
+
+/// `"16:9"`, `"4:3"`, `"1:1"`… as width over height.
+fn aspect_ratio(v: &Value) -> Option<f64> {
+    let (w, h) = v.as_str()?.split_once(':')?;
+    let (w, h) = (w.trim().parse::<f64>().ok()?, h.trim().parse::<f64>().ok()?);
+    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then(|| w / h).filter(|r| (0.01..=100.0).contains(r))
+}
+
+/// The picture's size in pixels, read from its header only.
+fn picture_px(bytes: &[u8]) -> Option<(f64, f64)> {
+    image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()
+        .map(|(w, h)| (f64::from(w), f64::from(h)))
+        .filter(|(w, h)| *w > 0.0 && *h > 0.0)
+}
+
+/// Crop to an aspect ratio: the largest centred part of the picture with that shape, and the
+/// frame keeps its width and takes that ratio, so the picture is not stretched.
+fn crop_to_aspect(s: &mut Session, p: &Value, ratio: f64) -> Result<Value> {
+    let sizes: std::collections::HashMap<_, _> = {
+        let doc = &s.doc()?.doc;
+        doc.media.iter().filter_map(|m| picture_px(&m.data).map(|px| (m.id, px))).collect()
+    };
+    edit_geometry(s, p, "picture.crop", |sh| {
+        let deckcraft_model::ShapeKind::Picture { fill } = &mut sh.kind else { return Ok(()) };
+        let Some(&(w, h)) = sizes.get(&fill.media) else { return Ok(()) };
+        let (side, vertical) = if w / h > ratio { ((1.0 - h * ratio / w) / 2.0, 0.0) } else { (0.0, (1.0 - w / (ratio * h)) / 2.0) };
+        fill.crop = [side, vertical, side, vertical];
+        if let Some(x) = sh.xfrm.as_mut() {
+            let cy = x.y + x.h / 2.0;
+            x.h = x.w / ratio;
+            x.y = cy - x.h / 2.0;
         }
         Ok(())
     })

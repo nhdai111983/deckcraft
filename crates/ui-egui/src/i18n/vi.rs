@@ -509,6 +509,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Crop", "Cắt xén"),
     ("Crop to Shape", "Cắt theo hình"),
     ("Reset Crop", "Đặt lại cắt xén"),
+    ("Aspect Ratio", "Theo tỉ lệ"),
     ("Fit", "Vừa khít"),
     ("Adjust", "Điều chỉnh"),
     ("Accessibility", "Khả năng tiếp cận"),

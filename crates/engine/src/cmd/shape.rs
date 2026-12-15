@@ -152,7 +152,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Crop",
             ["Picture Format", "Size"],
             None,
-            "{left?: fraction 0..1, top?: fraction 0..1, right?: fraction 0..1, bottom?: fraction 0..1, ids?}",
+            "{left?: fraction 0..1, top?: fraction 0..1, right?: fraction 0..1, bottom?: fraction 0..1, ids?} | {aspect: \"w:h\" (e.g. \"16:9\"; the largest centred part of the picture with that shape, the frame keeps its width), ids?}",
             has_selection,
             crop
         ),
