@@ -70,6 +70,16 @@ pub(super) fn info(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
             ) {
                 let _ = app.run("app.dialog", json!({"id": "accessibility"}));
             }
+            // NexusOffice: Protect Presentation › Encrypt with Password.
+            let protected = app.session.active().is_some_and(|d| d.password.is_some());
+            let detail = if protected {
+                "A password is required to open this presentation (once it is saved as .pptx)."
+            } else {
+                "Ask for a password to open this presentation. Only a PowerPoint file (.pptx) keeps it."
+            };
+            if task(ui, Icon::Lock, "Protect Presentation", "Encrypt with Password", detail, true) {
+                let _ = app.run("app.dialog", json!({"id": "encrypt"}));
+            }
             let (detail, can_revert) = match (dirty, path.is_some()) {
                 (false, _) => ("There are no unsaved changes.", false),
                 (true, true) => ("This presentation has unsaved changes. Revert goes back to the saved file.", true),

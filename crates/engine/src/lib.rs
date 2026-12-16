@@ -240,6 +240,10 @@ pub struct DocState {
     /// The list AutoFormat just started from a typed `* ` or `1. `, so Backspace right after
     /// can put the typed text back.
     pub auto_list: Option<cmd::text::AutoList>,
+    /// NexusOffice: the password the presentation opens with (File › Info › Protect
+    /// Presentation, or the one it was opened with). Saving as `.pptx` encrypts with it; never
+    /// written anywhere else.
+    pub password: Option<cmd::file::Password>,
 }
 
 static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -269,6 +273,7 @@ impl DocState {
             compare: None,
             last_duplicate: None,
             auto_list: None,
+            password: None,
         }
     }
     pub fn is_dirty(&self) -> bool {

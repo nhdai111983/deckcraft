@@ -323,7 +323,15 @@ impl SlideApp {
     }
 
     pub fn open_path(&mut self, path: &str) -> Result<(), String> {
-        self.session.execute("file.open", &json!({"path": path})).map_err(|e| e.to_string())?;
+        if let Err(e) = self.session.execute("file.open", &json!({"path": path})) {
+            let e = e.to_string();
+            // NexusOffice: a password-protected file asks for its password.
+            if deckcraft_engine::cmd::file::needs_password(&e) {
+                self.ask_password(path);
+                return Ok(());
+            }
+            return Err(e);
+        }
         self.note_recent(path);
         Ok(())
     }
@@ -352,6 +360,12 @@ impl SlideApp {
     }
 
     /// A presentation was opened from `path`: first in the recent list, shown in Normal view.
+    /// NexusOffice: ask for the password `path` opens with (the `openPassword` dialog).
+    pub fn ask_password(&mut self, path: &str) {
+        self.replace_blank = None;
+        self.dialog = Some(crate::dialogs::Dialog { params: json!({"path": path}), ..crate::dialogs::Dialog::new("openPassword") });
+    }
+
     pub(crate) fn note_recent(&mut self, path: &str) {
         self.status = None; // an older error (a missing file just before this one) must not linger
         self.recent_checked.remove(path);
@@ -505,7 +519,7 @@ impl SlideApp {
         } else if let Some(dl) = self.services.download.as_mut()
             && let Some(d) = self.session.active()
         {
-            match deckcraft_engine::cmd::file::save_bytes(&d.doc, ext) {
+            match deckcraft_engine::cmd::file::save_doc_bytes(d, ext) {
                 Ok(bytes) => dl(&suggested, &bytes),
                 Err(e) => self.set_status(e.to_string()),
             }
@@ -563,14 +577,14 @@ impl SlideApp {
     /// bytes, the presentation is saved and that name is its file. Returns the name, or why it
     /// wasn't saved (also shown in the status bar).
     pub(super) fn save_to_host(&mut self, ext: Option<&str>) -> Result<String, String> {
-        use deckcraft_engine::cmd::file::{format_for_path, mark_saved, save_bytes};
+        use deckcraft_engine::cmd::file::{format_for_path, mark_saved, save_doc_bytes};
         let Some(d) = self.session.active() else { return Err("no presentation is open".into()) };
         let own = d.path.as_deref().and_then(|p| std::path::Path::new(p).file_name()).map(|n| n.to_string_lossy().to_string());
         let (name, save_as) = match (ext, own) {
             (None, Some(own)) => (own, false),
             (ext, _) => (format!("{}.{}", d.title(), ext.unwrap_or("deckcraft")), true),
         };
-        let saved = save_bytes(&d.doc, format_for_path(&name)).map_err(|e| e.to_string()).and_then(|bytes| {
+        let saved = save_doc_bytes(d, format_for_path(&name)).map_err(|e| e.to_string()).and_then(|bytes| {
             let host = self.services.host_save.as_mut().ok_or("no page to save to")?;
             host(&name, &bytes, save_as).map_err(|e| format!("Couldn't save {name}: {e}"))?;
             mark_saved(&mut self.session, Some(name.clone())).map_err(|e| e.to_string())
