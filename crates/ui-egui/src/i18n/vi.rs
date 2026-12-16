@@ -582,6 +582,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Edit Data", "Sửa dữ liệu"),
     ("Add Chart Element", "Thêm thành phần biểu đồ"),
     ("Chart Title", "Tiêu đề biểu đồ"),
+    ("Series", "Chuỗi"),
     ("Axis Title", "Tiêu đề trục"),
     ("Horizontal Axis Title", "Tiêu đề trục ngang"),
     ("Vertical Axis Title", "Tiêu đề trục dọc"),

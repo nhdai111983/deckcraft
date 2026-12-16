@@ -38,6 +38,15 @@ pub fn chart_type(name: &str) -> ChartType {
 pub(super) fn chart(s: &mut Session, p: &Value) -> Result<Value> {
     let kind = chart_type(str_param(p, "type").unwrap_or("column"));
     let mut c = Chart::sample(kind);
+    // The sample's series names in the user's language ("Series 1" → "Chuỗi 1"); names the
+    // caller gives in `series` win.
+    if let Some(word) = str_param(p, "seriesName").map(str::trim).filter(|w| !w.is_empty()) {
+        for (i, sr) in c.series.iter_mut().enumerate() {
+            if sr.name == format!("Series {}", i + 1) {
+                sr.name = format!("{word} {}", i + 1);
+            }
+        }
+    }
     if let Some(cats) = p.get("categories").and_then(Value::as_array) {
         c.categories = cats.iter().map(|v| v.as_str().map(String::from).unwrap_or_else(|| v.to_string())).collect();
     }

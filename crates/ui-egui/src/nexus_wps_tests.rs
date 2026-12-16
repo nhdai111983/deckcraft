@@ -1368,6 +1368,25 @@ fn selected_chart(app: &SlideApp) -> Option<deckcraft_model::chart::Chart> {
     })
 }
 
+/// NexusOffice: a chart inserted in the Vietnamese interface starts with a Vietnamese sample
+/// title and series names, not "Chart Title" and "Series 1".
+#[test]
+fn a_new_chart_starts_with_sample_words_in_the_interface_language() {
+    let names = |lang: Language| {
+        let h = harness((1440.0, 900.0), lang, false, |a| {
+            a.run("insert.chart", json!({"type": "Column"})).unwrap();
+        });
+        let c = selected_chart(h.state()).unwrap();
+        (c.title.unwrap_or_default(), c.series.iter().map(|s| s.name.clone()).collect::<Vec<_>>())
+    };
+    let (en_title, en_series) = names(Language::En);
+    let (vi_title, vi_series) = names(Language::Vi);
+    assert_eq!(vi_title, Language::Vi.tr("Chart Title"));
+    assert_ne!(vi_title, en_title);
+    assert_eq!(vi_series.len(), en_series.len());
+    assert!(vi_series.iter().zip(&en_series).all(|(v, e)| v != e && v.ends_with(&e[e.len() - 1..])), "{vi_series:?}");
+}
+
 /// NexusOffice (vi-VN numbers): Chart Data is data, so a point groups thousands and a comma is
 /// the decimal ("1.500.000", "1.234,5"); the cells show the values that way. A cell that isn't a
 /// number is not silently dropped: OK keeps the dialog open with a Vietnamese notice and the chart
