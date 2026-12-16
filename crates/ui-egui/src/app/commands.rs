@@ -179,6 +179,7 @@ impl SlideApp {
                 self.ui.zoom = Some((pct as f32 / 100.0).clamp(0.1, 4.0));
             }
             "view.zoomDialog" => self.dialog = Some(dialogs::Dialog::new("zoom")),
+            "insert.screenshot" => return crate::nexus_screen_clip::start(self),
             "view.fit" => self.ui.zoom = None,
             "review.thesaurusPane" => {
                 let word = match p.get("word").and_then(Value::as_str) {

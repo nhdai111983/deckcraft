@@ -32,6 +32,7 @@ pub mod nexus_dialog;
 pub mod nexus_save_prompt;
 #[cfg(test)]
 mod nexus_save_prompt_tests;
+mod nexus_screen_clip;
 pub mod nexus_toolbar;
 pub mod nexus_wordart;
 #[cfg(test)]
@@ -156,6 +157,7 @@ pub const UI_COMMANDS: &[(&str, &str, Option<&str>, &str)] = &[
     ("app.preferences", "Preferences…", Some("Cmd+,"), "{}"),
     ("app.openDialog", "Open…", None, "{purpose?}"),
     ("app.insertPictureDialog", "Picture from File…", None, "{}"),
+    ("insert.screenshot", "Screen Clipping", None, "{}"),
     ("app.smartArtPictureDialog", "Insert Picture in Diagram…", None, "{id?, index}"),
     ("app.changePictureDialog", "Change Picture…", None, "{}"),
     ("app.insertAudioDialog", "Audio from File…", None, "{}"),
@@ -314,6 +316,8 @@ pub struct SlideApp {
     updates_rt: updates_ui::Runtime,
     /// Text for the system clipboard from a Copy or Cut command, handed over on the next frame.
     pending_copy: Option<String>,
+    /// NexusOffice: a screen clipping being taken (`insert.screenshot`).
+    screen_clip: Option<nexus_screen_clip::Waiting>,
     /// Bounded screenshot completion slots for the control channel (egui 0.37 callbacks).
     capture: capture::Capture,
     styled: bool,
