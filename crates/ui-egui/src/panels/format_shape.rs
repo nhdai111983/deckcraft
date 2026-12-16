@@ -44,7 +44,48 @@ fn format_tabs(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
         {
             app.ui.format_tab = "picture".into();
         }
+        // NexusOffice: a chart's titles and axis, typed here (double-clicking a chart opens it).
+        if matches!(sh.kind, ShapeKind::Chart(_))
+            && widgets::icon_toggle(ui, Icon::Chart, "Chart Options", true, app.ui.format_tab == "chart").clicked()
+        {
+            app.ui.format_tab = "chart".into();
+        }
     });
+}
+
+/// NexusOffice: Format pane › Chart Options: the chart title and the axis titles, each typed in
+/// its box and set when the box loses focus or on Enter (an empty box removes that title), and
+/// the value axis' options.
+fn chart_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
+    let ShapeKind::Chart(c) = &sh.kind else { return };
+    let id = sh.id.0;
+    for (label, key, now) in [
+        ("Chart Title", "title", c.title.clone()),
+        ("Horizontal Axis Title", "category", c.axis_titles.0.clone()),
+        ("Vertical Axis Title", "value", c.axis_titles.1.clone()),
+    ] {
+        let now = now.unwrap_or_default();
+        let memo = egui::Id::unique(("nx_chart_title", id, key));
+        // The draft lives while its box has focus; otherwise the box shows what the chart has.
+        let mut text: String = ui.data(|d| d.get_temp::<String>(memo)).unwrap_or_else(|| now.clone());
+        let l = ui.label(tl(ui, label));
+        let r = ui.add(egui::TextEdit::singleline(&mut text).desired_width(f32::INFINITY)).labelled_by(l.id);
+        if r.has_focus() {
+            ui.data_mut(|d| d.insert_temp(memo, text.clone()));
+        } else {
+            ui.data_mut(|d| d.remove::<String>(memo));
+        }
+        if r.lost_focus() && text.trim() != now {
+            let v = if text.trim().is_empty() { serde_json::Value::Null } else { json!(text.trim()) };
+            let p = if key == "title" { json!({"id": id, "title": v}) } else { json!({"id": id, "axisTitles": {key: v}}) };
+            run(app, "chart.options", p);
+        }
+        ui.add_space(4.0);
+    }
+    ui.add_space(4.0);
+    if ui.button(tl(ui, "Axis Options…")).clicked() {
+        app.dialog = Some(crate::dialogs::Dialog::new("chartAxis"));
+    }
 }
 
 fn effects_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
@@ -275,6 +316,7 @@ pub(super) fn format_shape(app: &mut SlideApp, ui: &mut Ui) {
     ui.separator();
     match app.ui.format_tab.as_str() {
         "effects" => effects_tab(app, ui, &sh),
+        "chart" if matches!(sh.kind, ShapeKind::Chart(_)) => chart_tab(app, ui, &sh),
         "size" => size_tab(app, ui, &sh, x, single, uid),
         "text" => {
             ui.label(egui::RichText::new(tl(ui, "Text Fill")).font(theme::bold(13.0)));

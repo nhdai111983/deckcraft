@@ -584,6 +584,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Chart Title", "Tiêu đề biểu đồ"),
     ("Series", "Chuỗi"),
     ("Axis Options…", "Tùy chọn trục…"),
+    ("Chart Options", "Tùy chọn biểu đồ"),
     ("Format Axis", "Định dạng trục"),
     ("Bounds", "Giới hạn"),
     ("Minimum:", "Tối thiểu:"),
