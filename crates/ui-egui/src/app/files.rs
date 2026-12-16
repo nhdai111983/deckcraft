@@ -643,7 +643,17 @@ impl SlideApp {
                     d.params = params;
                     self.dialog = Some(d);
                 }
-                UiRequest::Pane { id } => self.ui.pane = Some(id),
+                UiRequest::Pane { id } => {
+                    // NexusOffice: a chart (double-clicked) opens on its own options.
+                    let chart = self
+                        .session
+                        .active()
+                        .and_then(|d| d.selected_shapes().first().map(|s| matches!(s.kind, deckcraft_model::ShapeKind::Chart(_))));
+                    if id == "format" && chart == Some(true) {
+                        self.ui.format_tab = "chart".into();
+                    }
+                    self.ui.pane = Some(id);
+                }
                 UiRequest::StartShow { from } => self.start_show(from, false),
                 UiRequest::Message { text } => self.set_status(text),
                 UiRequest::PickFile { purpose } => {

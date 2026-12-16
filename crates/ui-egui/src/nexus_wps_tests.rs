@@ -1775,3 +1775,30 @@ fn axis_options_set_the_value_axis_and_refuse_a_box_that_is_not_a_number() {
     let c = selected_chart(h.state()).unwrap();
     assert_eq!((c.y_min, c.y_max), (Some(0.0), Some(2.5)));
 }
+
+/// NexusOffice: double-clicking a chart opens the Format pane on Chart Options, where a typed
+/// vertical axis title is set when its box loses focus (Enter), and an emptied box removes it.
+#[test]
+fn double_clicking_a_chart_opens_its_options_where_an_axis_title_is_typed() {
+    use deckcraft_engine::tools::{Mods, PointerEvent, PointerKind};
+    use egui_kittest::kittest::NodeT;
+    let mut h = harness((1600.0, 1000.0), Language::Vi, false, |a| {
+        a.run("insert.chart", json!({"rect": [100.0, 100.0, 400.0, 250.0]})).unwrap();
+        let ev = |kind| PointerEvent { kind, x: 300.0, y: 225.0, mods: Mods::default(), tol: 2.0, pressure: None };
+        a.session.pointer(ev(PointerKind::Down)).unwrap();
+        a.session.pointer(ev(PointerKind::Up)).unwrap();
+        a.session.pointer(ev(PointerKind::DoubleClick)).unwrap();
+    });
+    h.run_steps(4);
+    assert_eq!((h.state().ui.pane.as_deref(), h.state().ui.format_tab.as_str()), (Some("format"), "chart"));
+    let label = Language::Vi.tr("Vertical Axis Title").into_owned();
+    let boxes = h.query_all_by_label(&label).filter(|n| n.accesskit_node().role() == egui::accesskit::Role::TextInput).count();
+    assert_eq!(boxes, 1, "one box named “{label}”");
+    h.query_all_by_label(&label).find(|n| n.accesskit_node().role() == egui::accesskit::Role::TextInput).unwrap().click();
+    h.run_steps(2);
+    h.input_mut().events.push(egui::Event::Text("Doanh thu".into()));
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert_eq!(selected_chart(h.state()).and_then(|c| c.axis_titles.1), Some("Doanh thu".to_string()));
+}
