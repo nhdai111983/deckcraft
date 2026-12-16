@@ -58,6 +58,32 @@ fn selection_handles(app: &SlideApp, st: &DocState, painter: &egui::Painter, xf:
             }
             continue;
         }
+        // NexusOffice: crop mode: the whole picture's extent dashed around the kept part, and
+        // square black crop handles in place of the round ones (no rotate handle).
+        if app.session.tool.crop == Some(sh.id)
+            && let deckcraft_model::ShapeKind::Picture { fill } = &sh.kind
+        {
+            // In the shape's own (unflipped) frame, as the crop is; the transform flips both.
+            let [cl, ct, cr, cb] = fill.crop;
+            let fw = x.w / (1.0 - cl - cr).max(1e-6);
+            let fh = x.h / (1.0 - ct - cb).max(1e-6);
+            let (l, t0, r, b) = (-cl * fw, -ct * fh, x.w + cr * fw, x.h + cb * fh);
+            let full = [Point::new(l, t0), Point::new(r, t0), Point::new(r, b), Point::new(l, b)].map(|q| xf.to_screen(a * q));
+            for i in 0..4 {
+                painter.add(egui::Shape::dashed_line(&[full[i], full[(i + 1) % 4]], Stroke::new(1.0, t.text_dim), 5.0, 4.0));
+            }
+            poly(painter, corners, sel_stroke);
+            for h in box_handles(&x).0 {
+                painter.rect(
+                    egui::Rect::from_center_size(xf.to_screen(h), egui::vec2(9.0, 9.0)),
+                    0.0,
+                    Color32::BLACK,
+                    Stroke::new(1.0, Color32::WHITE),
+                    egui::StrokeKind::Middle,
+                );
+            }
+            continue;
+        }
         if editing_this {
             // Dashed box while editing text.
             for i in 0..4 {

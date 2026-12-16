@@ -1309,6 +1309,21 @@ fn crop_mode_handles_crop_the_picture_instead_of_resizing_it() {
     let rect = s.execute("shape.insert", &json!({"preset": "rect", "rect": [400.0, 100.0, 50.0, 50.0]})).unwrap()["id"].clone();
     s.execute("edit.select", &json!({"ids": [rect]})).unwrap();
     assert!(s.execute("picture.cropMode", &json!({"on": true})).is_err(), "not a picture");
+    // A picture flipped left to right: the handle drawn on the right is its own left side, and
+    // dragging it in crops the picture's left.
+    let flipped =
+        s.execute("insert.picture", &json!({"data": cmd::base64_encode(PNG), "name": "b.png", "rect": [100.0, 300.0, 200.0, 100.0]})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
+    s.execute("edit.select", &json!({"ids": [flipped]})).unwrap();
+    s.execute("shape.flip", &json!({"axis": "horizontal"})).unwrap();
+    s.execute("picture.cropMode", &json!({"on": true})).unwrap();
+    drag(&mut s, (300.0, 300.0), (250.0, 300.0));
+    let sh = s.doc().unwrap().shapes().iter().find(|sh| u64::from(sh.id.0) == flipped).unwrap().clone();
+    let deckcraft_model::ShapeKind::Picture { fill } = &sh.kind else { panic!("not a picture") };
+    let x = sh.xfrm.unwrap();
+    assert!(x.flip_h && (x.x - 100.0).abs() < 1e-6 && (x.w - 150.0).abs() < 1e-6, "the left edge stays: {x:?}");
+    assert!((fill.crop[0] - 0.25).abs() < 1e-6 && fill.crop[2].abs() < 1e-9, "the picture's own left is cropped: {:?}", fill.crop);
 }
 
 #[test]

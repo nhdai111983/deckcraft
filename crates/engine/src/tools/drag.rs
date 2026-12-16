@@ -231,10 +231,11 @@ impl Session {
         let full_h = orig.h / (1.0 - crop[1] - crop[3]).max(1e-6);
         let (dw, dh) = ((orig.w - nx.w) / full_w, (orig.h - nx.h) / full_h);
         let mut c = crop;
-        // Which side each handle moves (NW, N, NE, E, SE, S, SW, W); a flipped picture shows its
-        // other side there.
-        let left = matches!(handle, 0 | 6 | 7) != orig.flip_h;
-        let top = matches!(handle, 0..=2) != orig.flip_v;
+        // Which side each handle moves (NW, N, NE, E, SE, S, SW, W), in the shape's own frame,
+        // where the crop is: on a flipped picture handle 0 shows on the right and still crops the
+        // picture's own left side.
+        let left = matches!(handle, 0 | 6 | 7);
+        let top = matches!(handle, 0..=2);
         if matches!(handle, 0 | 2 | 3 | 4 | 6 | 7) {
             c[if left { 0 } else { 2 }] += dw;
         }
