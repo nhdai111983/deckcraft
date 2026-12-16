@@ -157,6 +157,14 @@ enum Drag {
         origs: Vec<(ShapeId, Xfrm)>,
         start: Point,
     },
+    /// NexusOffice: a crop handle of the picture in crop mode.
+    Crop {
+        id: ShapeId,
+        orig: Xfrm,
+        crop: [f64; 4],
+        handle: u8,
+        start: Point,
+    },
     LineEnd {
         id: ShapeId,
         end: u8,
@@ -280,6 +288,8 @@ pub struct ToolState {
     pub press_added_vertex: bool,
     /// The shape in Edit Points: its vertices are handles instead of the box's.
     pub edit_points: Option<ShapeId>,
+    /// NexusOffice: the picture being cropped: its handles crop instead of resizing.
+    pub crop: Option<ShapeId>,
     /// The vertex (path, index) whose control handles show in Edit Points.
     pub edit_vertex: Option<(usize, usize)>,
     /// The segment (path, index of the vertex ending it) last right-clicked in Edit Points, for

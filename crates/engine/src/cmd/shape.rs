@@ -148,6 +148,15 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!("shape.setDefault", "Set as Default Shape", [], None, "{}", has_selection, set_default),
         cmd!(
+            "picture.cropMode",
+            "Crop with Handles",
+            ["Picture Format", "Size"],
+            None,
+            "{on?: bool (default: toggle), id?} → {cropping: id|null}: the selected picture's handles crop it instead of resizing it, until Enter, Esc or a press elsewhere; a picture inside a group is cropped from the Crop menu instead",
+            has_selection,
+            picture::crop_mode
+        ),
+        cmd!(
             "picture.crop",
             "Crop",
             ["Picture Format", "Size"],
