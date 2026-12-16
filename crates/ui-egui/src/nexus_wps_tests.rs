@@ -957,6 +957,8 @@ fn every_label_in_every_dialog_and_the_format_panes_is_vietnamese() {
         ("chartData", vec![]),
         ("chartAxis", vec![]),
         ("chartAxis", vec![("log", "1")]),
+        ("openPassword", vec![("error", "The password is incorrect. Check that Caps Lock is off.")]),
+        ("encrypt", vec![("error", "The passwords don't match.")]),
         ("trim", vec![]),
         ("smartart", vec![]),
         ("about", vec![]),
@@ -1183,6 +1185,8 @@ fn starters_and_the_sample_open_in_the_interface_language() {
 /// The dialogs [`every_label_in_every_dialog_and_the_format_panes_is_vietnamese`]
 /// opens in Vietnamese.
 const VI_DIALOGS: &[&str] = &[
+    "openPassword",
+    "encrypt",
     "font",
     "paragraph",
     "tabs",

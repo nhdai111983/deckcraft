@@ -103,6 +103,8 @@ impl SlideApp {
                     }
                 }
             }
+            // NexusOffice: a password-protected file asks for its password.
+            Err(e) if deckcraft_engine::cmd::file::needs_password(&e) => self.ask_password(&o.path),
             // Over the start screen too, like a failed file.open (#346).
             Err(e) => {
                 self.replace_blank = None;

@@ -40,6 +40,8 @@ fn title(id: &str) -> &'static str {
         "hyperlink" => "Insert Hyperlink",
         "setupShow" => "Set Up Slide Show",
         "zoom" => "Zoom",
+        "openPassword" => "Password",
+        "encrypt" => "Encrypt Document",
         "comment" => "New Comment",
         "altText" => "Alt Text",
         "outline" => "Slides from Outline",
@@ -308,6 +310,7 @@ mod grid_options;
 mod hyperlink;
 mod language;
 mod paragraph;
+mod password;
 mod photo_album;
 mod preferences;
 mod size_position;

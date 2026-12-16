@@ -5984,8 +5984,13 @@ fn background_loads_are_adopted_through_a_command() {
     replay.execute(&id, &params).unwrap();
     assert_eq!(replay.doc().unwrap().doc.slides.len(), 2);
     // A token staged for another path is not taken for this one.
-    let other =
-        s.stage_loaded(cmd::file::LoadedFile { path: "/elsewhere.pptx".into(), doc: Default::default(), native: true, damaged: Default::default() });
+    let other = s.stage_loaded(cmd::file::LoadedFile {
+        path: "/elsewhere.pptx".into(),
+        doc: Default::default(),
+        native: true,
+        damaged: Default::default(),
+        password: None,
+    });
     s.execute("file.adopt", &json!({"path": path, "token": other})).unwrap();
     assert_eq!(s.doc().unwrap().doc.slides.len(), 2);
     assert!(s.execute("file.adopt", &json!({})).is_err());
@@ -7840,4 +7845,46 @@ fn an_svg_picture_is_drawn_at_its_own_proportions() {
     let px = img.get_pixel(((x.x + x.w / 2.0) as u32).min(img.width() - 1), ((x.y + x.h / 2.0) as u32).min(img.height() - 1));
     assert!(px[0] > 200 && px[1] < 60 && px[2] < 60, "the SVG's red is on the slide: {px:?}");
     assert!(s.execute("insert.picture", &json!({"data": cmd::base64_encode(b"<svg"), "name": "bad.svg"})).is_err());
+}
+
+/// NexusOffice: a presentation with a password saves as an encrypted .pptx that opens only with
+/// it, keeps the password for the next save, and says so when a format can't carry it.
+#[test]
+fn a_password_protected_pptx_opens_only_with_its_password() {
+    let dir = std::env::temp_dir().join(format!("deckcraft-password-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("secret.pptx").to_string_lossy().to_string();
+    let mut s = session();
+    s.execute("shape.insert", &json!({"preset": "rect", "rect": [100, 100, 300, 200], "text": "Kín"})).unwrap();
+    assert!(s.execute("file.encrypt", &json!({})).is_err(), "a password is asked for");
+    s.execute("file.encrypt", &json!({"password": "mật-khẩu"})).unwrap();
+    assert!(s.doc().unwrap().is_dirty(), "a new password is an unsaved change");
+    s.execute("file.saveAs", &json!({"path": path})).unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    assert!(deckcraft_pptx::is_encrypted(&bytes), "the file on disk is encrypted");
+    assert!(!format!("{:?}", s.doc().unwrap().password).contains("mật"), "debug output hides the password");
+
+    let mut t = session();
+    let none = t.execute("file.open", &json!({"path": path})).unwrap_err().to_string();
+    assert!(crate::cmd::file::needs_password(&none), "{none}");
+    let wrong = t.execute("file.open", &json!({"path": path, "password": "đoán"})).unwrap_err().to_string();
+    assert!(!crate::cmd::file::needs_password(&wrong) && wrong.contains("incorrect"), "{wrong}");
+    t.execute("file.open", &json!({"path": path, "password": "mật-khẩu"})).unwrap();
+    let text = |s: &Session| {
+        s.doc().unwrap().doc.slides.iter().flat_map(|sl| sl.shapes.iter()).any(|sh| sh.text.as_ref().is_some_and(|t| t.text().contains("Kín")))
+    };
+    assert!(text(&t), "the content is back");
+    // Saved again, it stays protected; as .deckcraft it can't, and the user is told.
+    t.execute("file.save", &json!({})).unwrap();
+    assert!(deckcraft_pptx::is_encrypted(&std::fs::read(&path).unwrap()));
+    t.ui_requests.clear();
+    let native = dir.join("plain.deckcraft").to_string_lossy().to_string();
+    let r = t.execute("file.saveAs", &json!({"path": native})).unwrap();
+    assert_eq!(r["protected"], json!(false));
+    assert!(t.ui_requests.iter().any(|u| matches!(u, crate::UiRequest::Message { .. })), "told that the password isn't kept");
+    // Taken off, the next .pptx opens without one.
+    t.execute("file.encrypt", &json!({"password": ""})).unwrap();
+    t.execute("file.saveAs", &json!({"path": path})).unwrap();
+    assert!(!deckcraft_pptx::is_encrypted(&std::fs::read(&path).unwrap()));
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -2606,3 +2606,38 @@ fn ribbon_toggles_say_whether_they_are_on() {
     // An action button is not a toggle.
     assert_eq!(h.query_all_by_label("Grid Options").next().map(|n| n.accesskit_node().toggled()), Some(None));
 }
+
+/// NexusOffice: opening a password-protected .pptx asks for its password; a wrong one keeps the
+/// question up and says so, the right one opens the presentation.
+#[test]
+fn a_password_protected_presentation_asks_for_its_password() {
+    let dir = std::env::temp_dir().join(format!("deckcraft-ui-password-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("locked.pptx").to_string_lossy().to_string();
+    let mut s = Session::with_new();
+    s.execute("file.encrypt", &json!({"password": "khoa"})).unwrap();
+    s.execute("file.saveAs", &json!({"path": path})).unwrap();
+    let mut harness = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+        |ui, app: &mut SlideApp| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        },
+        SlideApp::new(Session::with_new(), Services::default()),
+    );
+    harness.run_steps(2);
+    let before = harness.state().session.documents().len();
+    harness.state_mut().open_path(&path).unwrap();
+    harness.run_steps(2);
+    assert_eq!(harness.state().dialog.as_ref().map(|d| d.id.as_str()), Some("openPassword"), "the password is asked for");
+    harness.get_by_label("Password:").type_text("sai");
+    harness.get_by_label("OK").click();
+    harness.run_steps(2);
+    assert!(harness.state().dialog.is_some(), "a wrong password keeps the question up");
+    assert!(harness.query_by_label_contains("The password is incorrect").is_some(), "and says so");
+    harness.get_by_label("Password:").type_text("khoa");
+    harness.get_by_label("OK").click();
+    harness.run_steps(2);
+    assert!(harness.state().dialog.is_none(), "the right password closes the question");
+    assert_eq!(harness.state().session.documents().len(), before + 1, "the presentation opened");
+    let _ = std::fs::remove_dir_all(&dir);
+}
