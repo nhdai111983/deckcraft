@@ -41,6 +41,7 @@ fn add_chart_element(app: &mut SlideApp, ui: &mut Ui) {
     egui::Popup::menu(&r).show(|ui| {
         let Some((c, id)) = selected_chart(app) else { return };
         let mut pick: Option<serde_json::Value> = None;
+        let mut open_axis = false;
         let mut item = |ui: &mut Ui, on: bool, label: &str, params: serde_json::Value| {
             if ui.selectable_label(on, crate::i18n::tl(ui, label)).clicked() {
                 pick = Some(params);
@@ -67,6 +68,10 @@ fn add_chart_element(app: &mut SlideApp, ui: &mut Ui) {
             json!({"axisTitles": {"value": if c.axis_titles.1.is_some() { serde_json::Value::Null } else { json!(axis_title) }}}),
         );
         item(ui, !c.y_hidden, "Vertical Axis", json!({"valueAxis": c.y_hidden}));
+        // NexusOffice: the value axis' bounds, unit, scale, format and the categories' order.
+        if ui.button(crate::i18n::tl(ui, "Axis Options…")).clicked() {
+            open_axis = true;
+        }
         ui.separator();
         item(ui, c.gridlines, "Major Gridlines", json!({"gridlines": !c.gridlines}));
         item(ui, c.minor_gridlines, "Minor Gridlines", json!({"minorGridlines": !c.minor_gridlines}));
@@ -80,6 +85,9 @@ fn add_chart_element(app: &mut SlideApp, ui: &mut Ui) {
         if let Some(mut p) = pick {
             p["id"] = json!(id);
             let _ = app.run("chart.options", p);
+        }
+        if open_axis {
+            app.dialog = Some(crate::dialogs::Dialog::new("chartAxis"));
         }
     });
 }

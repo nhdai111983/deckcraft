@@ -955,6 +955,8 @@ fn every_label_in_every_dialog_and_the_format_panes_is_vietnamese() {
         ("language", vec![]),
         ("customShow", vec![]),
         ("chartData", vec![]),
+        ("chartAxis", vec![]),
+        ("chartAxis", vec![("log", "1")]),
         ("trim", vec![]),
         ("smartart", vec![]),
         ("about", vec![]),
@@ -981,7 +983,7 @@ fn every_label_in_every_dialog_and_the_format_panes_is_vietnamese() {
             // What some dialogs need to show all they can: a chart, a custom show, a misspelt and
             // repeated word, a picture without alt text, a name to rename.
             match id {
-                "chartData" => {
+                "chartData" | "chartAxis" => {
                     // The chart's own data is the user's: Vietnamese names, a decimal value.
                     let id = a.run("insert.chart", json!({})).unwrap()["id"].as_u64().unwrap();
                     let series = json!([{"name": "Doanh thu", "values": [1.5, 2.0]}, {"name": "Chi phí", "values": [1.0, 0.5]}]);
@@ -1215,6 +1217,7 @@ const VI_DIALOGS: &[&str] = &[
     "language",
     "customShow",
     "chartData",
+    "chartAxis",
     "trim",
     "smartart",
     "about",
@@ -1737,4 +1740,38 @@ fn add_chart_element_sets_an_axis_title() {
         .iter()
         .find_map(|s| if let deckcraft_model::ShapeKind::Chart(c) = &s.kind { Some(c.axis_titles.clone()) } else { None });
     assert_eq!(titles, Some((None, Some("Axis Title".to_string()))));
+}
+
+/// NexusOffice: Add Chart Element › Axis Options… opens Format Axis, which reads numbers the
+/// Vietnamese way ("2,5"), keeps the dialog open with a Vietnamese notice on a box that isn't a
+/// number (the chart unchanged), and on OK sets the value axis.
+#[test]
+fn axis_options_set_the_value_axis_and_refuse_a_box_that_is_not_a_number() {
+    let mut h = harness((1600.0, 1000.0), Language::Vi, false, |a| {
+        let chart = a.run("insert.chart", json!({})).unwrap()["id"].as_u64().unwrap();
+        a.run("edit.select", json!({"ids": [chart]})).unwrap();
+        a.ui.tab = "Chart Design".into();
+    });
+    h.get_by_label(&Language::Vi.tr("Add Chart Element")).click();
+    h.run_steps(4);
+    h.get_by_label(&Language::Vi.tr("Axis Options…")).click();
+    h.run_steps(4);
+    assert_eq!(h.state().dialog.as_ref().map(|d| d.id.as_str()), Some("chartAxis"));
+    let ok = |h: &mut H, min: &str, max: &str| {
+        let d = h.state_mut().dialog.as_mut().unwrap();
+        d.fields.insert("min".into(), min.into());
+        d.fields.insert("max".into(), max.into());
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(4);
+    };
+    ok(&mut h, "thấp", "2,5");
+    assert!(h.state().dialog.is_some(), "a box that isn't a number keeps the dialog open");
+    assert!(selected_chart(h.state()).is_some_and(|c| c.y_min.is_none() && c.y_max.is_none()), "the chart is unchanged");
+    let notice = Language::Vi.tr("Enter a number, or leave the box empty for automatic").into_owned();
+    assert!(h.query_by_label(&notice).is_some(), "the notice is in Vietnamese");
+    ok(&mut h, "0", "2,5");
+    assert!(h.state().dialog.is_none());
+    let c = selected_chart(h.state()).unwrap();
+    assert_eq!((c.y_min, c.y_max), (Some(0.0), Some(2.5)));
 }

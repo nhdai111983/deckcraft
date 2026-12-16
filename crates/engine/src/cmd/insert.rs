@@ -137,7 +137,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Chart Elements",
             ["Chart Design", "Chart Layouts"],
             None,
-            "{title?: string|null, legend?: b|t|l|r|null, dataLabels?: bool, gridlines?: bool, minorGridlines?: bool, valueAxis?: bool (false hides the value axis' labels), axisTitles?: {category?: string|null, value?: string|null}, palette?, binCount?: n|null, binSize?: n|null, subtotals?: [point index], quartiles?: exclusive|inclusive, upDownBars?: bool, textColor?: #RRGGBB|accent1..6|tx1…|null (title, axes, legend and labels; null for PowerPoint's default: the theme's text colour at 65 % plus 35 %, 595959 on a light theme), id?}",
+            "{title?: string|null, legend?: b|t|l|r|null, dataLabels?: bool, gridlines?: bool, minorGridlines?: bool, valueAxis?: bool (false hides the value axis' labels), axisTitles?: {category?: string|null, value?: string|null}, axis?: {min?, max?, major?, logBase?: 2..1000 (each a number or null for automatic), format?: number format|null, reverseCategories?: bool} (the value axis' bounds and units; .pptx doesn't keep `major` yet), palette?, binCount?: n|null, binSize?: n|null, subtotals?: [point index], quartiles?: exclusive|inclusive, upDownBars?: bool, textColor?: #RRGGBB|accent1..6|tx1…|null (title, axes, legend and labels; null for PowerPoint's default: the theme's text colour at 65 % plus 35 %, 595959 on a light theme), id?}",
             has_selection,
             chart_options
         ),

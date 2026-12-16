@@ -68,6 +68,7 @@ fn title(id: &str) -> &'static str {
         "language" => "Language",
         "customShow" => "Custom Shows",
         "chartData" => "Chart Data",
+        "chartAxis" => "Format Axis",
         "trim" => "Trim Media",
         "smartart" => "Choose a Diagram Graphic",
         "bullets" => "Bullets and Numbering",
@@ -296,6 +297,7 @@ use deckcraft_text::datetime::DATE_KINDS;
 mod about;
 mod alt_text;
 mod body;
+mod chart_axis;
 mod columns;
 mod date_time;
 mod equation;

@@ -1,5 +1,6 @@
 use super::about::{about, credits_block};
 use super::alt_text::alt_text_starts_decorative;
+use super::chart_axis::chart_axis_dialog;
 use super::columns::columns_dialog;
 use super::date_time::{date_rows, date_time_dialog};
 use super::equation::pretty_equation;
@@ -39,6 +40,7 @@ pub(super) fn body(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         "quit" => dlg_quit(app, ui, d),
         "close" => dlg_close(app, ui, d),
         "zoom" => zoom_dialog(app, ui, d),
+        "chartAxis" => chart_axis_dialog(app, ui, d),
         "comment" => dlg_comment(app, ui, d),
         "bullets" => dlg_bullets(app, ui, d),
         "action" => dlg_action(app, ui, d),

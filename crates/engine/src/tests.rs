@@ -7052,6 +7052,39 @@ fn chart_options_set_axis_titles_the_value_axis_and_minor_gridlines() {
     assert!(!c.y_hidden);
 }
 
+/// NexusOffice: Format Axis sets the value axis' bounds, unit, scale and format and the order of
+/// the categories; null goes back to automatic; nonsense is refused and changes nothing; and the
+/// bounds, format and order survive a save as .pptx (the shared chart writer doesn't write the
+/// major unit yet).
+#[test]
+fn chart_options_axis_sets_bounds_and_refuses_nonsense() {
+    let mut s = session();
+    let id = s.execute("insert.chart", &json!({"type": "column", "title": "Sales"})).unwrap()["id"].as_u64().unwrap();
+    let before = cmd::file::render_png(&s.active().unwrap().doc, 0, 1.0, false).0;
+    let axis = json!({"min": 0.0, "max": 20.0, "major": 5.0, "format": "0.0", "reverseCategories": true});
+    s.execute("chart.options", &json!({"id": id, "axis": axis})).unwrap();
+    let c = chart_of(&s, id);
+    assert_eq!((c.y_min, c.y_max, c.y_major), (Some(0.0), Some(20.0), Some(5.0)));
+    assert!(c.cat_reversed && c.y_format.as_deref() == Some("0.0"));
+    let after = cmd::file::render_png(&s.active().unwrap().doc, 0, 1.0, false).0;
+    assert_ne!(before, after, "the slide shows the new axis");
+    let doc = s.doc().unwrap().doc.as_ref().clone();
+    let back = deckcraft_pptx::import(&deckcraft_pptx::export(&doc).unwrap()).unwrap();
+    let kept = back.slides.iter().flat_map(|sl| &sl.shapes).find_map(|sh| match &sh.kind {
+        deckcraft_model::ShapeKind::Chart(c) => Some((c.y_min, c.y_max, c.y_format.clone(), c.cat_reversed)),
+        _ => None,
+    });
+    assert_eq!(kept, Some((Some(0.0), Some(20.0), Some("0.0".to_string()), true)), "a saved .pptx keeps the axis");
+    for wrong in [json!({"min": 30.0}), json!({"major": 0.0}), json!({"logBase": 1.0}), json!({"min": "low"}), json!("auto")] {
+        assert!(s.execute("chart.options", &json!({"id": id, "axis": wrong})).is_err(), "{wrong}");
+    }
+    let c = chart_of(&s, id);
+    assert_eq!((c.y_min, c.y_max, c.y_major), (Some(0.0), Some(20.0), Some(5.0)), "a refused call changes nothing");
+    s.execute("chart.options", &json!({"id": id, "axis": {"min": null, "max": null}})).unwrap();
+    let c = chart_of(&s, id);
+    assert_eq!((c.y_min, c.y_max, c.y_major), (None, None, Some(5.0)), "only the bounds named go back to automatic");
+}
+
 /// Font Color on a selected chart colours the chart's text (it used to answer and change nothing).
 #[test]
 fn format_color_on_a_selected_chart_sets_its_text_color() {

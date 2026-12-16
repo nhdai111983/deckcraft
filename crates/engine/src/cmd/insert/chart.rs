@@ -177,6 +177,89 @@ fn apply_subtotals_and_bars(c: &mut deckcraft_model::chart::Chart, p: &Value, su
     }
 }
 
+/// NexusOffice: Format Axis for the value axis. Each bound is a number, or null for automatic;
+/// a key left out keeps what the chart has.
+#[derive(Default)]
+struct AxisOptions {
+    min: Option<Option<f64>>,
+    max: Option<Option<f64>>,
+    major: Option<Option<f64>>,
+    log_base: Option<Option<f64>>,
+    format: Option<Option<String>>,
+    reverse_categories: Option<bool>,
+}
+
+impl AxisOptions {
+    /// Sets what was named; refused (the chart unchanged) when the bounds it ends with cross.
+    fn apply(&self, c: &mut Chart) -> Result<()> {
+        if let (Some(lo), Some(hi)) = (self.min.unwrap_or(c.y_min), self.max.unwrap_or(c.y_max))
+            && lo >= hi
+        {
+            return Err(bad("chart.options", "the axis minimum must be below its maximum"));
+        }
+        if let Some(v) = self.min {
+            c.y_min = v;
+        }
+        if let Some(v) = self.max {
+            c.y_max = v;
+        }
+        if let Some(v) = self.major {
+            c.y_major = v;
+        }
+        if let Some(v) = self.log_base {
+            c.y_log_base = v;
+        }
+        if let Some(v) = &self.format {
+            c.y_format = v.clone();
+        }
+        if let Some(v) = self.reverse_categories {
+            c.cat_reversed = v;
+        }
+        Ok(())
+    }
+}
+
+fn axis_number(a: &Value, key: &str, what: &str) -> Result<Option<Option<f64>>> {
+    match a.get(key) {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(v) => match v.as_f64().filter(|n| n.is_finite()) {
+            Some(n) => Ok(Some(Some(n))),
+            None => Err(bad("chart.options", format!("`axis.{key}` ({what}) is a number, or null for automatic"))),
+        },
+    }
+}
+
+fn axis_options(a: &Value) -> Result<AxisOptions> {
+    if !a.is_object() {
+        return Err(bad("chart.options", "`axis` is an object: {min?, max?, major?, logBase?, format?, reverseCategories?}"));
+    }
+    let o = AxisOptions {
+        min: axis_number(a, "min", "the lowest value")?,
+        max: axis_number(a, "max", "the highest value")?,
+        major: axis_number(a, "major", "the major unit")?,
+        log_base: axis_number(a, "logBase", "the logarithm base")?,
+        format: match a.get("format") {
+            None => None,
+            Some(Value::Null) => Some(None),
+            Some(Value::String(f)) if f.trim().is_empty() => Some(None),
+            Some(Value::String(f)) if f.chars().count() <= 255 => Some(Some(f.clone())),
+            Some(_) => return Err(bad("chart.options", "`axis.format` is a number format of up to 255 characters, or null")),
+        },
+        reverse_categories: match a.get("reverseCategories") {
+            None => None,
+            Some(v) => Some(v.as_bool().ok_or_else(|| bad("chart.options", "`axis.reverseCategories` is true or false"))?),
+        },
+    };
+    if o.major.flatten().is_some_and(|m| m <= 0.0) {
+        return Err(bad("chart.options", "the major unit must be above 0"));
+    }
+    if o.log_base.flatten().is_some_and(|b| !(2.0..=1000.0).contains(&b)) {
+        return Err(bad("chart.options", "the logarithm base is from 2 to 1000"));
+    }
+    Ok(o)
+}
+
 pub(super) fn chart_options(s: &mut Session, p: &Value) -> Result<Value> {
     // Histogram bins: a count or a width (setting one clears the other; null for automatic).
     let bin_count = p.get("binCount").map(|v| v.as_u64().map(|n| n.clamp(1, deckcraft_model::chart::MAX_BINS as u64) as u32));
@@ -196,7 +279,11 @@ pub(super) fn chart_options(s: &mut Session, p: &Value) -> Result<Value> {
             Some(Some(color_value(v).ok_or_else(|| bad("chart.options", "`textColor` is a colour: #RRGGBB, accent1…accent6, tx1…, or null"))?))
         }
     };
+    let axis = p.get("axis").map(axis_options).transpose()?;
     with_chart(s, p, "chart.options", |c| {
+        if let Some(a) = &axis {
+            a.apply(c)?;
+        }
         if let Some(t) = &text_color {
             c.text_color = t.clone();
             c.legend_entries.iter_mut().for_each(|e| e.color = None);
