@@ -177,6 +177,11 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let r = big_button(ui, Icon::Crop, "Crop", true);
         egui::Popup::menu(&r).show(|ui| {
+            // NexusOffice: drag the picture's handles to crop it.
+            if ui.button(crate::i18n::tl(ui, "Crop with Handles")).clicked() && app.run("picture.cropMode", json!({"on": true})).is_ok() {
+                app.set_status("Drag the picture's handles to crop it; Enter or Esc when done");
+            }
+            ui.separator();
             ui.label(crate::i18n::tr(ui.ctx(), "Crop to Shape"));
             if let Some(p) = shapes_gallery(ui) {
                 run(app, "shape.change", json!({"preset": p}));

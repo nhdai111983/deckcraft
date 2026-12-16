@@ -1260,6 +1260,57 @@ fn align_and_distribute_refuse_dir_and_to_that_are_not_strings() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
+/// NexusOffice: crop mode: dragging the picture's right handle in crops its right side (the frame
+/// narrows, its left edge and the picture's scale stay), a corner crops two sides, one undo step
+/// takes each drag back, Esc ends the mode (a drag then resizes again), and a shape that isn't a
+/// picture is refused.
+#[test]
+fn crop_mode_handles_crop_the_picture_instead_of_resizing_it() {
+    const PNG: &[u8] = &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf,
+        0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60,
+        0x82,
+    ];
+    let mut s = session();
+    s.prefs.snap_to_grid = false;
+    s.prefs.smart_guides = false;
+    let id =
+        s.execute("insert.picture", &json!({"data": cmd::base64_encode(PNG), "name": "a.png", "rect": [100.0, 100.0, 200.0, 100.0]})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
+    let pic = |s: &Session| {
+        let sh = s.doc().unwrap().shapes().iter().find(|sh| u64::from(sh.id.0) == id).unwrap().clone();
+        let deckcraft_model::ShapeKind::Picture { fill } = &sh.kind else { panic!("not a picture") };
+        (sh.xfrm.unwrap(), fill.crop)
+    };
+    let ev = |kind, x, y| PointerEvent { kind, x, y, mods: Mods::default(), tol: 3.0, pressure: None };
+    let drag = |s: &mut Session, from: (f64, f64), to: (f64, f64)| {
+        s.pointer(ev(PointerKind::Down, from.0, from.1)).unwrap();
+        s.pointer(ev(PointerKind::Drag, to.0, to.1)).unwrap();
+        s.pointer(ev(PointerKind::Up, to.0, to.1)).unwrap();
+    };
+    s.execute("picture.cropMode", &json!({"on": true})).unwrap();
+    drag(&mut s, (300.0, 150.0), (250.0, 150.0));
+    let (x, c) = pic(&s);
+    assert!((x.x - 100.0).abs() < 1e-6 && (x.w - 150.0).abs() < 1e-6, "the frame's right edge moved in: {x:?}");
+    assert!((c[2] - 0.25).abs() < 1e-6 && c[0].abs() < 1e-9, "a quarter of the picture cropped on the right: {c:?}");
+    // The top-left corner: left and top.
+    drag(&mut s, (100.0, 100.0), (130.0, 120.0));
+    let (x, c) = pic(&s);
+    assert!(c[0] > 0.0 && c[1] > 0.0 && x.x > 100.0 && x.y > 100.0, "{x:?} {c:?}");
+    assert!((x.w / (1.0 - c[0] - c[2]) - 200.0).abs() < 1e-6, "the picture keeps its scale");
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert!((pic(&s).1[2] - 0.25).abs() < 1e-6 && pic(&s).1[0].abs() < 1e-9, "one undo step per drag");
+    s.key("Escape", Mods::default()).unwrap();
+    assert!(s.tool.crop.is_none(), "Esc ends crop mode");
+    drag(&mut s, (250.0, 150.0), (300.0, 150.0));
+    assert!((pic(&s).1[2] - 0.25).abs() < 1e-6, "after Esc a handle resizes, the crop stays");
+    let rect = s.execute("shape.insert", &json!({"preset": "rect", "rect": [400.0, 100.0, 50.0, 50.0]})).unwrap()["id"].clone();
+    s.execute("edit.select", &json!({"ids": [rect]})).unwrap();
+    assert!(s.execute("picture.cropMode", &json!({"on": true})).is_err(), "not a picture");
+}
+
 #[test]
 fn pointer_draw_move_resize() {
     let mut s = session();

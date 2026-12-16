@@ -1,5 +1,32 @@
 use super::{NO_ID_SPACE, Result, Session, Value, bad, bool_or, bool_param, edit_geometry, edit_shapes, f64_param, json};
 
+/// NexusOffice: crop mode on the one selected picture (`Session::tool.crop`), or off.
+pub(super) fn crop_mode(s: &mut Session, p: &Value) -> Result<Value> {
+    let on = p.get("on").and_then(Value::as_bool).unwrap_or(s.tool.crop.is_none());
+    if !on {
+        s.tool.crop = None;
+        return Ok(json!({"cropping": Value::Null}));
+    }
+    let st = s.doc()?;
+    let id = match p.get("id").and_then(Value::as_u64) {
+        Some(n) => deckcraft_model::ShapeId(u32::try_from(n).map_err(|_| bad("picture.cropMode", "no such picture"))?),
+        None => match st.selection.shapes.as_slice() {
+            [one] => *one,
+            _ => return Err(bad("picture.cropMode", "select one picture")),
+        },
+    };
+    let sh = st.shape(id).ok_or_else(|| bad("picture.cropMode", "no such picture"))?;
+    if !matches!(sh.kind, deckcraft_model::ShapeKind::Picture { .. }) {
+        return Err(bad("picture.cropMode", "select one picture"));
+    }
+    // The handles drag the shape's own frame: a grouped picture's frame is the group's, scaled.
+    if sh.xfrm != Some(crate::cmd::xfrm_of(&st.doc, &st.selection, sh)) {
+        return Err(bad("picture.cropMode", "a picture inside a group is cropped from the Crop menu"));
+    }
+    s.tool.crop = Some(id);
+    Ok(json!({"cropping": id.0}))
+}
+
 pub(super) fn crop(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(a) = p.get("aspect") {
         let ratio = aspect_ratio(a).ok_or_else(|| bad("picture.crop", "`aspect` is \"w:h\" with two positive numbers, e.g. \"16:9\""))?;

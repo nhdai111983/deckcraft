@@ -301,6 +301,21 @@ impl Session {
             self.tool.edit_points = None;
             self.tool.edit_vertex = None;
         }
+        // NexusOffice: in crop mode a handle of the picture crops it; any other press ends the mode.
+        if let Some(cid) = self.tool.crop {
+            if let Some(Hit::Resize { id, handle }) = hit
+                && id == cid
+            {
+                let st = self.doc()?;
+                let Some(sh) = st.shape(id) else { return Ok(Value::Null) };
+                let ShapeKind::Picture { fill } = &sh.kind else { return Ok(Value::Null) };
+                let (orig, crop) = (xfrm_of(&st.doc, &st.selection, sh), fill.crop);
+                self.begin("Crop");
+                self.tool.drag = Some(Drag::Crop { id, orig, crop, handle, start: p });
+                return Ok(json!({"crop": handle}));
+            }
+            self.tool.crop = None;
+        }
         let st = self.doc()?;
         match hit {
             Some(Hit::TableColumn { id, col }) => self.begin_table_border(id, true, col, p)?,
@@ -567,6 +582,7 @@ impl Session {
                     out = self.add_ink(points)?;
                 }
             }
+            Some(Drag::Crop { .. }) => self.commit(),
             Some(Drag::Resize { origs, .. }) => {
                 let changed: Vec<ShapeId> = origs
                     .iter()

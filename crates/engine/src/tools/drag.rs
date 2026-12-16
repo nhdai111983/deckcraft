@@ -77,6 +77,7 @@ impl Session {
                     self.set_xfrm(*tid, target_nx)?;
                 }
             }
+            Drag::Crop { id, orig, crop, handle, start } => self.drag_crop(id, &orig, crop, handle, p - start)?,
             Drag::LineEnd { id, end, orig } => {
                 let a = orig.affine();
                 let (p0, p1) = (a * Point::new(0.0, 0.0), a * Point::new(orig.w, orig.h));
@@ -214,6 +215,45 @@ impl Session {
             points.push(sample);
             self.tool.ink_preview.push(sample);
         }
+    }
+
+    /// NexusOffice: a crop handle dragged by `d`: the frame's edge moves as a resize would (the
+    /// opposite edge stays), and the picture's crop on that side grows or shrinks by the same
+    /// part of the whole picture, so the picture itself doesn't move or scale. A drag that would
+    /// turn the frame inside out or crop away almost all of the picture is ignored.
+    fn drag_crop(&mut self, id: ShapeId, orig: &Xfrm, crop: [f64; 4], handle: u8, d: Vec2) -> Result<()> {
+        let nx = resize_box(orig, handle, d, false, false);
+        if nx.flip_h != orig.flip_h || nx.flip_v != orig.flip_v || nx.w < 1.0 || nx.h < 1.0 {
+            return Ok(());
+        }
+        // The whole (uncropped) picture's size on the slide.
+        let full_w = orig.w / (1.0 - crop[0] - crop[2]).max(1e-6);
+        let full_h = orig.h / (1.0 - crop[1] - crop[3]).max(1e-6);
+        let (dw, dh) = ((orig.w - nx.w) / full_w, (orig.h - nx.h) / full_h);
+        let mut c = crop;
+        // Which side each handle moves (NW, N, NE, E, SE, S, SW, W); a flipped picture shows its
+        // other side there.
+        let left = matches!(handle, 0 | 6 | 7) != orig.flip_h;
+        let top = matches!(handle, 0..=2) != orig.flip_v;
+        if matches!(handle, 0 | 2 | 3 | 4 | 6 | 7) {
+            c[if left { 0 } else { 2 }] += dw;
+        }
+        if matches!(handle, 0 | 1 | 2 | 4 | 5 | 6) {
+            c[if top { 1 } else { 3 }] += dh;
+        }
+        if c.iter().any(|v| !v.is_finite() || *v < -10.0) || c[0] + c[2] > 0.99 || c[1] + c[3] > 0.99 {
+            return Ok(());
+        }
+        self.set_xfrm(id, nx)?;
+        self.edit(|doc, sel| {
+            let list = crate::shapes_mut(doc, sel).ok_or_else(|| cmd::bad("tool", "no slide"))?;
+            if let Some(sh) = deckcraft_model::find_shape_mut(list, id)
+                && let ShapeKind::Picture { fill } = &mut sh.kind
+            {
+                fill.crop = c;
+            }
+            Ok(())
+        })
     }
 
     fn drag_move(&mut self, drag: MoveDrag, p: Point, mods: Mods, tol: f64) -> Result<Value> {
