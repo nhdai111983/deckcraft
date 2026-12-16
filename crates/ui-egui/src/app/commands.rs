@@ -15,6 +15,19 @@ fn grid_flag(p: &Value, key: &str) -> Result<Option<bool>, String> {
 }
 
 impl SlideApp {
+    fn chart_sample_words(&self, params: Value) -> Value {
+        let mut p = if params.is_object() { params } else { json!({}) };
+        if let Some(o) = p.as_object_mut() {
+            if !o.contains_key("title") {
+                o.insert("title".into(), json!(self.ui.language.tr("Chart Title")));
+            }
+            if !o.contains_key("seriesName") {
+                o.insert("seriesName".into(), json!(self.ui.language.tr("Series")));
+            }
+        }
+        p
+    }
+
     /// Run a command by id (UI commands here, everything else in the engine). Errors show in the
     /// status bar and are returned.
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
@@ -28,6 +41,9 @@ impl SlideApp {
             }
             return Ok(json!({"host": "file.new"}));
         }
+        // NexusOffice: a new chart's sample title and series names in the interface language
+        // ("Tiêu đề biểu đồ", "Chuỗi 1"), wherever it is inserted from.
+        let params = if id == "insert.chart" { self.chart_sample_words(params) } else { params };
         let r = if UI_COMMANDS.iter().any(|c| c.0 == id) {
             self.run_ui(id, &params)
         } else if let Some(png) = self.system_clipboard_picture(id, &params) {
