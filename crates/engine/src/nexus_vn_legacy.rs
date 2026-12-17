@@ -79,6 +79,36 @@ pub fn legacy_of_font(name: &str) -> Option<(Legacy, bool)> {
     vni.then_some((Legacy::Vni, false))
 }
 
+/// Whether `s` already holds Unicode Vietnamese: a letter (ă đ ĩ ũ ơ ư, a vowel with a tone mark
+/// below or a hook) or a combining tone mark that no TCVN3 or VNI byte can stand for. Such text
+/// was typed (or converted) after the file left the old fonts, and converting it again would garble
+/// it (`á` read as TCVN3 becomes `ỏ`).
+pub fn looks_unicode(s: &str) -> bool {
+    s.chars().any(|c| {
+        matches!(
+            c as u32,
+            0x0102
+                | 0x0103
+                | 0x0110
+                | 0x0111
+                | 0x0128
+                | 0x0129
+                | 0x0168
+                | 0x0169
+                | 0x01A0
+                | 0x01A1
+                | 0x01AF
+                | 0x01B0
+                | 0x0300
+                | 0x0301
+                | 0x0303
+                | 0x0309
+                | 0x0323
+                | 0x1EA0..=0x1EF9
+        )
+    })
+}
+
 /// The Unicode font that takes the place of a legacy one: the same kind of face.
 pub fn unicode_font_for(name: &str) -> &'static str {
     let lower = name.to_ascii_lowercase();

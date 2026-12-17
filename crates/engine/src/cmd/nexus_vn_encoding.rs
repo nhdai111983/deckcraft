@@ -11,7 +11,7 @@ use deckcraft_model::{Paragraph, Presentation, Shape, ShapeKind, Slide, TextBody
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, cmd, has_doc, str_param};
-use crate::nexus_vn_legacy::{Legacy, legacy_of_font, to_unicode, unicode_font_for};
+use crate::nexus_vn_legacy::{Legacy, legacy_of_font, looks_unicode, to_unicode, unicode_font_for};
 use crate::{Result, Selection, Session, Target};
 
 pub const ID: &str = "tools.vietnameseEncoding";
@@ -25,7 +25,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Convert Vietnamese Encoding",
         ["Review", "Language"],
         None,
-        "{from?: auto|tcvn3|vni, font?} → {runs, slides, fonts: {old: new}}. auto (default): text in TCVN3 (.Vn…) and VNI (VNI-…) fonts on every slide and in the notes becomes Unicode in the matching Unicode font. tcvn3|vni: the text of the selected shapes, whatever its font (font: the font to give it; default keeps a Unicode font)",
+        "{from?: auto|tcvn3|vni, font?} → {runs, slides, skipped, fonts: {old: new}}. auto (default): text in TCVN3 (.Vn…) and VNI (VNI-…) fonts on every slide and in the notes becomes Unicode in the matching Unicode font. tcvn3|vni: the text of the selected shapes, whatever its font (font: the font to give it; default keeps a Unicode font). Text that already holds Unicode Vietnamese is left as it is and counted in `skipped`",
         has_doc,
         convert
     )]
@@ -43,6 +43,8 @@ struct Plan {
     font: Option<String>,
     /// The legacy font it was in, if it was in one.
     from_font: Option<String>,
+    /// The run already holds Unicode Vietnamese: leave it, count it as skipped.
+    skip: bool,
 }
 
 /// What the command was asked for.
@@ -61,7 +63,7 @@ fn plan_for(font: &str, job: &Job) -> Option<Plan> {
         (None, None) => return None,
     };
     let to = job.chosen_font.clone().or_else(|| named.map(|_| unicode_font_for(font).to_string()));
-    Some(Plan { legacy, capitals, font: to, from_font: named.map(|_| font.to_string()) })
+    Some(Plan { legacy, capitals, font: to, from_font: named.map(|_| font.to_string()), skip: false })
 }
 
 /// The runs to convert on one slide, by where they are.
@@ -116,7 +118,10 @@ fn body_plans(
             if run.kind != RunKind::Text || run.text.is_empty() {
                 continue;
             }
-            if let Some(p) = plan(para, run) {
+            if let Some(mut p) = plan(para, run) {
+                // Unicode typed over an old font (Unikey into `.VnTime`) already reads right:
+                // converting it again would garble it.
+                p.skip = looks_unicode(&run.text);
                 out.insert((at.0, at.1, pi, ri), p);
             }
         }
@@ -165,7 +170,7 @@ fn apply(slide: &mut Slide, plans: &HashMap<Key, Plan>, tally: &mut Tally) {
     bodies_mut(slide, &mut |at, body| {
         for (pi, para) in body.paragraphs.iter_mut().enumerate() {
             for (ri, run) in para.runs.iter_mut().enumerate() {
-                let Some(plan) = plans.get(&(at.0, at.1, pi, ri)) else { continue };
+                let Some(plan) = plans.get(&(at.0, at.1, pi, ri)).filter(|p| !p.skip) else { continue };
                 run.text = to_unicode(&run.text, plan.legacy, plan.capitals);
                 if let Some(font) = &plan.font {
                     run.props.font = Some(font.clone());
@@ -202,17 +207,18 @@ fn convert(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     // Plan on the document as it is, so a run that finds nothing leaves no undo step.
-    let plans: Vec<(usize, HashMap<Key, Plan>)> = st
+    let all: Vec<(usize, HashMap<Key, Plan>)> = st
         .doc
         .slides
         .iter()
         .enumerate()
         .filter(|(i, _)| picked.as_ref().is_none_or(|(at, _)| at == i))
         .map(|(i, slide)| (i, slide_plans(&st.doc, slide, &job, picked.as_ref().map(|(_, ids)| ids.as_slice()))))
-        .filter(|(_, plan)| !plan.is_empty())
         .collect();
+    let skipped = all.iter().map(|(_, plan)| plan.values().filter(|p| p.skip).count()).sum::<usize>();
+    let plans: Vec<(usize, HashMap<Key, Plan>)> = all.into_iter().filter(|(_, plan)| plan.values().any(|p| !p.skip)).collect();
     if plans.is_empty() {
-        return Ok(json!({"runs": 0, "slides": 0, "fonts": {}}));
+        return Ok(json!({"runs": 0, "slides": 0, "skipped": skipped, "fonts": {}}));
     }
     let tally = s.edit(|doc, sel| {
         let mut tally = Tally::default();
@@ -235,7 +241,7 @@ fn convert(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     let st = s.doc_mut()?;
     st.missing_fonts = crate::fonts::missing_fonts(&st.doc);
-    Ok(json!({"runs": tally.runs, "slides": tally.slides, "fonts": tally.fonts}))
+    Ok(json!({"runs": tally.runs, "slides": tally.slides, "skipped": skipped, "fonts": tally.fonts}))
 }
 
 /// The text changed length under any caret: keep the shape selected, out of text editing.
@@ -257,7 +263,7 @@ pub fn has_legacy_text(p: &Presentation) -> bool {
         bodies_mut(&mut slide, &mut |at, body| {
             for (pi, para) in body.paragraphs.iter().enumerate() {
                 for (ri, run) in para.runs.iter().enumerate() {
-                    found |= plans.contains_key(&(at.0, at.1, pi, ri)) && !run.text.is_ascii();
+                    found |= plans.get(&(at.0, at.1, pi, ri)).is_some_and(|p| !p.skip) && !run.text.is_ascii();
                 }
             }
         });

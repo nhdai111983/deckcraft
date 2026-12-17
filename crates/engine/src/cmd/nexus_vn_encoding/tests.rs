@@ -85,3 +85,22 @@ fn opening_spots_legacy_text() {
     text_box(&mut s, 60.0, "H\u{00E4} v\u{00B5} t\u{00AA}n", ".VnTime");
     assert!(super::has_legacy_text(&s.active().unwrap().doc));
 }
+
+/// Text typed in Unicode into a box that still has an old font (Unikey over `.VnTime`) is left as
+/// it is and counted as skipped, rather than read as TCVN3 or VNI and garbled.
+#[test]
+fn unicode_text_in_an_old_font_is_kept() {
+    let mut s = Session::with_new();
+    s.execute("slide.new", &json!({"layout": "blank"})).unwrap();
+    text_box(&mut s, 10.0, "Tiếng Việt có dấu", ".VnTime");
+    text_box(&mut s, 60.0, "Cộng hòa", "VNI-Times");
+    assert!(!super::has_legacy_text(&s.active().unwrap().doc), "Unicode text reads right already");
+    let before = texts(&s);
+    let r = s.execute(ID, &json!({})).unwrap();
+    assert_eq!(r["runs"], 0, "{r}");
+    assert_eq!(r["skipped"], 2, "{r}");
+    assert_eq!(texts(&s), before);
+    // The box just inserted is selected: a given encoding doesn't garble it either.
+    s.execute(ID, &json!({"from": "vni"})).unwrap();
+    assert_eq!(texts(&s), before);
+}
