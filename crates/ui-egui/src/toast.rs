@@ -36,13 +36,20 @@ pub fn missing_fonts_message_in(language: crate::i18n::Language, fonts: &[String
     })
 }
 
+/// NexusOffice: the notice for a presentation typed in TCVN3 or VNI fonts.
+pub const LEGACY_HINT: &str = "This presentation uses old TCVN3 or VNI fonts: Review › Convert Encoding turns its text into Unicode.";
+
 /// Toast the active presentation's missing fonts, once per opened document.
 pub fn note_missing_fonts(app: &mut SlideApp) {
     let Some(d) = app.session.active() else { return };
     if !app.fonts_noted.insert(d.uid) {
         return;
     }
-    if let Some(text) = missing_fonts_message_in(app.ui.language, &d.missing_fonts) {
+    // NexusOffice: text in the old Vietnamese fonts reads wrong until it is converted; saying how
+    // to fix it is worth more than naming the fonts that are missing.
+    if deckcraft_engine::cmd::nexus_vn_encoding::has_legacy_text(&d.doc) {
+        app.toast = Some(Toast { text: LEGACY_HINT.to_string(), at: crate::now_ms() });
+    } else if let Some(text) = missing_fonts_message_in(app.ui.language, &d.missing_fonts) {
         app.toast = Some(Toast { text, at: crate::now_ms() });
     }
 }

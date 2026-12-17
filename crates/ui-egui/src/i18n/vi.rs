@@ -464,6 +464,8 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Translate", "Dịch"),
     ("Translation needs a language model (not bundled)", "Dịch cần mô hình ngôn ngữ (chưa kèm theo)"),
     ("Language", "Ngôn ngữ"),
+    ("Convert Encoding", "Chuyển mã"),
+    ("Convert Vietnamese Encoding", "Chuyển mã tiếng Việt"),
     ("Delete", "Xóa"),
     ("Previous", "Trước"),
     ("Next", "Tiếp"),
@@ -1997,6 +1999,12 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("{a} and {b}", "{a} và {b}"),
     ("{a}, {b} and {c}", "{a}, {b} và {c}"),
     ("{a}, {b}, {c} and {n} more", "{a}, {b}, {c} và {n} phông khác"),
+    (
+        "This presentation uses old TCVN3 or VNI fonts: Review › Convert Encoding turns its text into Unicode.",
+        "Bản trình chiếu này dùng phông TCVN3 hoặc VNI cũ: Xem lại › Chuyển mã sẽ đổi chữ sang Unicode.",
+    ),
+    ("No text in TCVN3 or VNI fonts was found.", "Không thấy chữ nào dùng phông TCVN3 hoặc VNI."),
+    ("Vietnamese text converted to Unicode", "Đã chuyển chữ tiếng Việt sang Unicode"),
     // Frames around the engine's reasons (i18n/messages.rs).
     ("Couldn't do that", "Không thực hiện được thao tác này"),
     ("something went wrong", "đã xảy ra lỗi"),
