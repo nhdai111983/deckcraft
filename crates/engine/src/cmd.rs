@@ -15,6 +15,7 @@ pub mod insert;
 pub mod inspect;
 pub mod media;
 pub mod merge;
+pub mod nexus_templates;
 pub mod nexus_vn_encoding;
 pub mod picture_style;
 pub mod points;
@@ -192,6 +193,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(zoom::specs());
         v.extend(compress::specs());
         v.extend(nexus_vn_encoding::specs());
+        v.extend(nexus_templates::specs());
         v
     })
 }

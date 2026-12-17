@@ -184,7 +184,8 @@ pub fn matching(query: &str) -> Vec<&'static Starter> {
 
 pub fn find(name: &str) -> Option<&'static Starter> {
     let name = name.trim();
-    starters().iter().find(|t| t.name.eq_ignore_ascii_case(name))
+    // NexusOffice (W1.3): the Vietnamese office templates too, by id; not in the gallery above.
+    starters().iter().chain(crate::nexus_templates_vi::STARTERS).find(|t| t.name.eq_ignore_ascii_case(name))
 }
 
 fn text_with_levels(text: &str) -> TextBody {
