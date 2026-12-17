@@ -17,6 +17,21 @@ fn comment_nav(app: &mut SlideApp, ui: &mut Ui, forward: bool) {
     }
 }
 
+/// NexusOffice: text in the old TCVN3 and VNI fonts to Unicode, saying in the status bar what
+/// happened.
+fn convert_encoding(app: &mut SlideApp, ui: &mut Ui) {
+    use deckcraft_engine::cmd::nexus_vn_encoding::ID;
+    let label = "Convert\nEncoding";
+    let r = big_button(ui, Icon::TextDirection, label, enabled(app, ID)).on_hover_text(tip(ID, "Convert Vietnamese Encoding"));
+    if r.clicked()
+        && let Ok(v) = app.run(ID, json!({}))
+    {
+        let none = v.get("runs").and_then(Value::as_u64) == Some(0);
+        app.set_status(if none { "No text in TCVN3 or VNI fonts was found." } else { "Vietnamese text converted to Unicode" });
+    }
+    crate::qat::ribbon_menu(app, &r, Icon::TextDirection, label, ID, &json!({}));
+}
+
 pub(super) fn review(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         big(app, ui, Icon::Spelling, "Spelling", "app.dialog", json!({"id": "spelling"}));
@@ -29,6 +44,7 @@ pub(super) fn review(app: &mut SlideApp, ui: &mut Ui) {
         let r = big_button(ui, Icon::Translate, "Translate", false);
         let _ = r.on_hover_text("Translation needs a language model (not bundled)");
         big(app, ui, Icon::Language, "Language", "app.dialog", json!({"id": "language"}));
+        convert_encoding(app, ui);
     });
     group(ui, |ui| {
         big(app, ui, Icon::Compare, "Compare", "app.compareDialog", json!({}));
