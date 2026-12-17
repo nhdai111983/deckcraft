@@ -129,6 +129,10 @@ fn new(s: &mut Session, p: &Value) -> Result<Value> {
         (defaults::blank_presentation(size, theme, !bool_or(p, "blank", false)), None)
     };
     let mut doc = doc;
+    // NexusOffice (W1.3): the Vietnamese office templates are Vietnamese wherever they open.
+    if template_name.is_some_and(|n| n.starts_with("vi.")) {
+        doc.set_default_lang("vi-VN");
+    }
     // NexusOffice: a deck started in Vietnamese is in Vietnamese (`Session::new_language`).
     if let Some(lang) = s.new_language.as_deref().filter(|l| crate::spell::valid_lang(l)) {
         doc.set_default_lang(lang);
