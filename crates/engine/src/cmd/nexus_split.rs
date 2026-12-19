@@ -43,8 +43,11 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
     if groups.is_empty() {
         return Err(bad(ID, "no slides to split"));
     }
+    if groups.len() > MAX_PARTS {
+        return Err(bad(ID, format!("{} files would be written; the most is {MAX_PARTS}", groups.len())));
+    }
     let mut files = Vec::new();
-    for (label, ids) in groups.into_iter().take(MAX_PARTS) {
+    for (label, ids) in groups {
         let part = only(doc, &ids);
         let path = free_path(Path::new(dir), &format!("{} - {}", safe(&stem), safe(&label)));
         let bytes = super::file::save_bytes(&part, "pptx")?;
@@ -54,12 +57,25 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "files": files }))
 }
 
-/// The slide groups: the deck's sections (empty ones left out), or runs of `every` slides.
+/// The slide groups: the deck's sections (empty ones left out, slides in none gathered in a
+/// first part), or runs of `every` slides.
 fn parts(doc: &Presentation, every: Option<usize>) -> Vec<(String, Vec<SlideId>)> {
     let ids: Vec<SlideId> = doc.slides.iter().map(|sl| sl.id).collect();
     let by_sections = every.is_none() && doc.sections.iter().any(|sec| !sec.slides.is_empty());
     if by_sections {
-        return doc.sections.iter().filter(|sec| !sec.slides.is_empty()).map(|sec| (sec.name.clone(), sec.slides.clone())).collect();
+        // Only the deck's own slides, in section order; slides no section names go first, in
+        // a part of their own, so every slide lands in some file.
+        let mut groups: Vec<(String, Vec<SlideId>)> = doc
+            .sections
+            .iter()
+            .map(|sec| (sec.name.clone(), sec.slides.iter().copied().filter(|id| ids.contains(id)).collect::<Vec<_>>()))
+            .filter(|(_, v)| !v.is_empty())
+            .collect();
+        let loose: Vec<SlideId> = ids.iter().copied().filter(|id| !doc.sections.iter().any(|sec| sec.slides.contains(id))).collect();
+        if !loose.is_empty() {
+            groups.insert(0, ("Default Section".into(), loose));
+        }
+        return groups;
     }
     let n = every.unwrap_or(10);
     ids.chunks(n).enumerate().map(|(k, chunk)| (format!("{}-{}", k * n + 1, k * n + chunk.len()), chunk.to_vec())).collect()
@@ -153,6 +169,25 @@ mod tests {
         assert_eq!(groups[0].0, "Mở đầu");
         assert_eq!(only(&d, &groups[1].1).slides.len(), ids.len() - 2);
         assert_eq!(safe(&groups[1].0), "Nội dung_ phần 1_2");
+    }
+
+    /// A slide no section names (a deck made elsewhere can have one) still lands in a file,
+    /// and a section naming a slide the deck no longer has makes no empty file.
+    #[test]
+    fn slides_outside_every_section_are_kept() {
+        let mut s = Session::with_new();
+        s.execute("file.new", &json!({"template": "vi.daotao"})).unwrap();
+        let mut d = (*s.active().unwrap().doc).clone();
+        let ids: Vec<SlideId> = d.slides.iter().map(|sl| sl.id).collect();
+        let gone = d.slides.pop().map(|sl| sl.id).unwrap();
+        d.sections = vec![
+            deckcraft_model::Section { name: "Giữa".into(), slides: ids[1..ids.len() - 2].to_vec() },
+            deckcraft_model::Section { name: "Đã xoá".into(), slides: vec![gone] },
+        ];
+        let groups = parts(&d, None);
+        let placed: usize = groups.iter().map(|(_, v)| v.len()).sum();
+        assert_eq!(placed, d.slides.len(), "every slide in some part: {groups:?}");
+        assert!(groups.iter().all(|(_, v)| !v.is_empty()), "{groups:?}");
     }
 
     #[test]
