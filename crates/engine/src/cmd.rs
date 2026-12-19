@@ -16,6 +16,7 @@ pub mod inspect;
 pub mod media;
 pub mod merge;
 pub mod nexus_merge;
+pub mod nexus_split;
 pub mod nexus_templates;
 pub mod nexus_vn_encoding;
 pub mod picture_style;
@@ -196,6 +197,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(nexus_vn_encoding::specs());
         v.extend(nexus_templates::specs());
         v.extend(nexus_merge::specs());
+        v.extend(nexus_split::specs());
         v
     })
 }
