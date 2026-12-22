@@ -11,7 +11,8 @@ use deckcraft_model::{Paragraph, Presentation, Shape, ShapeKind, Slide, TextBody
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, cmd, has_doc, str_param};
-use crate::nexus_vn_legacy::{Legacy, legacy_of_font, looks_unicode, to_unicode, unicode_font_for};
+use crate::nexus_vn_legacy::{Legacy, legacy_of_font, to_unicode, unicode_font_for};
+use crate::nexus_vn_reading::{Reading, Votes, reading};
 use crate::{Result, Selection, Session, Target};
 
 pub const ID: &str = "tools.vietnameseEncoding";
@@ -43,6 +44,8 @@ struct Plan {
     font: Option<String>,
     /// The legacy font it was in, if it was in one.
     from_font: Option<String>,
+    /// How the run's text reads.
+    read: Reading,
     /// The run already holds Unicode Vietnamese: leave it, count it as skipped.
     skip: bool,
 }
@@ -63,7 +66,7 @@ fn plan_for(font: &str, job: &Job) -> Option<Plan> {
         (None, None) => return None,
     };
     let to = job.chosen_font.clone().or_else(|| named.map(|_| unicode_font_for(font).to_string()));
-    Some(Plan { legacy, capitals, font: to, from_font: named.map(|_| font.to_string()), skip: false })
+    Some(Plan { legacy, capitals, font: to, from_font: named.map(|_| font.to_string()), read: Reading::Plain, skip: false })
 }
 
 /// The runs to convert on one slide, by where they are.
@@ -121,7 +124,8 @@ fn body_plans(
             if let Some(mut p) = plan(para, run) {
                 // Unicode typed over an old font (Unikey into `.VnTime`) already reads right:
                 // converting it again would garble it.
-                p.skip = looks_unicode(&run.text);
+                p.read = reading(&run.text, p.legacy);
+                p.skip = p.read == Reading::Unicode;
                 out.insert((at.0, at.1, pi, ri), p);
             }
         }
@@ -207,7 +211,7 @@ fn convert(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     // Plan on the document as it is, so a run that finds nothing leaves no undo step.
-    let all: Vec<(usize, HashMap<Key, Plan>)> = st
+    let mut all: Vec<(usize, HashMap<Key, Plan>)> = st
         .doc
         .slides
         .iter()
@@ -215,6 +219,13 @@ fn convert(s: &mut Session, p: &Value) -> Result<Value> {
         .filter(|(i, _)| picked.as_ref().is_none_or(|(at, _)| at == i))
         .map(|(i, slide)| (i, slide_plans(&st.doc, slide, &job, picked.as_ref().map(|(_, ids)| ids.as_slice()))))
         .collect();
+    // Text that could be either follows the rest of the deck in the same encoding's fonts; a given
+    // encoding is believed.
+    if job.forced.is_none() {
+        let mut votes = Votes::default();
+        all.iter().flat_map(|(_, plan)| plan.values()).for_each(|p| votes.add(p.legacy, p.read));
+        all.iter_mut().flat_map(|(_, plan)| plan.values_mut()).for_each(|p| p.skip = votes.keep(p.legacy, p.read));
+    }
     let skipped = all.iter().map(|(_, plan)| plan.values().filter(|p| p.skip).count()).sum::<usize>();
     let plans: Vec<(usize, HashMap<Key, Plan>)> = all.into_iter().filter(|(_, plan)| plan.values().any(|p| !p.skip)).collect();
     if plans.is_empty() {
@@ -263,7 +274,7 @@ pub fn has_legacy_text(p: &Presentation) -> bool {
         bodies_mut(&mut slide, &mut |at, body| {
             for (pi, para) in body.paragraphs.iter().enumerate() {
                 for (ri, run) in para.runs.iter().enumerate() {
-                    found |= plans.get(&(at.0, at.1, pi, ri)).is_some_and(|p| !p.skip) && !run.text.is_ascii();
+                    found |= plans.get(&(at.0, at.1, pi, ri)).is_some_and(|p| p.read == Reading::Legacy) && !run.text.is_ascii();
                 }
             }
         });

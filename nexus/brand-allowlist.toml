@@ -27,8 +27,8 @@ reason = "Chú thích TOML (Cargo bỏ qua), không hiện cho người dùng"
 
 [[allow]]
 path = "{Cargo.toml,Cargo.lock}"
-pattern = 'github\.com/storytold/(egui|winit)\.git'
-reason = "Nguồn build: upstream vá egui 0.37/winit bằng fork git của họ ([patch.crates-io], ghim rev trong Cargo.lock), như craft-libs; không chạy lúc dùng, người dùng không thấy"
+pattern = 'github\.com/storytold/(egui|winit|vectorcraft)\.git'
+reason = "Nguồn build: upstream vá egui 0.37/winit bằng fork git của họ, và lấy crate hình học của vectorcraft cho SVG ([patch.crates-io], ghim rev trong Cargo.lock), như craft-libs; không chạy lúc dùng, người dùng không thấy"
 
 [[allow]]
 path = "{crates/engine/src/tests.rs,crates/render/src/tests.rs}"
