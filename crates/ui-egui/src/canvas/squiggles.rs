@@ -151,7 +151,8 @@ fn worker(rx: Receiver<Job>, tx: Sender<Done>) {
     }
 }
 
-fn default_lang(st: &DocState) -> String {
+/// The language text is checked in where it names none: the first the slides name, else the deck's.
+pub(crate) fn default_lang(st: &DocState) -> String {
     for sl in &st.doc.slides {
         let mut found = None;
         deckcraft_model::walk(&sl.shapes, &mut |sh, _| {

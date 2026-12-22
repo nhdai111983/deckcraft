@@ -55,6 +55,9 @@ pub fn entries() -> &'static [(&'static str, &'static str)] {
 }
 
 const ENTRIES: &[(&str, &str)] = &[
+    // ---- Section › Add Section, in a deck in Vietnamese
+    ("Untitled Section", "Phần chưa đặt tên"),
+    ("Default Section", "Phần mặc định"),
     // ---- Starter: Briefing
     ("Briefing", "Giao ban"),
     (

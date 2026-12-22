@@ -73,7 +73,7 @@ fn parts(doc: &Presentation, every: Option<usize>) -> Vec<(String, Vec<SlideId>)
             .collect();
         let loose: Vec<SlideId> = ids.iter().copied().filter(|id| !doc.sections.iter().any(|sec| sec.slides.contains(id))).collect();
         if !loose.is_empty() {
-            groups.insert(0, ("Default Section".into(), loose));
+            groups.insert(0, (crate::nexus_vi::text(doc.default_lang(), "Default Section").into(), loose));
         }
         return groups;
     }

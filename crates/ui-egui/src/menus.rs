@@ -119,11 +119,12 @@ fn palette_items(session: &deckcraft_engine::Session, q: &str) -> Vec<(String, S
     palette_items_in(session, q, crate::i18n::Language::En)
 }
 
-/// [`palette_items`] for an interface in `language`: a query matches the English label, the
-/// shown (translated) one or the id. The labels returned stay English; the palette shows them
+/// [`palette_items`] for an interface in `language`: a query matches the shown (translated)
+/// label, with or without its marks, the English one or the id (`nexus_search`). The labels returned stay English; the palette shows them
 /// translated.
 fn palette_items_in(session: &deckcraft_engine::Session, q: &str, language: crate::i18n::Language) -> Vec<(String, String, Option<&'static str>)> {
-    let shown = |label: &str| language.tr(label).to_lowercase();
+    // NexusOffice: by the name shown, closest first.
+    let rank = |id: &str, label: &str| crate::nexus_search::rank(q, &language.tr(label), &[label, id]);
     let mut items: Vec<(String, String, Option<&'static str>)> = session
         .commands()
         .into_iter()
@@ -131,9 +132,11 @@ fn palette_items_in(session: &deckcraft_engine::Session, q: &str, language: crat
         .filter(|c| c.enabled && !crate::UI_COMMANDS.iter().any(|u| u.1 == c.label) && !deckcraft_engine::cmd::needs_arguments(c.params))
         .map(|c| (c.id.to_string(), c.label.to_string(), c.shortcut))
         .chain(crate::UI_COMMANDS.iter().filter(|c| !deckcraft_engine::cmd::needs_arguments(c.3)).map(|c| (c.0.to_string(), c.1.to_string(), c.2)))
-        .filter(|(id, label, _)| q.is_empty() || label.to_lowercase().contains(q) || shown(label).contains(q) || id.to_lowercase().contains(q))
+        .filter(|(id, label, _)| rank(id, label).is_some())
         .collect();
-    items.sort_by_key(|(_, l, _)| !(l.to_lowercase().starts_with(q) || shown(l).starts_with(q)));
+    if !q.trim().is_empty() {
+        items.sort_by_cached_key(|(id, label, _)| rank(id, label));
+    }
     items.truncate(60);
     items
 }
@@ -340,7 +343,17 @@ pub fn menu_tree() -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
 
 #[cfg(test)]
 mod tests {
-    use super::palette_items;
+    use super::{palette_items, palette_items_in};
+
+    /// The palette lists a command under the name it shows in Vietnamese, typed without marks too.
+    #[test]
+    fn palette_finds_commands_by_their_vietnamese_names() {
+        let session = deckcraft_engine::Session::with_new();
+        for query in ["trang chiếu mới", "trang chieu moi"] {
+            let items = palette_items_in(&session, query, crate::i18n::Language::Vi);
+            assert_eq!(items.first().map(|(id, ..)| id.as_str()), Some("slide.new"), "{query}: {items:?}");
+        }
+    }
 
     /// #79: the palette listed two "Export…" entries and the first (`file.export`) failed with "missing `path`".
     #[test]
