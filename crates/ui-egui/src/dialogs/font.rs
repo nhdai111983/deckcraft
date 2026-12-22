@@ -156,7 +156,10 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
                     }
                 }
             });
-        combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Spacing"));
+        combo.response.widget_info({
+            let said = crate::i18n::tl(ui, "Spacing").to_string();
+            move || egui::WidgetInfo::labeled(egui::Role::ComboBox, true, said.as_str())
+        });
         let _ = edited;
         if let Some(v) = picked {
             d.fields.insert("spacing".into(), v);

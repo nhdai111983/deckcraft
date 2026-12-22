@@ -197,7 +197,7 @@ fn menu_bar(app: &mut SlideApp, ui: &mut Ui) {
     ui.horizontal_centered(|ui| {
         ui.spacing_mut().item_spacing = vec2(1.0, 0.0);
         // File opens the File page (Backstage), as the ribbon's File tab does.
-        if menu_title(ui, "File", false).on_hover_text("File (Alt+F)").clicked() {
+        if menu_title(ui, "File", false).on_hover_text(crate::i18n::tl(ui, "File (Alt+F)")).clicked() {
             app.open_backstage(crate::backstage::Page::Home);
         }
         let (tabs, contextual) = tab_names(app);
@@ -401,7 +401,7 @@ fn item(app: &mut SlideApp, ui: &mut Ui, id: &'static str) {
             ui.add_enabled_ui(on, |ui| {
                 ui.menu_button(label, |ui| {
                     for (name, p) in list {
-                        if ui.button(name).clicked() {
+                        if ui.button(crate::i18n::tl(ui, &name)).clicked() {
                             let _ = app.run(id, p);
                             ui.close();
                         }
@@ -520,7 +520,7 @@ pub fn args_window(app: &mut SlideApp, ctx: &egui::Context) {
         .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .open(&mut open)
         .show(ctx, |ui| {
-            ui.label(egui::RichText::new(format!("Values for {}", form.id)).color(t.text_dim));
+            ui.label(egui::RichText::new(crate::i18n::tl(ui, "Fill in what this command needs:")).color(t.text_dim));
             ui.add_space(4.0);
             egui::Grid::new("nexus_command_form_grid").num_columns(2).spacing(vec2(8.0, 6.0)).show(ui, |ui| {
                 for (name, value, about, required) in form.fields.iter_mut() {
@@ -534,12 +534,18 @@ pub fn args_window(app: &mut SlideApp, ctx: &egui::Context) {
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(egui::RichText::new("Run").color(t.accent_text)).fill(t.accent).min_size(vec2(72.0, 24.0))).clicked()
+                if ui
+                    .add(
+                        egui::Button::new(egui::RichText::new(crate::i18n::tl(ui, "Run")).color(t.accent_text))
+                            .fill(t.accent)
+                            .min_size(vec2(72.0, 24.0)),
+                    )
+                    .clicked()
                     || ui.input(|i| i.key_pressed(egui::Key::Enter))
                 {
                     run = true;
                 }
-                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.button(crate::i18n::tl(ui, "Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     done = true;
                 }
             });
@@ -703,8 +709,11 @@ fn tools(app: &mut SlideApp, ui: &mut Ui) {
             ui.painter().rect_filled(rect, 4.0, t.hover);
         }
         crate::icons::paint(ui.painter(), rect.shrink(4.0), Icon::More, t.text, false);
-        more.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "More tools"));
-        let more = more.on_hover_text("More tools");
+        more.widget_info({
+            let said = crate::i18n::tl(ui, "More tools").to_string();
+            move || egui::WidgetInfo::labeled(egui::Role::Button, true, said.as_str())
+        });
+        let more = more.on_hover_text(crate::i18n::tl(ui, "More tools"));
         egui::Popup::menu(&more).show(|ui| {
             ui.set_min_width(200.0);
             for (n, c) in Cluster::ALL.iter().enumerate().skip(shown) {
@@ -737,6 +746,9 @@ fn divider(ui: &mut Ui) {
 /// Gives a tool its plain name for screen readers and tests (the tooltip also has the shortcut).
 fn named(resp: egui::Response, name: &str, selected: Option<bool>) -> egui::Response {
     let enabled = resp.enabled();
+    // The accessible name in the interface's language, as the button's tooltip.
+    let name = crate::i18n::tr(&resp.ctx, name).into_owned();
+    let name = name.as_str();
     resp.widget_info(|| match selected {
         Some(on) => egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, on, name),
         None => egui::WidgetInfo::labeled(egui::Role::Button, enabled, name),
@@ -783,7 +795,7 @@ fn draw(app: &mut SlideApp, ui: &mut Ui, c: Cluster, st: &Value) {
                         ("Paste Special…", "app.pasteSpecial"),
                         ("Paste Formatting", "format.painterApply"),
                     ] {
-                        if ui.button(label).clicked() {
+                        if ui.button(crate::i18n::tl(ui, label)).clicked() {
                             let _ = app.run(id, json!({}));
                         }
                     }
@@ -854,34 +866,34 @@ fn draw(app: &mut SlideApp, ui: &mut Ui, c: Cluster, st: &Value) {
             ui.add_space(2.0);
             let en = ribbon::enabled(app, "format.bullets");
             let (m, a) = small_button_ex(ui, Icon::Bullets, "", en, b("bullets"), true);
-            if named(m, "Bullets", Some(b("bullets"))).on_hover_text("Bullets").clicked() {
+            if named(m, "Bullets", Some(b("bullets"))).on_hover_text(crate::i18n::tl(ui, "Bullets")).clicked() {
                 let _ = app.run("format.bullets", json!({}));
             }
             if let Some(a) = a {
                 let a = named(a, "Bullet styles", None);
                 egui::Popup::menu(&a).show(|ui| {
-                    if ui.button("None").clicked() {
+                    if ui.button(crate::i18n::tl(ui, "None")).clicked() {
                         let _ = app.run("format.bullets", json!({"on": false}));
                     }
                     for ch in ["•", "○", "■", "□", "◆", "➢", "✓", "–", "★"] {
-                        if ui.button(egui::RichText::new(format!("{ch}  Bullet")).size(14.0)).clicked() {
+                        if ui.button(egui::RichText::new(format!("{ch}  {}", crate::i18n::tl(ui, "Bullet"))).size(14.0)).clicked() {
                             let _ = app.run("format.bullets", json!({"on": true, "char": ch}));
                         }
                     }
                     ui.separator();
-                    if ui.button("Bullets and Numbering…").clicked() {
+                    if ui.button(crate::i18n::tl(ui, "Bullets and Numbering…")).clicked() {
                         let _ = app.run("app.dialog", json!({"id": "bullets"}));
                     }
                 });
             }
             let (m, a) = small_button_ex(ui, Icon::Numbering, "", en, b("numbering"), true);
-            if named(m, "Numbering", Some(b("numbering"))).on_hover_text("Numbering").clicked() {
+            if named(m, "Numbering", Some(b("numbering"))).on_hover_text(crate::i18n::tl(ui, "Numbering")).clicked() {
                 let _ = app.run("format.numbering", json!({}));
             }
             if let Some(a) = a {
                 let a = named(a, "Numbering styles", None);
                 egui::Popup::menu(&a).show(|ui| {
-                    if ui.button("None").clicked() {
+                    if ui.button(crate::i18n::tl(ui, "None")).clicked() {
                         let _ = app.run("format.numbering", json!({"on": false}));
                     }
                     for (label, sch) in [
@@ -891,7 +903,7 @@ fn draw(app: &mut SlideApp, ui: &mut Ui, c: Cluster, st: &Value) {
                         ("A. B. C.", "alphaUcPeriod"),
                         ("a) b) c)", "alphaLcParenR"),
                     ] {
-                        if ui.button(label).clicked() {
+                        if ui.button(crate::i18n::tl(ui, label)).clicked() {
                             let _ = app.run("format.numbering", json!({"on": true, "scheme": sch}));
                         }
                     }
@@ -915,7 +927,7 @@ fn draw(app: &mut SlideApp, ui: &mut Ui, c: Cluster, st: &Value) {
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Insert Table…").clicked() {
+                if ui.button(crate::i18n::tl(ui, "Insert Table…")).clicked() {
                     let _ = app.run("app.dialog", json!({"id": "table"}));
                     ui.close();
                 }

@@ -10,7 +10,7 @@ use super::{
 /// Shape Format ▸ Text Effects ▸ Transform: No Transform, Follow Path, then the other presets.
 fn transform_gallery(app: &mut SlideApp, ui: &mut Ui) {
     let current = selected_warp(app);
-    ui.label(egui::RichText::new("Transform").font(theme::bold(12.0)));
+    ui.label(egui::RichText::new(crate::i18n::tl(ui, "Transform")).font(theme::bold(12.0)));
     ui.label(crate::i18n::tr(ui.ctx(), "Follow Path"));
     let mut picked = false;
     ui.horizontal_wrapped(|ui| {
@@ -133,10 +133,10 @@ pub(super) fn shape_format(app: &mut SlideApp, ui: &mut Ui) {
             smooth_corners_row(app, ui);
         });
         let can_merge = enabled(app, "shape.merge");
-        let r = big_button(ui, Icon::MergeShapes, "Merge\nShapes", can_merge).on_hover_text("Merge Shapes");
+        let r = big_button(ui, Icon::MergeShapes, "Merge\nShapes", can_merge).on_hover_text(crate::i18n::tl(ui, "Merge Shapes"));
         egui::Popup::menu(&r).show(|ui| {
             for (op, label) in deckcraft_engine::cmd::merge::OPS {
-                if ui.button(label).clicked() {
+                if ui.button(crate::i18n::tl(ui, label)).clicked() {
                     run(app, "shape.merge", json!({"op": op}));
                     ui.close();
                 }
@@ -261,7 +261,7 @@ fn smooth_corners_row(app: &mut SlideApp, ui: &mut egui::Ui) {
         let resp = ui
             .add_enabled(usable, crate::i18n::units::slider(ui, egui::Slider::new(&mut pct, 0.0..=100.0).suffix("%").integer()))
             .labelled_by(label.id);
-        let resp = if usable { resp } else { resp.on_disabled_hover_text("For rectangles and rounded rectangles") };
+        let resp = if usable { resp } else { resp.on_disabled_hover_text(crate::i18n::tl(ui, "For rectangles and rounded rectangles")) };
         if resp.changed() {
             state.1 = pct;
             ui.data_mut(|d| d.insert_temp(key, state));

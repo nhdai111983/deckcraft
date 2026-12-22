@@ -583,7 +583,10 @@ pub fn control_bar(ui: &mut Ui, rect: Rect, status: Option<&VoiceStatus>, clip: 
         painter.circle_filled(pos2(done.max.x, track.center().y), 5.0, white);
         let hit = track.expand2(vec2(4.0, 8.0));
         let resp = ui.interact(hit, ui.scope_id().with("media_bar_track"), Sense::click_and_drag());
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Unknown, true, "Media position"));
+        resp.widget_info({
+            let said = crate::i18n::tl(ui, "Media position").to_string();
+            move || egui::WidgetInfo::labeled(egui::Role::Unknown, true, said.as_str())
+        });
         if (resp.clicked() || resp.dragged())
             && duration > 0.0
             && let Some(p) = resp.interact_pointer_pos()

@@ -10,7 +10,7 @@ use super::{
 fn clipboard_group(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let (main, arrow) = big_button_ex(ui, Icon::Paste, "Paste", enabled(app, "edit.paste"), true, false);
-        if main.on_hover_text("Paste (⌘V)").clicked() {
+        if main.on_hover_text(crate::i18n::tl(ui, "Paste (⌘V)")).clicked() {
             run(app, "edit.paste", json!({}));
         }
         if let Some(a) = arrow {
@@ -36,7 +36,7 @@ fn clipboard_group(app: &mut SlideApp, ui: &mut Ui) {
             let en = enabled(app, "format.painter");
             let r = small_button(ui, Icon::FormatPainter, "Format", en, on);
             widgets::mark_toggle(&r, "Format", en, on);
-            let r = r.on_hover_text("Format Painter (double-click to keep it on)");
+            let r = r.on_hover_text(crate::i18n::tl(ui, "Format Painter (double-click to keep it on)"));
             if r.double_clicked() {
                 run(app, "format.painter", json!({"sticky": true}));
             } else if r.clicked() {
@@ -140,7 +140,7 @@ pub(crate) fn layout_menu(app: &mut SlideApp, ui: &mut Ui, cmd: &str) {
 fn slides_group(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let (main, arrow) = big_button_ex(ui, Icon::NewSlide, "New\nSlide", enabled(app, "slide.new"), true, false);
-        if main.on_hover_text("New Slide (⇧⌘N)").clicked() {
+        if main.on_hover_text(crate::i18n::tl(ui, "New Slide (⇧⌘N)")).clicked() {
             run(app, "slide.new", json!({}));
         }
         if let Some(a) = arrow {
@@ -176,7 +176,7 @@ fn new_slide_menu(app: &mut SlideApp, ui: &mut Ui) {
         if r.clicked() {
             run(app, "app.reuseSlidesDialog", json!({"keepFormatting": keep}));
         }
-        r.on_disabled_hover_text("Choosing a presentation to reuse needs the desktop app");
+        r.on_disabled_hover_text(crate::i18n::tl(ui, "Choosing a presentation to reuse needs the desktop app"));
     }
 }
 
@@ -261,7 +261,7 @@ fn font_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 let r = icon_toggle(ui, Icon::CharSpacing, "Character Spacing", en, false);
                 egui::Popup::menu(&r).show(|ui| {
                     for (label, pt) in [("Very Tight", -3.0), ("Tight", -1.5), ("Normal", 0.0), ("Loose", 3.0), ("Very Loose", 6.0)] {
-                        if ui.button(label).clicked() {
+                        if ui.button(crate::i18n::tl(ui, label)).clicked() {
                             run(app, "format.spacing", json!({"pt": pt}));
                         }
                     }
@@ -275,7 +275,7 @@ fn font_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                         ("Capitalize Each Word", "title"),
                         ("tOGGLE cASE", "toggle"),
                     ] {
-                        if ui.button(label).clicked() {
+                        if ui.button(crate::i18n::tl(ui, label)).clicked() {
                             run(app, "format.case", json!({"mode": mode}));
                         }
                     }
@@ -301,7 +301,7 @@ fn font_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 });
                 if ui
                     .add_enabled(en, egui::Button::new(crate::i18n::tr(ui.ctx(), "Font…")).min_size(vec2(52.0, 22.0)))
-                    .on_hover_text("Font")
+                    .on_hover_text(crate::i18n::tl(ui, "Font"))
                     .clicked()
                 {
                     run(app, "format.fontDialog", json!({}));
@@ -321,7 +321,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 let b = |k: &str| st.get(k).and_then(Value::as_bool).unwrap_or(false);
                 let (m, a) = small_button_named(ui, Icon::Bullets, "", "Bullets", en, b("bullets"), true);
                 widgets::mark_toggle(&m, "Bullets", en, b("bullets"));
-                if m.on_hover_text("Bullets").clicked() {
+                if m.on_hover_text(crate::i18n::tl(ui, "Bullets")).clicked() {
                     run(app, "format.bullets", json!({}));
                 }
                 if let Some(a) = a {
@@ -330,7 +330,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                             run(app, "format.bullets", json!({"on": false}));
                         }
                         for ch in ["•", "○", "■", "□", "◆", "➢", "✓", "–", "★"] {
-                            if ui.button(egui::RichText::new(format!("{ch}  Bullet")).size(14.0)).clicked() {
+                            if ui.button(egui::RichText::new(format!("{ch}  {}", crate::i18n::tl(ui, "Bullet"))).size(14.0)).clicked() {
                                 run(app, "format.bullets", json!({"on": true, "char": ch}));
                             }
                         }
@@ -344,7 +344,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 }
                 let (m, a) = small_button_named(ui, Icon::Numbering, "", "Numbering", en, b("numbering"), true);
                 widgets::mark_toggle(&m, "Numbering", en, b("numbering"));
-                if m.on_hover_text("Numbering").clicked() {
+                if m.on_hover_text(crate::i18n::tl(ui, "Numbering")).clicked() {
                     run(app, "format.numbering", json!({}));
                 }
                 if let Some(a) = a {
@@ -361,7 +361,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                             ("a) b) c)", "alphaLcParenR"),
                             ("a. b. c.", "alphaLcPeriod"),
                         ] {
-                            if ui.button(label).clicked() {
+                            if ui.button(crate::i18n::tl(ui, label)).clicked() {
                                 run(app, "format.numbering", json!({"on": true, "scheme": sch}));
                             }
                         }
@@ -392,11 +392,14 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 let r = icon_toggle(ui, Icon::Columns, "Columns", en, false);
                 egui::Popup::menu(&r).show(|ui| {
                     for n in 1..=3 {
-                        if ui.button(format!("{n} Column{}", if n > 1 { "s" } else { "" })).clicked() {
+                        if ui
+                            .button(crate::i18n::current(ui.ctx()).fill(if n > 1 { "{n} Columns" } else { "{n} Column" }, &[("n", &n.to_string())]))
+                            .clicked()
+                        {
                             run(app, "format.columns", json!({"count": n, "spacing": 18}));
                         }
                     }
-                    if ui.button("More Columns…").clicked() {
+                    if ui.button(crate::i18n::tl(ui, "More Columns…")).clicked() {
                         run(app, "format.columns", json!({}));
                     }
                 });
@@ -434,7 +437,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 egui::Popup::menu(&r).show(|ui| smartart_gallery(app, ui, "smartArt.fromText", json!({}), "", ("", ""), None));
                 if ui
                     .add_enabled(en, egui::Button::new(crate::i18n::tr(ui.ctx(), "Paragraph…")).min_size(vec2(88.0, 22.0)))
-                    .on_hover_text("Paragraph")
+                    .on_hover_text(crate::i18n::tl(ui, "Paragraph"))
                     .clicked()
                 {
                     run(app, "format.paragraphDialog", json!({}));
@@ -448,7 +451,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
 fn drawing_group(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let en = enabled(app, "shape.insert");
-        let r = big_button(ui, Icon::Shapes, "Shapes", en).on_hover_text("Shapes");
+        let r = big_button(ui, Icon::Shapes, "Shapes", en).on_hover_text(crate::i18n::tl(ui, "Shapes"));
         egui::Popup::menu(&r).show(|ui| {
             if let Some(p) = shapes_gallery(ui) {
                 app.session.set_tool(deckcraft_engine::ToolKind::Shape { preset: p.to_string() });

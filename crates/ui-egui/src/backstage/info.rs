@@ -184,7 +184,10 @@ pub(super) fn save_as(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage, out: 
                 }
             })
             .response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Save as type"));
+            .widget_info({
+                let said = crate::i18n::tl(ui, "Save as type").to_string();
+                move || egui::WidgetInfo::labeled(egui::Role::ComboBox, true, said.as_str())
+            });
         // A page that keeps the files (`host_save`) or a host's dialogs save; plain web downloads.
         let web = !app.has_file_system() && app.services.host_save.is_none();
         let label = crate::i18n::tr(ui.ctx(), if web { "Download" } else { "Save" }).into_owned();
@@ -267,7 +270,10 @@ pub(super) fn about(app: &mut SlideApp, ui: &mut Ui) {
                     }
                 })
                 .response
-                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Appearance"));
+                .widget_info({
+                    let said = crate::i18n::tl(ui, "Appearance").to_string();
+                    move || egui::WidgetInfo::labeled(egui::Role::ComboBox, true, said.as_str())
+                });
             ui.add_space(16.0);
             // NexusOffice: the interface language.
             heading(ui, "Interface language");

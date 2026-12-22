@@ -13,7 +13,7 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
         let r = big_button(ui, Icon::RemoveBackground, "Remove\nBackground", enabled(app, "picture.removeBackground"));
         egui::Popup::menu(&r).show(|ui| {
             for (label, tol) in [("Remove Background", 20.0), ("Remove More (looser)", 35.0), ("Remove Less (tighter)", 10.0)] {
-                if ui.button(label).clicked() {
+                if ui.button(crate::i18n::tl(ui, label)).clicked() {
                     run(app, "picture.removeBackground", json!({"tolerance": tol}));
                 }
             }
@@ -21,13 +21,13 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
         let r = big_button(ui, Icon::Corrections, "Corrections", true);
         egui::Popup::menu(&r).show(|ui| {
             for b in [-0.4, -0.2, 0.0, 0.2, 0.4] {
-                if ui.button(format!("Brightness {:+}%", (b * 100.0) as i32)).clicked() {
+                if ui.button(crate::i18n::current(ui.ctx()).fill("Brightness {n}%", &[("n", &format!("{:+}", (b * 100.0) as i32))])).clicked() {
                     run(app, "picture.adjust", json!({"brightness": b}));
                 }
             }
             ui.separator();
             for c in [-0.4, -0.2, 0.0, 0.2, 0.4] {
-                if ui.button(format!("Contrast {:+}%", (c * 100.0) as i32)).clicked() {
+                if ui.button(crate::i18n::current(ui.ctx()).fill("Contrast {n}%", &[("n", &format!("{:+}", (c * 100.0) as i32))])).clicked() {
                     run(app, "picture.adjust", json!({"contrast": c}));
                 }
             }
@@ -35,7 +35,7 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
         let r = big_button(ui, Icon::ColorAdjust, "Color", true);
         egui::Popup::menu(&r).show(|ui| {
             for s in [0.0, 0.33, 0.66, 1.0, 1.5, 2.0, 3.0] {
-                if ui.button(format!("Saturation {}%", (s * 100.0) as i32)).clicked() {
+                if ui.button(crate::i18n::current(ui.ctx()).fill("Saturation {n}%", &[("n", &((s * 100.0) as i32).to_string())])).clicked() {
                     run(app, "picture.adjust", json!({"saturation": s}));
                 }
             }
@@ -77,7 +77,7 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
                 run(app, "picture.artisticEffect", json!({"effect": "none"}));
             }
             for (e, l) in deckcraft_engine::cmd::artistic::EFFECTS {
-                if ui.button(*l).clicked() {
+                if ui.button(crate::i18n::tl(ui, l)).clicked() {
                     run(app, "picture.artisticEffect", json!({"effect": e}));
                 }
             }
@@ -118,7 +118,10 @@ pub(super) fn picture_format(app: &mut SlideApp, ui: &mut Ui) {
         let mut picked = tiles(ui, inline_styles(ui));
         // Every style, in rows, behind the gallery's arrow (PowerPoint's More).
         let more = widgets::drop_button(ui, "", vec2(14.0, 52.0), true);
-        more.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "More Picture Styles"));
+        more.widget_info({
+            let said = crate::i18n::tl(ui, "More Picture Styles").to_string();
+            move || egui::WidgetInfo::labeled(egui::Role::Button, true, said.as_str())
+        });
         // Six to a row: the 24 styles in four rows.
         egui::Popup::menu(&more).width(6.0 * (STYLE_TILE.x + 2.0) + 16.0).show(|ui| {
             ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
@@ -315,18 +318,18 @@ fn paint_recolor(p: &egui::Painter, r: Rect, id: &str, sc: &deckcraft_color::Col
 fn compress_menu(app: &mut SlideApp, ui: &mut Ui) {
     let id = egui::Id::unique("compress_pictures_opts");
     let (mut ppi, mut only_selected, mut delete_cropped): (u32, bool, bool) = ui.data_mut(|d| d.get_temp(id).unwrap_or((220, true, true)));
-    ui.label(egui::RichText::new("Compression options").strong());
+    ui.label(egui::RichText::new(crate::i18n::tl(ui, "Compression options")).strong());
     ui.check_box(&mut only_selected, crate::i18n::tr(ui.ctx(), "Apply only to this picture"));
     ui.check_box(&mut delete_cropped, crate::i18n::tr(ui.ctx(), "Delete cropped areas of pictures"));
     ui.separator();
-    ui.label(egui::RichText::new("Resolution").strong());
+    ui.label(egui::RichText::new(crate::i18n::tl(ui, "Resolution")).strong());
     for (v, label) in [
         (330, "HD (330 ppi): good quality for high-definition displays"),
         (220, "Print (220 ppi): excellent quality on most printers and screens"),
         (150, "Web (150 ppi): good for web pages and projectors"),
         (96, "E-mail (96 ppi): minimise document size for sharing"),
     ] {
-        ui.radio_choice(&mut ppi, v, label);
+        ui.radio_choice(&mut ppi, v, crate::i18n::tl(ui, label));
     }
     ui.data_mut(|d| d.insert_temp(id, (ppi, only_selected, delete_cropped)));
     ui.separator();
@@ -336,8 +339,11 @@ fn compress_menu(app: &mut SlideApp, ui: &mut Ui) {
             Ok(r) => {
                 let kb = |v: &Value| v.as_u64().unwrap_or(0) / 1024;
                 let msg = match r["pictures"].as_u64().unwrap_or(0) {
-                    0 => "Pictures are already at or below that resolution".to_string(),
-                    n => format!("Compressed {n} picture(s): {} KB → {} KB", kb(&r["before"]), kb(&r["after"])),
+                    0 => app.ui.language.tr("Pictures are already at or below that resolution").into_owned(),
+                    n => app.ui.language.fill(
+                        "Compressed {n} picture(s): {before} KB → {after} KB",
+                        &[("n", &n.to_string()), ("before", &kb(&r["before"]).to_string()), ("after", &kb(&r["after"]).to_string())],
+                    ),
                 };
                 app.set_status(msg);
             }

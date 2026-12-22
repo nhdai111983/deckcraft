@@ -33,10 +33,13 @@ fn theme_color_row(ui: &mut Ui, d: &mut Dialog, slot: SchemeSlot) {
             crate::nexus_dialog::line(&mut v).desired_width(84.0).min_size(vec2(84.0, crate::nexus_dialog::FIELD_H)).id_salt(("theme-hex", key)),
         );
         let shown = v.clone();
-        resp.widget_info(move || {
-            let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("{name} hex"));
-            info.current_text_value = Some(shown.clone());
-            info
+        resp.widget_info({
+            let said = crate::i18n::current(ui.ctx()).fill("{name} hex", &[("name", &name)]);
+            move || {
+                let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, true, said.as_str());
+                info.current_text_value = Some(shown.clone());
+                info
+            }
         });
     });
     d.fields.insert(key.into(), v);
