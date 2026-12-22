@@ -62,8 +62,15 @@ fn unit_symbol(ui: &Ui) -> &'static str {
 }
 
 /// The two label columns of the dialog.
-const COL: f32 = 120.0;
-const COL_2: f32 = 120.0;
+const COL: f32 = 136.0;
+const COL_2: f32 = 128.0;
+
+/// Moves to the second label column: past the widest control of the first (a 140 px list).
+fn second_column(ui: &mut Ui) {
+    let at = ui.max_rect().left() + COL + 140.0 + 24.0;
+    let here = ui.cursor().left();
+    ui.add_space((at - here).max(0.0));
+}
 
 fn line_preset_label(kind: &str, value: &str) -> &'static str {
     if kind == "exactly" {
@@ -80,7 +87,7 @@ fn line_preset_label(kind: &str, value: &str) -> &'static str {
 
 /// Home › Paragraph launcher. One OK applies alignment, indentation and spacing together.
 pub(super) fn paragraph_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
-    ui.set_min_width(460.0);
+    ui.set_min_width(520.0);
     seed_paragraph_fields(d);
     ui.horizontal(|ui| {
         ui.label_cell(COL, tl(ui, "Alignment"));
@@ -104,14 +111,14 @@ pub(super) fn paragraph_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
     ui.horizontal(|ui| {
         let _ = labeled_text(ui, d, "Before text", "before", (COL, 64.0));
         ui.label(unit_symbol(ui));
-        ui.add_space(12.0);
+        second_column(ui);
         let _ = labeled_text(ui, d, "After text", "after", (COL_2, 64.0));
         ui.label(unit_symbol(ui));
     });
     ui.horizontal(|ui| {
         ui.label_cell(COL, tl(ui, "Special"));
         choice(ui, d, "paragraph_special", "Special", "special", &[("none", "None"), ("first", "First line"), ("hanging", "Hanging")]);
-        ui.add_space(8.0);
+        second_column(ui);
         let _ = labeled_text(ui, d, "By", "by", (COL_2, 64.0));
         ui.label(unit_symbol(ui));
     });
@@ -119,7 +126,7 @@ pub(super) fn paragraph_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
     ui.horizontal(|ui| {
         let _ = labeled_text(ui, d, "Spacing before", "spaceBefore", (COL, 64.0));
         ui.label("pt");
-        ui.add_space(12.0);
+        second_column(ui);
         let _ = labeled_text(ui, d, "Spacing after", "spaceAfter", (COL_2, 64.0));
         ui.label("pt");
     });
@@ -149,7 +156,7 @@ pub(super) fn paragraph_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
                 }
             });
         let _ = combo.response.labelled_by(field.id);
-        ui.add_space(8.0);
+        second_column(ui);
         let _ = labeled_text(ui, d, "At", "lineValue", (COL_2, 64.0));
     });
     if let Some((kind, value)) = picked {

@@ -955,7 +955,7 @@ pub fn accent_row(app: &mut SlideApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        ui.label_cell(crate::nexus_dialog::LABEL_W + 4.0, crate::i18n::tl(ui, "Accent color"));
+        ui.label_cell(crate::nexus_dialog::LABEL_W - 4.0, crate::i18n::tl(ui, "Accent color"));
         if ui.selectable_label(current.is_none(), crate::i18n::tl(ui, "App color")).clicked() {
             let _ = app.run("ui.accent", json!({"value": null}));
         }

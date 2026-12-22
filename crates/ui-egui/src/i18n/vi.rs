@@ -1489,6 +1489,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("JPEG images (all slides)", "Ảnh JPEG (tất cả trang chiếu)"),
     ("PowerPoint Presentation (.pptx)", "Bản trình chiếu PowerPoint (.pptx)"),
     ("Outline (.txt)", "Dàn ý (.txt)"),
+    ("Outline/RTF (.rtf)", "Dàn ý/RTF (.rtf)"),
     ("Animated GIF (.gif)", "Ảnh động GIF (.gif)"),
     ("Print layout:", "Bố cục in:"),
     ("Size:", "Kích thước:"),

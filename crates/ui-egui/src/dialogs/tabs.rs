@@ -58,7 +58,7 @@ pub(super) fn tabs_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
             ui.label(tl_in(ui, "tab", k, l));
             let at = at_text(*pos);
             let tip = crate::i18n::current(ui.ctx()).fill("Clear the tab at {pos}", &[("pos", &at)]);
-            if ui.small_button(tl(ui, "Clear")).on_hover_text(tip).clicked() {
+            if ui.button(tl(ui, "Clear")).on_hover_text(tip).clicked() {
                 remove = Some(i);
             }
             ui.end_row();

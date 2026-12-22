@@ -414,6 +414,15 @@ fn galleries_show_no_english_in_vietnamese() {
     };
     assert!(texts(&doc).iter().any(|t| t.contains("Click to edit")), "the presentation keeps its own text");
     assert!(!texts(&vi).iter().any(|t| t.contains("Click to edit")), "{:?}", texts(&vi));
+    // The picture is drawn from the Vietnamese text (the master's own: the built-in layouts hold
+    // none, an imported file's do).
+    let draw = |d: &deckcraft_model::Presentation| {
+        let opts = deckcraft_render::RenderOpts { scale: 0.5, edit: true, ..Default::default() };
+        deckcraft_render::render_layout(d, 0, None, &opts).pixels
+    };
+    let vietnamese = draw(&vi);
+    assert!(vietnamese.chunks_exact(4).any(|p| p != &vietnamese[..4]), "a blank picture");
+    assert!(draw(&doc) != vietnamese, "the picture kept the English text");
 }
 
 /// Share's icon is drawn in the button's text colour alone: its blue dots didn't read on the accent.
@@ -470,4 +479,16 @@ fn the_slide_show_controls_stay_inside_their_background() {
     h.state_mut().start_show(0, true);
     h.run_steps(3);
     assert!(!h.state().is_presenting(), "Reading View stays in the window");
+}
+
+/// Paragraph: the second column of fields starts at one edge, whatever stands before it.
+#[test]
+fn the_paragraph_dialog_has_two_columns() {
+    let h = dialog_with("paragraph", &[]);
+    let window = dialog_rect(&h, "paragraph");
+    let mut lefts: Vec<f32> =
+        h.query_all_by_role(egui::accesskit::Role::TextInput).map(|n| n.rect()).filter(|r| window.contains_rect(*r)).map(|r| r.left()).collect();
+    lefts.sort_by(f32::total_cmp);
+    assert_eq!(lefts.len(), 6, "{lefts:?}");
+    assert!(lefts[1] - lefts[0] <= 1.0 && lefts[5] - lefts[2] <= 1.0, "{lefts:?}");
 }

@@ -29,7 +29,9 @@ fn theme_color_row(ui: &mut Ui, d: &mut Dialog, slot: SchemeSlot) {
         let fill = deckcraft_color::Rgba::from_hex(&v).map(theme::to_color32).unwrap_or_else(|| Color32::from_gray(200));
         let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
         ui.painter().rect(rect, CornerRadius::same(2), fill, Stroke::new(1.0, Tokens::get(ui.ctx()).border), egui::StrokeKind::Inside);
-        let resp = ui.add(crate::nexus_dialog::line(&mut v).desired_width(84.0).id_salt(("theme-hex", key)));
+        let resp = ui.add(
+            crate::nexus_dialog::line(&mut v).desired_width(84.0).min_size(vec2(84.0, crate::nexus_dialog::FIELD_H)).id_salt(("theme-hex", key)),
+        );
         let shown = v.clone();
         resp.widget_info(move || {
             let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("{name} hex"));
@@ -62,9 +64,7 @@ pub(super) fn theme_colors_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialo
     seed_theme_colors(d);
     // The window keeps the height of its contents and will not grow after the first frame, so the
     // rows stay short enough that Save is inside that rect.
-    ui.style_mut().spacing.interact_size.y = 16.0;
-    ui.style_mut().spacing.item_spacing.y = 2.0;
-    ui.style_mut().spacing.button_padding.y = 2.0;
+    ui.style_mut().spacing.item_spacing.y = 4.0;
     let left = [SchemeSlot::Dk1, SchemeSlot::Lt1, SchemeSlot::Dk2, SchemeSlot::Lt2, SchemeSlot::Hlink, SchemeSlot::FolHlink];
     let right = [SchemeSlot::Accent1, SchemeSlot::Accent2, SchemeSlot::Accent3, SchemeSlot::Accent4, SchemeSlot::Accent5, SchemeSlot::Accent6];
     egui::Grid::new("theme-colors").spacing(vec2(18.0, 4.0)).show(ui, |ui| {

@@ -674,12 +674,12 @@ fn dlg_reuse_slides(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     // Unticked slides are remembered by index; everything starts ticked.
     let off = |d: &Dialog, i: usize| d.fields.get(&format!("off{i}")).is_some_and(|v| v == "1");
     ui.horizontal(|ui| {
-        if ui.small_button(tl(ui, "Select All")).clicked() {
+        if ui.button(tl(ui, "Select All")).clicked() {
             for (i, _) in &slides {
                 d.fields.remove(&format!("off{i}"));
             }
         }
-        if ui.small_button(tl(ui, "Select None")).clicked() {
+        if ui.button(tl(ui, "Select None")).clicked() {
             for (i, _) in &slides {
                 d.fields.insert(format!("off{i}"), "1".into());
             }
@@ -1039,14 +1039,14 @@ fn dlg_spelling(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             let shape = item.get("shape").cloned().unwrap_or_default();
             ui.horizontal(|ui| {
                 ui.label(lang.fill("Slide {n}: “{word}”", &[("n", &(slide.as_u64().unwrap_or(0).saturating_add(1)).to_string()), ("word", w)]));
-                if ui.small_button(tl(ui, "Go to")).clicked() {
+                if ui.button(tl(ui, "Go to")).clicked() {
                     let _ = app.run("slide.go", json!({"index": slide}));
                     let _ = app.run("edit.select", json!({"ids": [shape]}));
                 }
-                if ui.small_button(tl(ui, "Ignore All")).clicked() {
+                if ui.button(tl(ui, "Ignore All")).clicked() {
                     add_ignore = Some(w.to_string());
                 }
-                if ui.small_button(tl(ui, "Add to Dictionary")).clicked()
+                if ui.button(tl(ui, "Add to Dictionary")).clicked()
                     && let Err(e) = app.session.execute("review.addToDictionary", &json!({"word": w}))
                 {
                     app.set_status(e.to_string());
@@ -1061,7 +1061,7 @@ fn dlg_spelling(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                 ui.horizontal(|ui| {
                     ui.add_space(16.0);
                     ui.label(egui::RichText::new(tl(ui, "Repeated word")).weak());
-                    if ui.small_button(tl(ui, "Delete Repeated Word")).clicked() {
+                    if ui.button(tl(ui, "Delete Repeated Word")).clicked() {
                         let from = item.get("deleteFrom").and_then(Value::as_u64).unwrap_or(0) as usize;
                         let end = item.get("end").and_then(Value::as_u64).unwrap_or(0) as usize;
                         let para = item.get("para").and_then(Value::as_u64).unwrap_or(0) as usize;
@@ -1091,7 +1091,7 @@ fn dlg_spelling(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                     ui.add_space(16.0);
                     ui.label(egui::RichText::new(tl(ui, "Change to:")).weak());
                     for to in &sug {
-                        let r = ui.small_button(to.as_str()).on_hover_text(tl(ui, "Click to change this one; Shift-click to change all"));
+                        let r = ui.button(to.as_str()).on_hover_text(tl(ui, "Click to change this one; Shift-click to change all"));
                         if r.clicked() {
                             let all = ui.input(|i| i.modifiers.shift);
                             if item.get("notes").and_then(Value::as_bool).unwrap_or(false) {
@@ -1167,7 +1167,7 @@ fn dlg_accessibility(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
                     ),
                     item.get("name").and_then(Value::as_str).map(|n| format!(" — {n}")).unwrap_or_default()
                 ));
-                if ui.small_button(tl(ui, "Go to")).clicked() {
+                if ui.button(tl(ui, "Go to")).clicked() {
                     let _ = app.run("slide.go", json!({"index": item.get("slide").cloned().unwrap_or_default()}));
                     if let Some(id) = item.get("shape") {
                         let _ = app.run("edit.select", json!({"ids": [id]}));
@@ -1201,6 +1201,7 @@ fn dlg_language(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     });
     ui.label(tl(ui, if all { "Mark all text in the presentation as:" } else { "Mark selected text as:" }));
     egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
         // The selection's own language first when the list doesn't have it.
         let own = (!crate::squiggles::LANGS.iter().any(|(_, t)| t.eq_ignore_ascii_case(&cur))).then(|| (cur.clone(), cur.clone()));
         let all = own.into_iter().chain(crate::squiggles::LANGS.iter().map(|(n, t)| (n.to_string(), t.to_string())));
@@ -1235,11 +1236,11 @@ fn dlg_custom_show(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     for s in &shows {
         ui.horizontal(|ui| {
             ui.label(crate::i18n::current(ui.ctx()).fill("{name} ({n} slides)", &[("name", &s.name), ("n", &s.slides.len().to_string())]));
-            if ui.small_button(tl(ui, "Show")).clicked() {
+            if ui.button(tl(ui, "Show")).clicked() {
                 run(app, "show.start", json!({"custom": s.name}));
                 started = true;
             }
-            if ui.small_button(tl(ui, "Delete")).clicked() {
+            if ui.button(tl(ui, "Delete")).clicked() {
                 let _ = app.run("show.customShow", json!({"name": s.name, "delete": true}));
             }
         });
@@ -1445,11 +1446,11 @@ fn dlg_autocorrect(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let entries: Vec<(String, String)> = list.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
     let q = from.trim().to_lowercase();
     egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-        egui::Grid::new("ac-list").striped(true).show(ui, |ui| {
+        egui::Grid::new("ac-list").striped(true).spacing(vec2(crate::nexus_dialog::GAP_M, 2.0)).show(ui, |ui| {
             for (k, v) in entries.iter().filter(|(k, _)| q.is_empty() || k.to_lowercase().starts_with(&q)) {
                 ui.label(k);
                 ui.label(v);
-                if ui.small_button(tl(ui, "Delete")).clicked() {
+                if ui.button(tl(ui, "Delete")).clicked() {
                     run(app, "text.autocorrect", json!({"remove": k}));
                 }
                 ui.end_row();
@@ -1482,7 +1483,7 @@ fn dlg_preferences(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     // thanh trượt vẫn qua `i18n::units::slider` để số hiện theo quy ước dấu phẩy thập phân.
     let r = ui
         .horizontal(|ui| {
-            ui.label_cell(crate::nexus_dialog::LABEL_W, tl(ui, "Interface size:"));
+            ui.label_cell(crate::nexus_dialog::LABEL_W - crate::nexus_dialog::GAP_S, tl(ui, "Interface size:"));
             ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut scale, 0.75..=1.75)))
         })
         .inner;
@@ -1500,7 +1501,7 @@ fn dlg_preferences(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     // PowerPoint takes the unit from the system's measurement setting; DeckCraft asks here.
     ui.horizontal(|ui| {
-        ui.label_cell(crate::nexus_dialog::LABEL_W, tl(ui, "Measurement units:"));
+        ui.label_cell(crate::nexus_dialog::LABEL_W - crate::nexus_dialog::GAP_S, tl(ui, "Measurement units:"));
         let units = &mut app.session.prefs.units;
         ui.radio_choice(units, deckcraft_geom::Unit::Inches, tl(ui, "Inches"));
         ui.radio_choice(units, deckcraft_geom::Unit::Centimeters, tl(ui, "Centimeters"));

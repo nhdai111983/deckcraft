@@ -106,7 +106,6 @@ pub(crate) fn layout_menu(app: &mut SlideApp, ui: &mut Ui, cmd: &str) {
                         &deckcraft_render::RenderOpts {
                             scale: 192.0 / doc.slide_size.width.max(1.0),
                             edit: true,
-                            prompt: crate::i18n::prompt_fn(lang),
                             size: Some((192, 108)),
                             ..Default::default()
                         },

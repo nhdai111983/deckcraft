@@ -201,7 +201,7 @@ impl Inputs for Ui {
 
 /// The width of the label column of a form row ([`field_row`]); the field takes the rest, up to
 /// the dialog's right edge.
-pub const LABEL_W: f32 = 150.0;
+pub const LABEL_W: f32 = 160.0;
 
 /// A form row: `label` (already in the interface language) in a [`LABEL_W`] column, then the
 /// control `add` draws in the width it is given: every row's control starts and ends at the same
