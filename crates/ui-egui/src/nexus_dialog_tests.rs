@@ -425,6 +425,7 @@ fn the_share_icon_has_one_colour() {
         let r = egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(24.0, 24.0));
         crate::icons::paint_mono(ui.painter(), r, crate::icons::Icon::Share, ink);
     });
+    out.textures_delta.clear();
     let mut dots = 0;
     for s in out.shapes.drain(..) {
         if let egui::Shape::Circle(c) = s.shape {
