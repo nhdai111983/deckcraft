@@ -1,4 +1,5 @@
 use super::{Icon, SlideApp, Target, Ui, big, big_button, group, json, rows, run};
+use crate::nexus_dialog::Inputs as _;
 
 /// Preserve, and whether the open master or layout has a title or any footer placeholder.
 fn master_checks(app: &SlideApp) -> (bool, bool, bool) {
@@ -23,15 +24,15 @@ pub(super) fn slide_master(app: &mut SlideApp, ui: &mut Ui) {
         rows(ui, |ui| {
             let (preserve, title, footers) = master_checks(app);
             let mut on = preserve;
-            if ui.checkbox(&mut on, crate::i18n::tr(ui.ctx(), "Preserve")).changed() {
+            if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "Preserve")).changed() {
                 run(app, "master.preserve", json!({"preserve": on}));
             }
             let mut on = title;
-            if ui.checkbox(&mut on, crate::i18n::tr(ui.ctx(), "Title")).changed() {
+            if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "Title")).changed() {
                 run(app, "master.placeholders", json!({"title": on}));
             }
             let mut on = footers;
-            if ui.checkbox(&mut on, crate::i18n::tr(ui.ctx(), "Footers")).changed() {
+            if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "Footers")).changed() {
                 run(app, "master.placeholders", json!({"footers": on}));
             }
         });
@@ -83,7 +84,7 @@ pub(super) fn notes_master(app: &mut SlideApp, ui: &mut Ui) {
             rows(ui, |ui| {
                 for (label, key, k) in col {
                     let mut on = shown(app, k);
-                    if ui.checkbox(&mut on, crate::i18n::tr(ui.ctx(), label)).changed() {
+                    if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), label)).changed() {
                         run(app, "notes.placeholders", json!({ key: on }));
                     }
                 }
@@ -124,7 +125,7 @@ pub(super) fn handout_master(app: &mut SlideApp, ui: &mut Ui) {
                 ("Page Number", "pageNumber", PhType::SlideNum),
             ] {
                 let mut on = shown(app, k);
-                if ui.checkbox(&mut on, crate::i18n::tr(ui.ctx(), label)).changed() {
+                if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), label)).changed() {
                     run(app, "handout.placeholders", json!({ key: on }));
                 }
             }

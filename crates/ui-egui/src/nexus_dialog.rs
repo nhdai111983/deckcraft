@@ -17,6 +17,10 @@
 //!   as the buttons. (A right-to-left layout centred vertically fills the whole height it's given,
 //!   which made dialogs as tall as the screen allowed, with the buttons floating in the middle.)
 //!
+//! - **Form rows** ([`field_row`]): labels in one column, controls in another that reaches the
+//!   dialog's right edge, both on one centre line. [`Inputs`] draws check boxes and radio buttons
+//!   in the field colour with a frame wherever they stand.
+//!
 //! Spacing comes from [`GAP_S`], [`GAP_M`] and [`GAP_L`] (8, 12, 16 px).
 
 use egui::{Align, Color32, CornerRadius, Layout, RichText, Sense, Stroke, Ui, Visuals, vec2};
@@ -32,7 +36,10 @@ pub const GAP_L: f32 = 16.0;
 pub const BUTTON_H: f32 = 28.0;
 pub const BUTTON_W: f32 = 80.0;
 /// A dialog's minimum content width.
-pub const MIN_WIDTH: f32 = 360.0;
+pub const MIN_WIDTH: f32 = 400.0;
+/// The height of a text field, drop-down list, button and check box row in a dialog: a line of
+/// Vietnamese capitals with two marks ("Ấ", "Ệ") clears the frame.
+pub const FIELD_H: f32 = 26.0;
 /// A list box row's height.
 pub const ROW_H: f32 = 26.0;
 
@@ -117,40 +124,127 @@ pub fn hint(ui: &mut Ui, text: &str) {
     ui.add(egui::Label::new(RichText::new(tl(ui, text)).size(11.5).color(t.text_dim)).wrap());
 }
 
-/// The width of the label column of a form row ([`field_row`]) and of its field.
-pub const LABEL_W: f32 = 200.0;
-pub const FIELD_W: f32 = 180.0;
+/// The spacing and sizes of a dialog's controls, on the dialog's own `ui`: every control is
+/// [`FIELD_H`] tall, so what stands in one row shares one centre line, rows are [`GAP_S`] apart
+/// and buttons and lists have the field colour (the grey fill read as disabled).
+pub fn dialog_style(ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let s = ui.spacing_mut();
+    s.interact_size.y = FIELD_H;
+    s.item_spacing = vec2(GAP_S, GAP_S);
+    s.button_padding = vec2(GAP_S, 4.0);
+    ui.visuals_mut().widgets.inactive.weak_bg_fill = t.field_bg;
+}
 
-/// A form row: `label` (already in the interface language) left-aligned in a [`LABEL_W`] column,
-/// then the control `add` draws in the width it is given. A label too long for the column goes on
-/// its own line above the control. `indent` moves both right (a sub-option). `add` also gets the
-/// label's id, so the control can be `labelled_by` it (upstream's accessible names).
-pub fn field_row(ui: &mut Ui, label: &str, indent: bool, add: impl FnOnce(&mut Ui, f32, egui::Id)) {
+/// A single-line field: its text centred top to bottom, with the same padding and height
+/// everywhere.
+pub fn line(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
+    egui::TextEdit::singleline(text).align(egui::Align2::LEFT_CENTER).margin(vec2(GAP_S, 4.0)).min_size(vec2(0.0, FIELD_H))
+}
+
+/// The look of check boxes, radio buttons and fields: the field colour in a visible frame, in
+/// dialogs and panes as in the bars and menus (whose own style has no frames).
+fn framed_style(ui: &mut Ui) {
+    let t = Tokens::get(ui.ctx());
+    let w = &mut ui.visuals_mut().widgets;
+    for (v, border, fill) in [
+        (&mut w.inactive, input_border(&t), t.field_bg),
+        (&mut w.hovered, input_border_hover(&t), t.hover),
+        (&mut w.active, input_border_hover(&t), t.pressed),
+    ] {
+        v.bg_stroke = Stroke::new(1.0, border);
+        v.bg_fill = fill;
+    }
+}
+
+/// Inputs in the shared look. (The theme's own control fill stays for slider rails, which have no
+/// frame and must stand out by it.)
+pub trait Inputs {
+    /// Runs `add` with framed, field-coloured inputs, then puts the style back.
+    fn framed<R>(&mut self, add: impl FnOnce(&mut Ui) -> R) -> R;
+    /// `Ui::checkbox` in the shared look.
+    fn check_box<'a>(&mut self, on: &'a mut bool, text: impl egui::IntoAtoms<'a>) -> egui::Response;
+    /// `Ui::radio` in the shared look.
+    fn radio_button<'a>(&mut self, on: bool, text: impl egui::IntoAtoms<'a>) -> egui::Response;
+    /// `Ui::radio_value` in the shared look.
+    fn radio_choice<'a, V: PartialEq>(&mut self, current: &mut V, value: V, text: impl egui::IntoAtoms<'a>) -> egui::Response;
+    /// A label left-aligned in a column `width` wide, centred on its row.
+    fn label_cell(&mut self, width: f32, text: impl Into<egui::WidgetText>) -> egui::Response;
+}
+
+impl Inputs for Ui {
+    fn framed<R>(&mut self, add: impl FnOnce(&mut Ui) -> R) -> R {
+        let before = self.style().clone();
+        framed_style(self);
+        let out = add(self);
+        self.set_style(before);
+        out
+    }
+    fn check_box<'a>(&mut self, on: &'a mut bool, text: impl egui::IntoAtoms<'a>) -> egui::Response {
+        self.framed(|ui| ui.checkbox(on, text))
+    }
+    fn radio_button<'a>(&mut self, on: bool, text: impl egui::IntoAtoms<'a>) -> egui::Response {
+        self.framed(|ui| ui.radio(on, text))
+    }
+    fn radio_choice<'a, V: PartialEq>(&mut self, current: &mut V, value: V, text: impl egui::IntoAtoms<'a>) -> egui::Response {
+        self.framed(|ui| ui.radio_value(current, value, text))
+    }
+    fn label_cell(&mut self, width: f32, text: impl Into<egui::WidgetText>) -> egui::Response {
+        let size = vec2(width, self.spacing().interact_size.y);
+        self.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+            ui.set_min_size(size);
+            ui.label(text)
+        })
+        .inner
+    }
+}
+
+/// The width of the label column of a form row ([`field_row`]); the field takes the rest, up to
+/// the dialog's right edge.
+pub const LABEL_W: f32 = 160.0;
+
+/// A form row: `label` (already in the interface language) in a [`LABEL_W`] column, then the
+/// control `add` draws in the width it is given: every row's control starts and ends at the same
+/// two edges and shares its label's centre line. A label too long for the column goes on its own
+/// line above, the control staying in its column. `indent` moves the label right (a sub-option).
+/// `add` also gets the label's id, so the control can be `labelled_by` it (upstream's accessible
+/// names).
+pub fn field_row<R>(ui: &mut Ui, label: &str, indent: bool, add: impl FnOnce(&mut Ui, f32, egui::Id) -> R) -> R {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let color = ui.visuals().text_color();
     let text_w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_string(), font, color).size().x);
     let pad = if indent { GAP_L } else { 0.0 };
-    let spacing = ui.spacing().item_spacing.x;
-    if text_w + spacing <= LABEL_W {
-        ui.horizontal(|ui| {
-            ui.add_space(pad);
-            let r = ui.label(label);
-            ui.add_space((LABEL_W - pad - r.rect.width() - spacing).max(0.0));
-            add(ui, FIELD_W, r.id);
-        });
-    } else {
+    let above = (pad + text_w + GAP_S > LABEL_W).then(|| {
+        let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, 0.0);
         let id = ui
             .horizontal(|ui| {
                 ui.add_space(pad);
                 ui.label(label).id
             })
             .inner;
-        ui.horizontal(|ui| {
-            ui.add_space(pad);
-            add(ui, (LABEL_W + FIELD_W - pad).max(FIELD_W), id);
-        });
-        ui.add_space(2.0);
-    }
+        ui.spacing_mut().item_spacing.y = gap;
+        id
+    });
+    let size = vec2(ui.available_width(), FIELD_H);
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        ui.set_min_height(FIELD_H);
+        ui.spacing_mut().interact_size.y = FIELD_H;
+        let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 0.0);
+        let id = match above {
+            Some(id) => {
+                ui.add_space(LABEL_W);
+                id
+            }
+            None => {
+                ui.add_space(pad);
+                ui.label_cell(LABEL_W - pad, label).id
+            }
+        };
+        ui.spacing_mut().item_spacing.x = gap;
+        let width = ui.available_width();
+        add(ui, width, id)
+    })
+    .inner
 }
 
 /// A framed list of `rows` (already in the interface language), `selected` highlighted, as tall as
@@ -247,6 +341,12 @@ pub fn footer(ui: &mut Ui, primary: &str, enabled: bool) -> (bool, bool) {
 /// The footer with `secondary` buttons (left to right, the first is usually "Cancel") before the
 /// primary one. Labels are English; they are shown in the interface language.
 pub fn footer_with(ui: &mut Ui, secondary: &[&str], primary: &str, enabled: bool) -> Footer {
+    let secondary: Vec<(&str, bool)> = secondary.iter().map(|s| (*s, true)).collect();
+    footer_of(ui, &secondary, primary, enabled)
+}
+
+/// [`footer_with`], each secondary button with whether it can be used now.
+pub fn footer_of(ui: &mut Ui, secondary: &[(&str, bool)], primary: &str, enabled: bool) -> Footer {
     let t = Tokens::get(ui.ctx());
     let mut out = Footer::default();
     ui.add_space(GAP_L);
@@ -258,11 +358,11 @@ pub fn footer_with(ui: &mut Ui, secondary: &[&str], primary: &str, enabled: bool
         if ui.add_enabled(enabled, button).clicked() || (enabled && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
             out.primary = true;
         }
-        for (i, s) in secondary.iter().enumerate().rev() {
+        for (i, (s, usable)) in secondary.iter().enumerate().rev() {
             let label = tl(ui, s).into_owned();
             let button =
                 egui::Button::new(RichText::new(label).color(t.text)).fill(t.field_bg).stroke(Stroke::new(1.0, input_border(&t))).min_size(size);
-            if ui.add(button).clicked() {
+            if ui.add_enabled(*usable, button).clicked() {
                 out.secondary = Some(i);
             }
         }

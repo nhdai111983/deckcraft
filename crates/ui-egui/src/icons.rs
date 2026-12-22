@@ -348,12 +348,22 @@ fn stroke_width(size: f32) -> f32 {
 /// foreground (text) colour for the current theme; accents are fixed colours (see above), but when
 /// `disabled` is true draw everything in `ink` at ~35% alpha.
 pub fn paint(painter: &egui::Painter, rect: egui::Rect, icon: Icon, ink: egui::Color32, disabled: bool) {
+    paint_with(painter, rect, icon, ink, disabled, false);
+}
+
+/// NexusOffice: `icon` in `ink` alone, for a button filled with a colour the icon's own accents
+/// don't read on (Share).
+pub fn paint_mono(painter: &egui::Painter, rect: egui::Rect, icon: Icon, ink: egui::Color32) {
+    paint_with(painter, rect, icon, ink, false, true);
+}
+
+fn paint_with(painter: &egui::Painter, rect: egui::Rect, icon: Icon, ink: egui::Color32, disabled: bool, mono: bool) {
     let size = rect.width().min(rect.height());
     if !size.is_finite() || size <= 0.5 {
         return;
     }
     let origin = rect.center() - vec2(size * 0.5, size * 0.5);
-    let pen = Pen { p: painter, o: origin, k: size / 24.0, sw: stroke_width(size), ink, dis: disabled };
+    let pen = Pen { p: painter, o: origin, k: size / 24.0, sw: stroke_width(size), ink, dis: disabled, mono };
     draw(&pen, icon);
 }
 

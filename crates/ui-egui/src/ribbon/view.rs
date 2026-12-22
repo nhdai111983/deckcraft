@@ -1,4 +1,5 @@
 use super::{Icon, SlideApp, Target, Ui, big_button, big_button_ex, big_toggle, group, json, rows, run, theme};
+use crate::nexus_dialog::Inputs as _;
 
 pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
     use crate::ViewMode;
@@ -33,15 +34,15 @@ pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         rows(ui, |ui| {
             let mut r = app.ui.ruler;
-            if ui.checkbox(&mut r, crate::i18n::tr(ui.ctx(), "Ruler")).changed() {
+            if ui.check_box(&mut r, crate::i18n::tr(ui.ctx(), "Ruler")).changed() {
                 app.ui.ruler = r;
             }
             let mut g = app.ui.gridlines;
-            if ui.checkbox(&mut g, crate::i18n::tr(ui.ctx(), "Gridlines")).changed() {
+            if ui.check_box(&mut g, crate::i18n::tr(ui.ctx(), "Gridlines")).changed() {
                 app.ui.gridlines = g;
             }
             let mut gd = app.ui.guides;
-            if ui.checkbox(&mut gd, crate::i18n::tr(ui.ctx(), "Guides")).changed() {
+            if ui.check_box(&mut gd, crate::i18n::tr(ui.ctx(), "Guides")).changed() {
                 app.ui.guides = gd;
             }
         });
@@ -104,7 +105,7 @@ pub(super) fn zoom_menu(app: &mut SlideApp, ui: &mut Ui) {
     let (mut kind, mut picked): (u8, Vec<usize>) = ui.data_mut(|d| d.get_temp(id).unwrap_or((0, vec![])));
     ui.horizontal(|ui| {
         for (k, label) in [(0u8, "Slide Zoom"), (1, "Section Zoom"), (2, "Summary Zoom")] {
-            if ui.selectable_label(kind == k, label).clicked() && kind != k {
+            if ui.selectable_label(kind == k, crate::i18n::tl(ui, label)).clicked() && kind != k {
                 kind = k;
                 picked.clear();
             }
@@ -124,12 +125,13 @@ pub(super) fn zoom_menu(app: &mut SlideApp, ui: &mut Ui) {
             .collect()
     };
     if items.is_empty() {
-        ui.label(if kind == 1 { "The presentation has no sections. Add one with Home › Section." } else { "No slides." });
+        let none = if kind == 1 { "The presentation has no sections. Add one with Home › Section." } else { "No slides." };
+        ui.label(crate::i18n::tl(ui, none));
     }
     egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
         for (i, label) in items.iter().enumerate() {
             let mut on = picked.contains(&i);
-            if ui.checkbox(&mut on, crate::i18n::tr(ui.ctx(), label)).changed() {
+            if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), label)).changed() {
                 if on {
                     picked.push(i);
                 } else {

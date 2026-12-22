@@ -71,6 +71,8 @@ pub(super) struct Pen<'a> {
     pub(super) sw: f32,
     pub(super) ink: Color32,
     pub(super) dis: bool,
+    /// Every colour drawn in the ink (icons on a coloured fill).
+    pub(super) mono: bool,
 }
 
 pub(super) fn rad(deg: f32) -> f32 {
@@ -229,6 +231,7 @@ impl Pen<'_> {
         let dim = if self.dis { 0.35 } else { 1.0 };
         match c {
             C::Ink(a) => self.ink.gamma_multiply(a * dim),
+            C::Acc(_, a) if self.mono && !self.dis => self.ink.gamma_multiply(a),
             C::Acc(col, a) => {
                 if self.dis {
                     self.ink.gamma_multiply(a * dim)

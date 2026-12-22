@@ -11,7 +11,8 @@
 //! (user accent #F43F5E), `wps-en.png` (English), the Vietnamese dialogs and Format panes
 //! (`wps-dlg-*.png`, `wps-pane-*.png`, `wps-pane-size-en.png` in English), and the menu-bar
 //! layout's `light.png` and `menu.png`. The prefix defaults to `dc-`. A third argument `dialogs`
-//! writes only the Insert dialogs (`wps-dlg-equation.png`, `wps-dlg-date-time.png`, …).
+//! writes only the Insert dialogs (`wps-dlg-equation.png`, `wps-dlg-date-time.png`, …), `forms` every
+//! dialog with fields, the Insert menus, the Layout gallery and the show's controls.
 
 use deckcraft_engine::Session;
 use deckcraft_ui_egui::{Services, SlideApp};
@@ -90,6 +91,10 @@ fn main() {
     let name = |n: &str| format!("{prefix}{n}.png");
     if mode.as_deref() == Some("qc") {
         qc_shots(&dir, &name);
+        return;
+    }
+    if mode.as_deref() == Some("forms") {
+        form_shots(&dir, &name);
         return;
     }
     use deckcraft_ui_egui::i18n::Language;
@@ -320,4 +325,92 @@ fn qc_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
     shot(&mut h, dir, &name("qc-dark-theme-prompt"));
     let _ = h.state_mut().run("slide.go", serde_json::json!({"index": 2}));
     shot(&mut h, dir, &name("qc-shape-text"));
+}
+
+/// NexusOffice (`shots <dir> <prefix> forms`): every dialog with fields, in Vietnamese (three also in
+/// the dark theme), the Insert menus, the Layout gallery and the Slide Show's controls.
+fn form_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
+    use deckcraft_ui_egui::dialogs::Dialog;
+    use deckcraft_ui_egui::i18n::Language;
+    let wps = |a: &mut SlideApp| {
+        a.wps = true;
+        a.ui.language = Language::Vi;
+    };
+    let mut h = window(1400.0, 850.0, wps);
+    for dark in [false, true] {
+        let _ = h.state_mut().run("view.dark", serde_json::json!({"on": dark}));
+        for id in [
+            "find",
+            "hyperlink",
+            "smartart",
+            "setupShow",
+            "preferences",
+            "table",
+            "slideSize",
+            "sizePosition",
+            "headerFooter",
+            "zoom",
+            "encrypt",
+            "comment",
+            "bullets",
+            "action",
+            "altText",
+            "outline",
+            "font",
+            "paragraph",
+            "tabs",
+            "export",
+            "replaceFonts",
+            "equation",
+            "pasteSpecial",
+            "language",
+            "customShow",
+            "trim",
+            "autocorrect",
+            "gridOptions",
+            "columns",
+            "photoAlbum",
+            "themeColors",
+            "themeFonts",
+            "dateTime",
+        ] {
+            if dark && !matches!(id, "find" | "setupShow" | "headerFooter") {
+                continue;
+            }
+            let mut d = Dialog::new(id);
+            if id == "find" {
+                d.fields.insert("replace".into(), "1".into());
+            }
+            h.state_mut().dialog = Some(d);
+            h.run_steps(6);
+            shot(&mut h, dir, &name(&format!("form-{id}{}", if dark { "-dark" } else { "" })));
+            h.state_mut().dialog = None;
+        }
+    }
+    for (tab, label, file) in [
+        ("Home", "Bố trí", "form-layouts"),
+        ("Insert", "Biểu tượng", "form-icons"),
+        ("Insert", "Hành động", "form-actions"),
+        ("Insert", "Thu phóng", "form-zoom-menu"),
+        ("Slide Show", "", "form-ribbon-checks"),
+    ] {
+        let mut h = window(1400.0, 850.0, |a| {
+            wps(a);
+            a.ui.tab = tab.into();
+        });
+        h.run_steps(20);
+        if !label.is_empty() {
+            act(&mut h, label, true);
+        }
+        shot(&mut h, dir, &name(file));
+    }
+    let mut h = window(1400.0, 850.0, |a| {
+        wps(a);
+        a.start_show(0, false);
+    });
+    for x in [300.0, 320.0] {
+        h.input_mut().events.push(egui::Event::PointerMoved(egui::pos2(x, 300.0)));
+        h.run_steps(2);
+    }
+    shot(&mut h, dir, &name("form-show"));
 }

@@ -1,6 +1,7 @@
 //! Dialogs (Insert Table, Slide Size, Font, Paragraph, Tabs, Header & Footer, Hyperlink, Set Up Show, Zoom, …) and the
 //! About window. The start screen is File › Home (`backstage.rs`).
 
+use crate::nexus_dialog::Inputs as _;
 use deckcraft_color::SchemeSlot;
 use egui::{Color32, CornerRadius, Rect, Sense, Stroke, Ui, vec2};
 use serde_json::{Value, json};
@@ -119,6 +120,7 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
         window = window.default_size(vec2(460.0, 320.0)).min_width(420.0).min_height(300.0);
     }
     window.show(ctx, |ui| {
+        crate::nexus_dialog::dialog_style(ui);
         ui.set_min_width(match d.id.as_str() {
             "themeColors" => 700.0,
             "themeFonts" => 400.0,
@@ -226,14 +228,14 @@ fn field(ui: &mut Ui, d: &mut Dialog, label: &str, key: &str, default: &str) {
     let indent = label.len().saturating_sub(name.len()) > 0;
     let text = tl(ui, name).into_owned();
     crate::nexus_dialog::field_row(ui, &text, indent, |ui, width, label| {
-        let _ = ui.add(egui::TextEdit::singleline(&mut v).desired_width(width).margin(vec2(6.0, 4.0)).min_size(vec2(0.0, 26.0))).labelled_by(label);
+        let _ = ui.add(crate::nexus_dialog::line(&mut v).desired_width(width)).labelled_by(label);
     });
     d.fields.insert(key.into(), v);
 }
 
 fn check(ui: &mut Ui, d: &mut Dialog, label: &str, key: &str, default: bool) -> bool {
     let mut v = d.get(key, if default { "1" } else { "0" }) == "1";
-    ui.checkbox(&mut v, tl(ui, label));
+    ui.check_box(&mut v, tl(ui, label));
     d.fields.insert(key.into(), if v { "1".into() } else { "0".into() });
     v
 }
@@ -287,9 +289,9 @@ fn exact_of(d: &Dialog, key: &str) -> Option<f64> {
 /// Draw a labelled single-line text row bound to a dialog key and store the edited value.
 fn text_row(ui: &mut Ui, d: &mut Dialog, label: &str, key: &str) {
     let mut v = field_of(d, key);
-    ui.horizontal(|ui| {
-        let l = ui.add_sized(vec2(148.0, 20.0), egui::Label::new(tl(ui, label)));
-        ui.add(egui::TextEdit::singleline(&mut v).desired_width(96.0)).labelled_by(l.id);
+    let name = tl(ui, label);
+    crate::nexus_dialog::field_row(ui, &name, false, |ui, width, label| {
+        let _ = ui.add(crate::nexus_dialog::line(&mut v).desired_width(width)).labelled_by(label);
     });
     d.fields.insert(key.into(), v);
 }
@@ -373,10 +375,11 @@ fn choice(ui: &mut Ui, d: &mut Dialog, salt: &str, name: &str, key: &str, choice
     combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, name));
 }
 
-fn labeled_text(ui: &mut Ui, d: &mut Dialog, label: &str, key: &str, width: f32) -> String {
+/// A label in a `cell` px column, then a text field `width` px wide bound to `key`.
+fn labeled_text(ui: &mut Ui, d: &mut Dialog, label: &str, key: &str, (cell, width): (f32, f32)) -> String {
     let mut v = d.get(key, "");
-    let l = ui.label(tl_in(ui, "field", key, label));
-    ui.add(egui::TextEdit::singleline(&mut v).desired_width(width)).labelled_by(l.id);
+    let l = ui.label_cell(cell, tl_in(ui, "field", key, label));
+    ui.add(crate::nexus_dialog::line(&mut v).desired_width(width)).labelled_by(l.id);
     d.fields.insert(key.into(), v.clone());
     v
 }

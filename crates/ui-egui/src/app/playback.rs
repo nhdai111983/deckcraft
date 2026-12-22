@@ -27,6 +27,12 @@ impl SlideApp {
         Ok(Some(from))
     }
 
+    /// NexusOffice: whether a full-screen Slide Show is running in this window (not Reading View,
+    /// which stays in the window): a host window hides its own bars, such as the tab strip.
+    pub fn is_presenting(&self) -> bool {
+        self.show.as_ref().is_some_and(|s| !s.reading)
+    }
+
     /// Leave animation preview, stop editor-owned media, and create a show at the requested slide
     /// with the current reading/presenter configuration; an out-of-range slide starts an ended show.
     pub fn start_show(&mut self, from: usize, reading: bool) {

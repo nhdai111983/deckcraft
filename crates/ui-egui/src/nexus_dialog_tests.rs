@@ -271,3 +271,224 @@ fn insert_dialogs_end_right_under_their_buttons() {
         assert!(window.right() - last_rect.right() <= 24.0, "{id}: {last:?} is at the right edge");
     }
 }
+
+/// The dialog `id` (Vietnamese), with `fields` set before it is drawn again.
+fn dialog_with(id: &str, fields: &[(&str, &str)]) -> H {
+    let mut h = harness(Language::Vi, id);
+    if let Some(d) = h.state_mut().dialog.as_mut() {
+        for (k, v) in fields {
+            d.fields.insert((*k).into(), (*v).into());
+        }
+    }
+    h.run_steps(6);
+    h
+}
+
+fn dialog_rect(h: &H, id: &str) -> egui::Rect {
+    h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", id.to_string())))).expect("the dialog is drawn")
+}
+
+/// The rectangles drawn in this frame, with their fill and frame.
+fn boxes(h: &H) -> Vec<egui::epaint::RectShape> {
+    fn walk(s: &egui::Shape, out: &mut Vec<egui::epaint::RectShape>) {
+        match s {
+            egui::Shape::Rect(r) => out.push(r.clone()),
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    h.output().shapes.iter().for_each(|s| walk(&s.shape, &mut out));
+    out
+}
+
+/// In a form dialog every field starts and ends at the same two edges, reaches the dialog's right
+/// margin, is tall enough for Vietnamese marks and shares its label's centre line.
+#[test]
+fn form_fields_line_up_with_each_other_and_their_labels() {
+    use egui::accesskit::Role;
+    for (id, fields) in [
+        ("find", &[("replace", "1")][..]),
+        ("hyperlink", &[]),
+        ("table", &[]),
+        ("slideSize", &[]),
+        ("headerFooter", &[]),
+        ("sizePosition", &[]),
+        ("encrypt", &[]),
+        ("customShow", &[]),
+        ("trim", &[]),
+        ("tabs", &[]),
+    ] {
+        let h = dialog_with(id, fields);
+        let window = dialog_rect(&h, id);
+        let inside = |r: egui::Rect| window.contains_rect(r);
+        let inputs: Vec<egui::Rect> = [Role::TextInput, Role::PasswordInput]
+            .into_iter()
+            .flat_map(|r| h.query_all_by_role(r).map(|n| n.rect()))
+            .filter(|r| inside(*r))
+            .collect();
+        assert!(inputs.len() >= 2, "{id}: {inputs:?}");
+        let first = inputs[0];
+        for r in &inputs {
+            assert!((r.left() - first.left()).abs() <= 1.0 && (r.right() - first.right()).abs() <= 1.0, "{id}: {r:?} beside {first:?}");
+            assert!((window.right() - r.right() - super::GAP_L).abs() <= 2.0, "{id}: {r:?} ends short of {window:?}");
+            assert!(r.height() >= 24.0, "{id}: {r:?} is too low");
+        }
+        for l in h.query_all_by_role(Role::Label).map(|n| n.rect()).filter(|r| inside(*r) && r.right() < first.left()) {
+            if let Some(f) = inputs.iter().find(|f| f.y_range().contains(l.center().y)) {
+                assert!((f.center().y - l.center().y).abs() <= 1.0, "{id}: label {l:?} and field {f:?}");
+            }
+        }
+    }
+}
+
+/// Find and Replace: the buttons are in the shared footer, Find Next last at the right edge.
+#[test]
+fn find_and_replace_ends_in_the_shared_footer() {
+    let h = dialog_with("find", &[("replace", "1"), ("text", "a")]);
+    let window = dialog_rect(&h, "find");
+    let rects: Vec<egui::Rect> = ["Đóng", "Thay thế tất cả", "Thay thế", "Tìm tiếp"].iter().map(|l| button(&h, l).rect()).collect();
+    for pair in rects.windows(2) {
+        assert!(pair[0].right() < pair[1].left() && (pair[0].center().y - pair[1].center().y).abs() < 1.0, "{rects:?}");
+    }
+    assert!(rects.iter().all(|r| window.contains_rect(*r)) && window.right() - rects[3].right() <= 24.0, "{rects:?} in {window:?}");
+}
+
+/// Check boxes are white with a frame in a dialog, on the ribbon and in a ribbon menu (whose own
+/// styles have no frames): the grey, frameless ones read as disabled.
+#[test]
+fn check_boxes_have_the_field_colour_and_a_frame_everywhere() {
+    use egui::accesskit::Role;
+    let check = |h: &H, place: &str| {
+        let t = Tokens::light();
+        let boxes = boxes(h);
+        let mut n = 0;
+        for c in h.query_all_by_role(Role::CheckBox).filter(|c| !c.accesskit_node().is_disabled()).map(|c| c.rect()) {
+            let drawn = boxes.iter().any(|b| {
+                b.rect.width() < 20.0
+                    && c.expand(2.0).contains_rect(b.rect)
+                    && b.fill == t.field_bg
+                    && b.stroke.width >= 1.0
+                    && contrast_ratio(b.stroke.color, t.field_bg) >= 3.0
+            });
+            assert!(drawn, "{place}: no white framed box at {c:?}");
+            n += 1;
+        }
+        assert!(n > 0, "{place}: no check boxes");
+    };
+    check(&harness(Language::Vi, "setupShow"), "dialog");
+    let mut h = harness(Language::Vi, "none");
+    h.state_mut().dialog = None;
+    h.state_mut().ui.tab = "Slide Show".into();
+    h.run_steps(8);
+    check(&h, "ribbon");
+    h.state_mut().ui.tab = "Insert".into();
+    h.run_steps(8);
+    h.get_by_label("Thu phóng").click();
+    h.run_steps(6);
+    check(&h, "menu");
+    let shown = drawn(&h);
+    for english in ["Slide Zoom", "Section Zoom", "Summary Zoom"] {
+        assert!(!shown.iter().any(|s| s == english), "{english} is in English");
+    }
+}
+
+/// The Icons gallery's groups and icons, and the layout pictures' sample text, are Vietnamese.
+#[test]
+fn galleries_show_no_english_in_vietnamese() {
+    for icon in deckcraft_engine::icons::icons() {
+        assert!(Language::Vi.lookup(icon.category).is_some(), "group {}", icon.category);
+        assert!(Language::Vi.lookup(&format!("icon.{}", icon.name)).is_some(), "icon {}", icon.name);
+    }
+    let mut s = Session::new();
+    s.execute("file.new", &json!({})).unwrap();
+    let doc = s.active().unwrap().doc.clone();
+    let vi = crate::ribbon::localized_layouts(&doc, Language::Vi);
+    let texts = |d: &deckcraft_model::Presentation| -> Vec<String> {
+        d.masters
+            .iter()
+            .take(1)
+            .flat_map(|m| m.shapes.iter().chain(m.layouts.iter().flat_map(|l| l.shapes.iter())))
+            .filter_map(|s| s.text.as_ref().map(|t| t.text()))
+            .collect()
+    };
+    assert!(texts(&doc).iter().any(|t| t.contains("Click to edit")), "the presentation keeps its own text");
+    assert!(!texts(&vi).iter().any(|t| t.contains("Click to edit")), "{:?}", texts(&vi));
+    // The picture is drawn from the Vietnamese text (the master's own: the built-in layouts hold
+    // none, an imported file's do).
+    let draw = |d: &deckcraft_model::Presentation| {
+        let opts = deckcraft_render::RenderOpts { scale: 0.5, edit: true, ..Default::default() };
+        deckcraft_render::render_layout(d, 0, None, &opts).pixels
+    };
+    let vietnamese = draw(&vi);
+    assert!(vietnamese.iter().any(|byte| *byte < 128), "a blank picture: no dark text on the white page");
+    assert!(draw(&doc) != vietnamese, "the picture kept the English text");
+}
+
+/// Share's icon is drawn in the button's text colour alone: its blue dots didn't read on the accent.
+#[test]
+fn the_share_icon_has_one_colour() {
+    let ink = Color32::WHITE;
+    let ctx = egui::Context::default();
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let r = egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(24.0, 24.0));
+        crate::icons::paint_mono(ui.painter(), r, crate::icons::Icon::Share, ink);
+    });
+    out.textures_delta.clear();
+    let mut dots = 0;
+    for s in out.shapes.drain(..) {
+        if let egui::Shape::Circle(c) = s.shape {
+            assert_eq!(c.fill, ink);
+            dots += 1;
+        }
+    }
+    assert!(dots >= 3, "{dots} dots");
+}
+
+/// Full-screen Slide Show: the controls stand inside their own opaque background, inside the
+/// window, whatever its size; the host can tell a show is running.
+#[test]
+fn the_slide_show_controls_stay_inside_their_background() {
+    for size in [egui::vec2(1440.0, 900.0), egui::vec2(1600.0, 860.0), egui::vec2(420.0, 700.0)] {
+        let mut h = harness(Language::Vi, "none");
+        h.state_mut().dialog = None;
+        h.set_size(size);
+        h.run_steps(4);
+        assert!(!h.state().is_presenting());
+        h.state_mut().start_show(0, false);
+        h.run_steps(3);
+        assert!(h.state().is_presenting());
+        for x in [300.0, 320.0] {
+            h.input_mut().events.push(egui::Event::PointerMoved(egui::pos2(x, 300.0)));
+            h.run_steps(2);
+        }
+        let buttons: Vec<egui::Rect> = ["◀", "▶", "Đen", "Trắng", "Kết thúc"].iter().map(|l| h.get_by_label(l).rect()).collect();
+        let all = buttons.iter().copied().reduce(|a, b| a.union(b)).unwrap();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+        let pill = boxes(&h)
+            .into_iter()
+            .find(|b| b.rect.contains_rect(all) && b.rect.height() < 60.0 && b.fill.a() == 255)
+            .unwrap_or_else(|| panic!("{size:?}: no opaque background around {all:?}"));
+        assert!(screen.contains_rect(pill.rect), "{size:?}: {:?}", pill.rect);
+        assert!((pill.rect.center().y - all.center().y).abs() <= 1.0, "{:?} and {all:?}", pill.rect);
+        assert!((all.left() - pill.rect.left()) - (pill.rect.right() - all.right()) <= 2.0, "{:?} and {all:?}", pill.rect);
+        assert!(contrast_ratio(pill.fill, Color32::WHITE) >= 4.5, "white text on {:?}", pill.fill);
+    }
+    let mut h = harness(Language::Vi, "none");
+    h.state_mut().dialog = None;
+    h.state_mut().start_show(0, true);
+    h.run_steps(3);
+    assert!(!h.state().is_presenting(), "Reading View stays in the window");
+}
+
+/// Paragraph: the second column of fields starts at one edge, whatever stands before it.
+#[test]
+fn the_paragraph_dialog_has_two_columns() {
+    let h = dialog_with("paragraph", &[]);
+    let window = dialog_rect(&h, "paragraph");
+    let mut lefts: Vec<f32> =
+        h.query_all_by_role(egui::accesskit::Role::TextInput).map(|n| n.rect()).filter(|r| window.contains_rect(*r)).map(|r| r.left()).collect();
+    lefts.sort_by(f32::total_cmp);
+    assert_eq!(lefts.len(), 6, "{lefts:?}");
+    assert!(lefts[1] - lefts[0] <= 1.0 && lefts[5] - lefts[2] <= 1.0, "{lefts:?}");
+}

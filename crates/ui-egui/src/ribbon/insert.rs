@@ -5,6 +5,7 @@ use super::{
     Color32, CornerRadius, Icon, Rect, Sense, SlideApp, Stroke, Tokens, Ui, big, big_button, big_button_ex, enabled, group, json, menu_item, pos2,
     run, tip, vec2,
 };
+use crate::nexus_dialog::Inputs as _;
 
 /// Photo Album is a split button: the main click starts a new album, the arrow edits one.
 fn photo_album_button(app: &mut SlideApp, ui: &mut Ui) {
@@ -92,8 +93,22 @@ pub(super) fn insert(app: &mut SlideApp, ui: &mut Ui) {
         big(app, ui, Icon::Link, "Link", "app.dialog", json!({"id": "hyperlink"}));
         let r = big_button(ui, Icon::Action, "Action", enabled(app, "insert.actionButton"));
         egui::Popup::menu(&r).show(|ui| {
-            for k in ["back", "forward", "beginning", "end", "home", "information", "return", "movie", "document", "sound", "help", "custom"] {
-                if ui.button(format!("Action Button: {k}")).clicked() {
+            // The names of the preset shapes these commands insert.
+            for (k, label) in [
+                ("back", "Action Button: Go Back or Previous"),
+                ("forward", "Action Button: Go Forward or Next"),
+                ("beginning", "Action Button: Go to Beginning"),
+                ("end", "Action Button: Go to End"),
+                ("home", "Action Button: Go Home"),
+                ("information", "Action Button: Get Information"),
+                ("return", "Action Button: Go Back"),
+                ("movie", "Action Button: Video"),
+                ("document", "Action Button: Document"),
+                ("sound", "Action Button: Sound"),
+                ("help", "Action Button: Help"),
+                ("custom", "Action Button: Custom"),
+            ] {
+                if ui.button(crate::i18n::tl(ui, label)).clicked() {
                     run(app, "insert.actionButton", json!({"kind": k}));
                 }
             }
@@ -171,7 +186,7 @@ fn render_icon_categories(app: &mut SlideApp, ui: &mut Ui, icons: &[deckcraft_en
         }
     }
     for cat in cats {
-        ui.label(egui::RichText::new(cat).small().strong());
+        ui.label(egui::RichText::new(crate::i18n::tl(ui, cat)).small().strong());
         ui.horizontal_wrapped(|ui| {
             for icon in icons.iter().filter(|i| i.category == cat) {
                 icon_cell(app, ui, icon, color, hover);
@@ -184,7 +199,9 @@ fn render_filtered_icons(app: &mut SlideApp, ui: &mut Ui, icons: &[deckcraft_eng
     let mut n = 0;
     ui.horizontal_wrapped(|ui| {
         for icon in icons {
-            if icon.name.contains(q) || icon.label.to_lowercase().contains(q) {
+            // NexusOffice: found by its name in the interface's language too.
+            let shown = icon_label(ui, icon);
+            if icon.name.contains(q) || icon.label.to_lowercase().contains(q) || shown.to_lowercase().contains(q) {
                 icon_cell(app, ui, icon, color, hover);
                 n += 1;
             }
@@ -201,7 +218,8 @@ fn icon_library(app: &mut SlideApp, ui: &mut Ui) {
     let (color, hover) = (t.text, t.hover);
     let id = ui.scope_id().with("icon-query");
     let mut query = ui.data_mut(|d| d.get_temp::<String>(id).unwrap_or_default());
-    ui.add(egui::TextEdit::singleline(&mut query).hint_text("Search icons").desired_width(ui.available_width()));
+    let (hint, width) = (crate::i18n::tl(ui, "Search icons"), ui.available_width());
+    ui.framed(|ui| ui.add(crate::nexus_dialog::line(&mut query).hint_text(hint).desired_width(width)));
     let q = query.trim().to_lowercase();
     ui.data_mut(|d| d.insert_temp(id, query));
     let icons = deckcraft_engine::icons::icons();
@@ -214,13 +232,18 @@ fn icon_library(app: &mut SlideApp, ui: &mut Ui) {
     });
 }
 
+/// An icon's name in the interface's language (the catalogue's `icon.{name}`).
+fn icon_label(ui: &Ui, icon: &deckcraft_engine::icons::Icon) -> String {
+    crate::i18n::tl_in(ui, "icon", icon.name, icon.label)
+}
+
 fn icon_cell(app: &mut SlideApp, ui: &mut Ui, icon: &deckcraft_engine::icons::Icon, color: Color32, hover: Color32) {
     let (r, resp) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(r, CornerRadius::same(4), hover);
     }
     paint_icon(ui.painter(), r.shrink(6.0), icon, color);
-    if resp.on_hover_text(icon.label).clicked() {
+    if resp.on_hover_text(icon_label(ui, icon)).clicked() {
         let _ = app.run("insert.icon", json!({"name": icon.name}));
         ui.close();
     }

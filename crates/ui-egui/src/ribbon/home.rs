@@ -50,24 +50,61 @@ fn clipboard_group(app: &mut SlideApp, ui: &mut Ui) {
     });
 }
 
+/// NexusOffice: `doc` as the layout pictures show it: the standard sample text of its first master
+/// ("Click to edit Master title style", "Second level"…) in `lang`. The presentation itself, and
+/// any other text its layouts hold, stays as it is.
+pub(crate) fn localized_layouts(
+    doc: &std::sync::Arc<deckcraft_model::Presentation>,
+    lang: crate::i18n::Language,
+) -> std::sync::Arc<deckcraft_model::Presentation> {
+    fn shapes(list: &mut [deckcraft_model::Shape], lang: crate::i18n::Language) {
+        for s in list.iter_mut().filter(|s| s.ph.is_some()) {
+            for p in s.text.iter_mut().flat_map(|t| t.paragraphs.iter_mut()) {
+                let text: String = p.runs.iter().map(|r| r.text.as_str()).collect();
+                let known = text.starts_with("Click ") || text.ends_with(" level");
+                let Some(shown) = lang.lookup(text.trim()).filter(|_| known) else { continue };
+                p.runs.truncate(1);
+                if let Some(r) = p.runs.first_mut() {
+                    r.text = shown.to_string();
+                }
+            }
+        }
+    }
+    if lang == crate::i18n::Language::En {
+        return doc.clone();
+    }
+    let mut out = doc.clone();
+    if let Some(m) = std::sync::Arc::make_mut(&mut out).masters.first_mut() {
+        let m = std::sync::Arc::make_mut(m);
+        shapes(&mut m.shapes, lang);
+        for l in &mut m.layouts {
+            shapes(&mut l.shapes, lang);
+        }
+    }
+    out
+}
+
 pub(crate) fn layout_menu(app: &mut SlideApp, ui: &mut Ui, cmd: &str) {
     let layouts: Vec<(String, deckcraft_model::LayoutId)> = app
         .session
         .active()
         .and_then(|d| d.doc.masters.first().map(|m| m.layouts.iter().map(|l| (l.name.clone(), l.id)).collect()))
         .unwrap_or_default();
+    // NexusOffice: the pictures' sample text in the interface's language.
+    let lang = app.ui.language;
+    let doc = app.session.active().map(|d| localized_layouts(&d.doc, lang));
     egui::Grid::new(("layouts", cmd)).spacing(vec2(6.0, 6.0)).show(ui, |ui| {
         for (k, (name, id)) in layouts.iter().enumerate() {
             let idx = app.session.active().and_then(|d| d.doc.masters.first().and_then(|m| m.layouts.iter().position(|l| l.id == *id)));
             let resp = ui.vertical(|ui| {
                 let (rect, resp) = ui.allocate_exact_size(vec2(96.0, 54.0), Sense::click());
-                if let (Some(d), Some(li)) = (app.session.active(), idx) {
+                if let (Some(doc), Some(li)) = (&doc, idx) {
                     let img = deckcraft_render::render_layout(
-                        &d.doc,
+                        doc,
                         0,
                         Some(li),
                         &deckcraft_render::RenderOpts {
-                            scale: 192.0 / d.doc.slide_size.width.max(1.0),
+                            scale: 192.0 / doc.slide_size.width.max(1.0),
                             edit: true,
                             size: Some((192, 108)),
                             ..Default::default()

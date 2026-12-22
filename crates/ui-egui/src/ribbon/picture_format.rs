@@ -4,6 +4,7 @@ use super::{
     Color32, CornerRadius, Icon, Rect, SlideApp, Stroke, Ui, Value, big, big_button, color_split, enabled, group, json, pos2, rows, run, scheme,
     small, small_button_ex, theme, vec2, widgets,
 };
+use crate::nexus_dialog::Inputs as _;
 
 /// Render the Picture Format tab's corrections, colour, artistic effects, transparency, styles,
 /// border, and picture actions.
@@ -315,8 +316,8 @@ fn compress_menu(app: &mut SlideApp, ui: &mut Ui) {
     let id = egui::Id::unique("compress_pictures_opts");
     let (mut ppi, mut only_selected, mut delete_cropped): (u32, bool, bool) = ui.data_mut(|d| d.get_temp(id).unwrap_or((220, true, true)));
     ui.label(egui::RichText::new("Compression options").strong());
-    ui.checkbox(&mut only_selected, crate::i18n::tr(ui.ctx(), "Apply only to this picture"));
-    ui.checkbox(&mut delete_cropped, crate::i18n::tr(ui.ctx(), "Delete cropped areas of pictures"));
+    ui.check_box(&mut only_selected, crate::i18n::tr(ui.ctx(), "Apply only to this picture"));
+    ui.check_box(&mut delete_cropped, crate::i18n::tr(ui.ctx(), "Delete cropped areas of pictures"));
     ui.separator();
     ui.label(egui::RichText::new("Resolution").strong());
     for (v, label) in [
@@ -325,7 +326,7 @@ fn compress_menu(app: &mut SlideApp, ui: &mut Ui) {
         (150, "Web (150 ppi): good for web pages and projectors"),
         (96, "E-mail (96 ppi): minimise document size for sharing"),
     ] {
-        ui.radio_value(&mut ppi, v, label);
+        ui.radio_choice(&mut ppi, v, label);
     }
     ui.data_mut(|d| d.insert_temp(id, (ppi, only_selected, delete_cropped)));
     ui.separator();

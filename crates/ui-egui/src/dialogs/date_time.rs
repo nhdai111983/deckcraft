@@ -68,9 +68,9 @@ pub(super) fn date_time_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
     let lang_label = langs.iter().find(|(k, _)| *k == lang).map(|(_, l)| *l).unwrap_or("English (United States)");
     let lang_label = tl(ui, lang_label).into_owned();
     let lang_label = lang_label.as_str();
-    ui.horizontal(|ui| {
-        nd::section(ui, "Language:");
-        let opened = craft_ui::ComboBox::from_id_salt("date-lang").selected_text(lang_label).width(220.0).show_ui(ui, |ui| {
+    let label = tl(ui, "Language:");
+    nd::field_row(ui, &label, false, |ui, width, _| {
+        let opened = craft_ui::ComboBox::from_id_salt("date-lang").selected_text(lang_label).width(width).show_ui(ui, |ui| {
             for (k, l) in &langs {
                 if ui.selectable_label(lang == *k, tl(ui, l)).clicked() {
                     d.fields.insert("language".into(), (*k).to_string());

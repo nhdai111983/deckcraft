@@ -2,10 +2,11 @@ use super::font::len_kept;
 use super::font::pt_field;
 use super::font::pt_kept;
 use super::lang_of;
-use super::{Dialog, SlideApp, Ui, Value, buttons, choice, inches_text, json, json_text, labeled_text, pt_text, seed_once, vec2};
+use super::{Dialog, SlideApp, Ui, Value, buttons, choice, inches_text, json, json_text, labeled_text, pt_text, seed_once};
 use crate::i18n::units;
 use crate::i18n::units::LengthUnit;
 use crate::i18n::{tl, tl_in};
+use crate::nexus_dialog::Inputs as _;
 
 fn seed_paragraph_fields(d: &mut Dialog) {
     let lang = lang_of(d);
@@ -60,6 +61,17 @@ fn unit_symbol(ui: &Ui) -> &'static str {
     LengthUnit::of(crate::i18n::current(ui.ctx())).symbol()
 }
 
+/// The two label columns of the dialog.
+const COL: f32 = 136.0;
+const COL_2: f32 = 128.0;
+
+/// Moves to the second label column: past the widest control of the first (a 140 px list).
+fn second_column(ui: &mut Ui) {
+    let at = ui.max_rect().left() + COL + 140.0 + 24.0;
+    let here = ui.cursor().left();
+    ui.add_space((at - here).max(0.0));
+}
+
 fn line_preset_label(kind: &str, value: &str) -> &'static str {
     if kind == "exactly" {
         "Exactly"
@@ -75,10 +87,10 @@ fn line_preset_label(kind: &str, value: &str) -> &'static str {
 
 /// Home › Paragraph launcher. One OK applies alignment, indentation and spacing together.
 pub(super) fn paragraph_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
-    ui.set_min_width(460.0);
+    ui.set_min_width(520.0);
     seed_paragraph_fields(d);
     ui.horizontal(|ui| {
-        ui.add_sized(vec2(110.0, 20.0), egui::Label::new(tl(ui, "Alignment")));
+        ui.label_cell(COL, tl(ui, "Alignment"));
         choice(
             ui,
             d,
@@ -97,30 +109,30 @@ pub(super) fn paragraph_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
     });
     ui.label(egui::RichText::new(tl(ui, "Indentation")).strong());
     ui.horizontal(|ui| {
-        let _ = labeled_text(ui, d, "Before text", "before", 64.0);
+        let _ = labeled_text(ui, d, "Before text", "before", (COL, 64.0));
         ui.label(unit_symbol(ui));
-        ui.add_space(12.0);
-        let _ = labeled_text(ui, d, "After text", "after", 64.0);
+        second_column(ui);
+        let _ = labeled_text(ui, d, "After text", "after", (COL_2, 64.0));
         ui.label(unit_symbol(ui));
     });
     ui.horizontal(|ui| {
-        ui.add_sized(vec2(110.0, 20.0), egui::Label::new(tl(ui, "Special")));
+        ui.label_cell(COL, tl(ui, "Special"));
         choice(ui, d, "paragraph_special", "Special", "special", &[("none", "None"), ("first", "First line"), ("hanging", "Hanging")]);
-        ui.add_space(8.0);
-        let _ = labeled_text(ui, d, "By", "by", 64.0);
+        second_column(ui);
+        let _ = labeled_text(ui, d, "By", "by", (COL_2, 64.0));
         ui.label(unit_symbol(ui));
     });
     ui.label(egui::RichText::new(tl(ui, "Spacing")).strong());
     ui.horizontal(|ui| {
-        let _ = labeled_text(ui, d, "Spacing before", "spaceBefore", 64.0);
+        let _ = labeled_text(ui, d, "Spacing before", "spaceBefore", (COL, 64.0));
         ui.label("pt");
-        ui.add_space(12.0);
-        let _ = labeled_text(ui, d, "Spacing after", "spaceAfter", 64.0);
+        second_column(ui);
+        let _ = labeled_text(ui, d, "Spacing after", "spaceAfter", (COL_2, 64.0));
         ui.label("pt");
     });
     let mut picked: Option<(&'static str, Option<&'static str>)> = None;
     ui.horizontal(|ui| {
-        let field = ui.add_sized(vec2(110.0, 20.0), egui::Label::new(tl(ui, "Line spacing")));
+        let field = ui.label_cell(COL, tl(ui, "Line spacing"));
         let kind = d.get("lineKind", "multiple");
         // NexusOffice: "1,5" in Vietnamese is the 1.5 lines preset too.
         let value = d.get("lineValue", "1").replace(',', ".");
@@ -144,8 +156,8 @@ pub(super) fn paragraph_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
                 }
             });
         let _ = combo.response.labelled_by(field.id);
-        ui.add_space(8.0);
-        let _ = labeled_text(ui, d, "At", "lineValue", 64.0);
+        second_column(ui);
+        let _ = labeled_text(ui, d, "At", "lineValue", (COL_2, 64.0));
     });
     if let Some((kind, value)) = picked {
         d.fields.insert("lineKind".into(), kind.into());

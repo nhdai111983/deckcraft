@@ -165,7 +165,7 @@ impl Show {
         // Clicks on the on-screen controls must not also advance.
         ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| {
             let r = ctx.content_rect();
-            (self.reading && p.y > r.max.y - 34.0) || (!self.reading && tool_bar_rect(r).expand(8.0).contains(p))
+            (self.reading && p.y > r.max.y - 34.0) || (!self.reading && self.bar.unwrap_or_else(|| tool_bar_rect(r)).expand(8.0).contains(p))
         })
     }
 }
@@ -184,7 +184,7 @@ const WHEEL_ZOOM_MAX: f32 = 4.0;
 
 pub(crate) const GRID_CAP: usize = 48;
 
-const TOOL_BAR_W: f32 = 520.0;
+pub(super) const TOOL_BAR_W: f32 = 520.0;
 
 #[derive(Clone, Copy)]
 pub(super) struct Zoom {

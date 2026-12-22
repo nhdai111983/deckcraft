@@ -3,6 +3,7 @@ use super::{
     Align2, Color32, CornerRadius, Icon, Rect, Sense, SlideApp, Stroke, Tokens, Ui, Value, big, big_button, group, json, pos2, rows, run, theme,
     vec2, widgets,
 };
+use crate::nexus_dialog::Inputs as _;
 
 // ---------- Transitions ----------
 
@@ -107,7 +108,7 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
                     ui.separator();
                     let has = cur.as_ref().is_some_and(|t| t.sound.is_some());
                     let mut lp = cur.as_ref().is_some_and(|t| t.sound_loop);
-                    if ui.add_enabled(has, egui::Checkbox::new(&mut lp, "Loop Until Next Sound")).changed() {
+                    if ui.framed(|ui| ui.add_enabled(has, egui::Checkbox::new(&mut lp, crate::i18n::tl(ui, "Loop Until Next Sound")))).changed() {
                         run(app, "transition.sound", json!({"loop": lp}));
                     }
                 });
@@ -124,14 +125,14 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
             });
             ui.horizontal(|ui| {
                 let mut click = cur.as_ref().is_none_or(|t| t.advance_on_click);
-                if ui.checkbox(&mut click, crate::i18n::tr(ui.ctx(), "On Mouse Click")).changed() {
+                if ui.check_box(&mut click, crate::i18n::tr(ui.ctx(), "On Mouse Click")).changed() {
                     run(app, "transition.timing", json!({"onClick": click}));
                 }
             });
             ui.horizontal(|ui| {
                 let after = cur.as_ref().and_then(|t| t.advance_after_ms);
                 let mut on = after.is_some();
-                if ui.checkbox(&mut on, crate::i18n::tr(ui.ctx(), "After:")).changed() {
+                if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "After:")).changed() {
                     run(app, "transition.timing", json!({"after": if on { json!(after.unwrap_or(0)) } else { Value::Null }}));
                 }
                 if let Some(v) = widgets::spinner(ui, "tafter", "After", after.unwrap_or(0) as f64 / 1000.0, 1.0, "", 46.0) {
