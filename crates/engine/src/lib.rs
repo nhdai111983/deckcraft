@@ -25,6 +25,7 @@ pub mod nexus;
 pub mod nexus_templates_vi;
 pub mod nexus_vi;
 pub mod nexus_vn_legacy;
+pub mod nexus_vn_reading;
 pub mod nexus_wordart;
 pub mod recovery;
 pub mod sample;

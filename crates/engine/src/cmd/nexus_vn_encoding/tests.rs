@@ -104,3 +104,22 @@ fn unicode_text_in_an_old_font_is_kept() {
     s.execute(ID, &json!({"from": "vni"})).unwrap();
     assert_eq!(texts(&s), before);
 }
+
+/// Short words typed in Unicode over an old font are kept, a word that could be either follows
+/// them, and old text in the same deck is still converted.
+#[test]
+fn short_unicode_boxes_are_kept() {
+    let mut s = Session::with_new();
+    s.execute("slide.new", &json!({"layout": "blank"})).unwrap();
+    let words = ["Có", "Không", "Tên", "Giá", "mét"];
+    for (y, word) in (0..).zip(words) {
+        text_box(&mut s, 10.0 + 40.0 * f64::from(y), word, ".VnTime");
+    }
+    text_box(&mut s, 300.0, "S\u{00E8} l\u{00AD}\u{00EE}ng", ".VnTime");
+    s.execute(ID, &json!({})).unwrap();
+    let all = texts(&s);
+    for word in words {
+        assert!(find(&all, word).is_some(), "{word} is kept: {all:?}");
+    }
+    assert!(find(&all, "Số lượng").is_some(), "{all:?}");
+}
