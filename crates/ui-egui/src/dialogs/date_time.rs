@@ -78,10 +78,13 @@ pub(super) fn date_time_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
             }
         });
         let shown = lang_label.to_string();
-        opened.response.widget_info(move || {
-            let mut info = egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Language");
-            info.current_text_value = Some(shown.clone());
-            info
+        opened.response.widget_info({
+            let said = crate::i18n::tl(ui, "Language").to_string();
+            move || {
+                let mut info = egui::WidgetInfo::labeled(egui::Role::ComboBox, true, said.as_str());
+                info.current_text_value = Some(shown.clone());
+                info
+            }
         });
     });
     // Languages without month and day names list fewer formats; English and Vietnamese list them all.

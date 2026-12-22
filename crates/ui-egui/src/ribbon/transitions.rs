@@ -15,7 +15,7 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let playing = app.show.as_ref().is_some_and(|s| s.preview_only);
         let resp = widgets::big_toggle(ui, Icon::Preview, "Preview", true, playing);
-        if resp.on_hover_text("Play this slide's transition").clicked() {
+        if resp.on_hover_text(crate::i18n::tl(ui, "Play this slide's transition")).clicked() {
             let to = app.session.active().map(|d| d.selection.slide).unwrap_or(0);
             app.start_show(to, true);
             let now = ui.input(|i| i.time);
@@ -65,7 +65,7 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
         let r = big_button(ui, Icon::EffectOptions, "Effect\nOptions", !rows.is_empty());
         egui::Popup::menu(&r).show(|ui| {
             for &(o, on) in &rows {
-                if ui.selectable_label(on, deckcraft_model::anim::transition_option_label(&kind, o)).clicked() {
+                if ui.selectable_label(on, crate::i18n::tl(ui, &deckcraft_model::anim::transition_option_label(&kind, o)).into_owned()).clicked() {
                     run(app, "transition.options", json!({"option": o}));
                     ui.close();
                 }
@@ -93,7 +93,7 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
                     }
                     ui.separator();
                     for (id, label) in deckcraft_engine::sounds::BUILTIN {
-                        if ui.button(label).clicked() {
+                        if ui.button(crate::i18n::tl(ui, label)).clicked() {
                             let lp = cur.as_ref().is_some_and(|t| t.sound_loop);
                             run(app, "transition.sound", json!({"builtin": id, "loop": lp}));
                         }
@@ -104,7 +104,7 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
                     if r.clicked() {
                         app.pick_transition_sound();
                     }
-                    r.on_disabled_hover_text("Choosing a sound file needs the desktop app");
+                    r.on_disabled_hover_text(crate::i18n::tl(ui, "Choosing a sound file needs the desktop app"));
                     ui.separator();
                     let has = cur.as_ref().is_some_and(|t| t.sound.is_some());
                     let mut lp = cur.as_ref().is_some_and(|t| t.sound_loop);

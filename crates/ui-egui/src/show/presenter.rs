@@ -239,7 +239,10 @@ pub(super) fn presenter_window(ctx: &egui::Context, show: &mut Show, doc: &std::
             }
             if show.zoom_arm {
                 let hit = ui.interact(cr, ui.scope_id().with("presenter_zoom"), Sense::click());
-                hit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Zoom"));
+                hit.widget_info({
+                    let said = crate::i18n::tl(ui, "Zoom").to_string();
+                    move || egui::WidgetInfo::labeled(egui::Role::Button, true, said.as_str())
+                });
                 if hit.clicked()
                     && let Some(p) = hit.interact_pointer_pos()
                     && cr.width() > 1.0

@@ -111,7 +111,10 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                     }
                 }
             });
-            combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Print range"));
+            combo.response.widget_info({
+                let said = crate::i18n::tl(ui, "Print range").to_string();
+                move || egui::WidgetInfo::labeled(egui::Role::ComboBox, true, said.as_str())
+            });
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let l = ui.label(crate::i18n::tr(ui.ctx(), "Slides:"));
@@ -134,7 +137,10 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                     }
                 }
             });
-            combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Print layout"));
+            combo.response.widget_info({
+                let said = crate::i18n::tl(ui, "Print layout").to_string();
+                move || egui::WidgetInfo::labeled(egui::Role::ComboBox, true, said.as_str())
+            });
             ui.add_space(4.0);
             // PowerPoint prints full-page slides on slide-shaped pages; paper and orientation are
             // for notes pages and handouts.
@@ -151,7 +157,10 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                         }
                     })
                     .response
-                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Paper size"));
+                    .widget_info({
+                        let said = crate::i18n::tl(ui, "Paper size").to_string();
+                        move || egui::WidgetInfo::labeled(egui::Role::ComboBox, true, said.as_str())
+                    });
                 ui.add_space(4.0);
                 let orient =
                     crate::i18n::tr(ui.ctx(), if bs.print_landscape { "Landscape Orientation" } else { "Portrait Orientation" }).into_owned();
@@ -166,7 +175,10 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                         }
                     })
                     .response
-                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Orientation"));
+                    .widget_info({
+                        let said = crate::i18n::tl(ui, "Orientation").to_string();
+                        move || egui::WidgetInfo::labeled(egui::Role::ComboBox, true, said.as_str())
+                    });
             });
             ui.add_space(4.0);
             if ui.check_box(&mut bs.print_hidden, crate::i18n::tr(ui.ctx(), "Print Hidden Slides")).changed() {
@@ -346,7 +358,10 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                                 }
                             }
                         });
-                    combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Slides per page"));
+                    combo.response.widget_info({
+                        let said = crate::i18n::tl(ui, "Slides per page").to_string();
+                        move || egui::WidgetInfo::labeled(egui::Role::ComboBox, true, said.as_str())
+                    });
                     ui.add_space(10.0);
                     if square_button(ui, Icon::Notes, "Create Handouts", true).clicked() {
                         app.export_as("pdf", json!({"layout": "handouts", "perPage": bs.handouts_per_page}));

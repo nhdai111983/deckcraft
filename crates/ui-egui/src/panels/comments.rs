@@ -30,7 +30,7 @@ pub(super) fn revisions(app: &mut SlideApp, ui: &mut Ui) {
         if ui.button(crate::i18n::current(ui.ctx()).fill("Accept All ({n})", &[("n", &changes.len().to_string())])).clicked() {
             run(app, "review.accept", json!({"all": true}));
         }
-        if ui.button(format!("Reject All ({})", changes.len())).clicked() {
+        if ui.button(crate::i18n::current(ui.ctx()).fill("Reject All ({n})", &[("n", &changes.len().to_string())])).clicked() {
             run(app, "review.reject", json!({"all": true}));
         }
     });
@@ -61,7 +61,7 @@ pub(super) fn revisions(app: &mut SlideApp, ui: &mut Ui) {
                     run(app, "slide.go", json!({"index": (slide as usize).min(max)}));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Reject").clicked() {
+                    if ui.small_button(crate::i18n::tl(ui, "Reject")).clicked() {
                         run(app, "review.reject", json!({"index": i}));
                     }
                     if ui.small_button(crate::i18n::tl(ui, "Accept")).clicked() {

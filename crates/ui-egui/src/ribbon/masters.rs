@@ -106,7 +106,13 @@ pub(super) fn handout_master(app: &mut SlideApp, ui: &mut Ui) {
         let r = big_button(ui, Icon::Layout, &app.ui.language.fill("Slides Per Page: {n}", &[("n", &app.ui.handout_per_page.to_string())]), true);
         egui::Popup::menu(&r).show(|ui| {
             for n in [1u8, 2, 3, 4, 6, 9] {
-                if ui.selectable_label(app.ui.handout_per_page == n, format!("{n} Slide{}", if n == 1 { "" } else { "s" })).clicked() {
+                if ui
+                    .selectable_label(
+                        app.ui.handout_per_page == n,
+                        crate::i18n::current(ui.ctx()).fill(if n == 1 { "{n} Slide" } else { "{n} Slides" }, &[("n", &n.to_string())]),
+                    )
+                    .clicked()
+                {
                     app.ui.handout_per_page = n;
                 }
             }

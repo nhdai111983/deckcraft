@@ -12,10 +12,16 @@ fn photo_album_button(app: &mut SlideApp, ui: &mut Ui) {
     let en = enabled(app, "insert.photoAlbum");
     let (main, arrow) = big_button_ex(ui, Icon::Picture, "Photo\nAlbum", en, true, false);
     let _ = main.clone().on_hover_text(tip("insert.photoAlbum", "Photo Album…"));
-    main.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, en, "Photo Album…"));
+    main.widget_info({
+        let said = crate::i18n::tl(ui, "Photo Album…").to_string();
+        move || egui::WidgetInfo::labeled(egui::Role::Button, en, said.as_str())
+    });
     if let Some(a) = &arrow {
-        let _ = a.clone().on_hover_text("Photo Album options");
-        a.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, en, "Photo Album options"));
+        let _ = a.clone().on_hover_text(crate::i18n::tl(ui, "Photo Album options"));
+        a.widget_info({
+            let said = crate::i18n::tl(ui, "Photo Album options").to_string();
+            move || egui::WidgetInfo::labeled(egui::Role::Button, en, said.as_str())
+        });
     }
     if main.clicked() {
         run(app, "insert.photoAlbum", json!({}));

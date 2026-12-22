@@ -25,7 +25,8 @@ pub(super) fn smartart(app: &mut SlideApp, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.add_space(16.0 * node.level as f32);
             ui.label("•");
-            let te = egui::TextEdit::singleline(draft).id(id).hint_text("Diagram text").desired_width(f32::INFINITY);
+            let te =
+                egui::TextEdit::singleline(draft).id(id).hint_text(crate::i18n::tl(ui, "Diagram text").into_owned()).desired_width(f32::INFINITY);
             let r = ui.add(te);
             if app.ui.smartart_focus == Some(i) {
                 r.request_focus();
