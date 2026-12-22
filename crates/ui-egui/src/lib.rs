@@ -33,6 +33,7 @@ pub mod nexus_save_prompt;
 #[cfg(test)]
 mod nexus_save_prompt_tests;
 mod nexus_screen_clip;
+mod nexus_search;
 pub mod nexus_toolbar;
 pub mod nexus_wordart;
 #[cfg(test)]

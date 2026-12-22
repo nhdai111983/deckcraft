@@ -631,14 +631,17 @@ fn rename(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn section_add(s: &mut Session, p: &Value) -> Result<Value> {
     let at = opt_usize_param(p, "at", "section.add")?.unwrap_or(s.doc()?.selection.slide);
-    let name = str_param(p, "name").unwrap_or("Untitled Section").to_string();
+    // NexusOffice: the names a section starts with are in the deck's language.
+    let lang = s.doc()?.doc.default_lang().map(str::to_string);
+    let word = |en| crate::nexus_vi::text(lang.as_deref(), en);
+    let name = str_param(p, "name").unwrap_or(word("Untitled Section")).to_string();
     s.edit(|doc, _| {
         let at = at.min(doc.slides.len().saturating_sub(1));
         let ids: Vec<SlideId> = doc.slides.iter().map(|x| x.id).collect();
         if doc.sections.is_empty() {
             // The slides before `at` go into a "Default Section".
             if at > 0 {
-                doc.sections.push(Section { name: "Default Section".into(), slides: ids.get(..at).map(<[_]>::to_vec).unwrap_or_default() });
+                doc.sections.push(Section { name: word("Default Section").into(), slides: ids.get(..at).map(<[_]>::to_vec).unwrap_or_default() });
             }
             doc.sections.push(Section { name, slides: ids.get(at..).map(<[_]>::to_vec).unwrap_or_default() });
         } else {
@@ -648,7 +651,7 @@ fn section_add(s: &mut Session, p: &Value) -> Result<Value> {
             let k = sec.slides.iter().position(|x| *x == start).unwrap_or(sec.slides.len());
             let tail = sec.slides.split_off(k);
             doc.sections.insert(si + 1, Section { name, slides: tail });
-            doc.sections.retain(|x| !x.slides.is_empty() || x.name != "Default Section");
+            doc.sections.retain(|x| !x.slides.is_empty() || ![word("Default Section"), "Default Section"].contains(&x.name.as_str()));
         }
         Ok(json!({"sections": doc.sections.len()}))
     })
