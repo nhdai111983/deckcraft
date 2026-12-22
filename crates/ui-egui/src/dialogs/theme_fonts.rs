@@ -1,5 +1,5 @@
 use super::lang_of;
-use super::{Dialog, SlideApp, Tokens, Ui, Value, buttons, json, vec2};
+use super::{Dialog, SlideApp, Tokens, Ui, Value, buttons, json};
 use crate::i18n::tl;
 use crate::i18n::tl_in;
 
@@ -33,8 +33,8 @@ fn theme_font_choices(app: &SlideApp, selected: &str) -> Vec<String> {
 
 /// Draw an accessible font combo box and update the selected family; the caller supplies the
 /// visible label.
-fn font_combo(ui: &mut Ui, label: &str, choices: &[String], selected: &mut String) {
-    let resp = craft_ui::ComboBox::from_id_salt(label).selected_text(selected.as_str()).width(240.0).show_ui(ui, |ui| {
+fn font_combo(ui: &mut Ui, width: f32, label: &str, choices: &[String], selected: &mut String) {
+    let resp = craft_ui::ComboBox::from_id_salt(label).selected_text(selected.as_str()).width(width).show_ui(ui, |ui| {
         for face in choices {
             if ui.selectable_label(selected == face, face).clicked() {
                 *selected = face.clone();
@@ -76,14 +76,10 @@ pub(super) fn theme_fonts_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog
     let bodies = theme_font_choices(app, &minor);
     let mut major = major;
     let mut minor = minor;
-    ui.horizontal(|ui| {
-        ui.add_sized(vec2(110.0, 18.0), egui::Label::new(tl(ui, "Heading:")));
-        font_combo(ui, "Heading font", &headings, &mut major);
-    });
-    ui.horizontal(|ui| {
-        ui.add_sized(vec2(110.0, 18.0), egui::Label::new(tl(ui, "Body:")));
-        font_combo(ui, "Body font", &bodies, &mut minor);
-    });
+    let name = tl(ui, "Heading:");
+    crate::nexus_dialog::field_row(ui, &name, false, |ui, width, _| font_combo(ui, width, "Heading font", &headings, &mut major));
+    let name = tl(ui, "Body:");
+    crate::nexus_dialog::field_row(ui, &name, false, |ui, width, _| font_combo(ui, width, "Body font", &bodies, &mut minor));
     d.fields.insert("major".into(), major.clone());
     d.fields.insert("minor".into(), minor.clone());
     ui.add_space(4.0);
@@ -94,10 +90,10 @@ pub(super) fn theme_fonts_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog
     ui.label(egui::RichText::new(lang.fill("Body sample  {font}", &[("font", &minor)])).size(14.0));
     ui.add_space(4.0);
     let mut name = d.get("schemeName", "");
-    ui.horizontal(|ui| {
-        ui.add_sized(vec2(110.0, 18.0), egui::Label::new(tl(ui, "Name:")));
+    let label = tl(ui, "Name:");
+    crate::nexus_dialog::field_row(ui, &label, false, |ui, width, _| {
         let access = tl_in(ui, "themeFonts", "schemeName", "Scheme name");
-        let resp = ui.add(egui::TextEdit::singleline(&mut name).desired_width(240.0).id_salt("schemeName"));
+        let resp = ui.add(crate::nexus_dialog::line(&mut name).desired_width(width).id_salt("schemeName"));
         let shown = name.clone();
         resp.widget_info(move || {
             let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, true, access.clone());

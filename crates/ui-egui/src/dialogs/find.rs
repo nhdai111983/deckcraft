@@ -1,6 +1,6 @@
 use super::lang_of;
 use super::num;
-use super::{Dialog, SlideApp, Ui, Value, check, field, json, vec2};
+use super::{Dialog, SlideApp, Ui, Value, check, field, json};
 use crate::i18n::Language;
 use crate::i18n::tl;
 use crate::i18n::units;
@@ -19,10 +19,11 @@ pub(super) fn find_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
     let replace_mode = d.get("replace", "0") == "1";
     // "Find what:" has the keyboard when the dialog opens, so Ctrl+F and typing finds (#951).
     let mut what = d.get("text", "");
-    ui.horizontal(|ui| {
-        // NexusOffice: the label in the interface's language, naming the field.
-        let l = ui.add_sized(vec2(120.0, 20.0), egui::Label::new(tl(ui, "Find what:")));
-        let r = ui.add(egui::TextEdit::singleline(&mut what).desired_width(180.0)).labelled_by(l.id);
+    // NexusOffice: the label in the interface's language, naming the field, in the same two columns
+    // as "Replace with:".
+    let name = tl(ui, "Find what:");
+    crate::nexus_dialog::field_row(ui, &name, false, |ui, width, label| {
+        let r = ui.add(crate::nexus_dialog::line(&mut what).desired_width(width)).labelled_by(label);
         // Enter finds the next match and leaves the keyboard here, so the search can be changed.
         if !d.fields.contains_key("focused") || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
             r.request_focus();
@@ -37,47 +38,48 @@ pub(super) fn find_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
     let whole = check(ui, d, "Find whole words only", "wholeWords", false);
     let text = d.get("text", "");
     let q = json!({"text": text, "matchCase": case, "wholeWords": whole});
-    let mut close = false;
-    let mut find_next = false;
-    ui.add_space(6.0);
-    ui.horizontal(|ui| {
-        let has = !text.is_empty();
-        if ui.add_enabled(has, egui::Button::new(tl(ui, "Find Next"))).clicked() || (has && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
-            find_next = true;
-        }
-        if replace_mode {
-            if ui.add_enabled(has, egui::Button::new(tl(ui, "Replace"))).clicked() {
-                let cur: Option<Value> = serde_json::from_str(&d.get("cur", "")).ok();
-                if let Some(at) = cur {
-                    let mut p = q.clone();
-                    p["with"] = json!(d.get("with", ""));
-                    p["at"] = at;
-                    if app.session.execute("text.replace", &p).is_ok() {
-                        let n = d.get("next", "1").parse::<usize>().unwrap_or(1);
-                        d.fields.insert("next".into(), n.saturating_sub(1).to_string());
-                    }
-                }
-                find_next = true;
-            }
-            if ui.add_enabled(has, egui::Button::new(tl(ui, "Replace All"))).clicked() {
-                let mut p = q.clone();
-                p["with"] = json!(d.get("with", ""));
-                let msg = match app.session.execute("text.replace", &p) {
-                    Ok(v) => {
-                        lang_of(d).fill("Replaced {n} occurrence(s).", &[("n", &v.get("replaced").and_then(Value::as_u64).unwrap_or(0).to_string())])
-                    }
-                    Err(_) => lang_of(d).fill("Nexus Slide can't find “{text}”.", &[("text", &text)]),
-                };
-                d.fields.insert("status".into(), msg);
-                d.fields.remove("cur");
-            }
-        } else if ui.button(tl(ui, "Replace…")).clicked() {
+    let status = d.get("status", "");
+    if !status.is_empty() {
+        ui.label(status);
+    }
+    let has = !text.is_empty();
+    // NexusOffice: the shared footer, Find Next (Enter) at the right edge.
+    let secondary: &[(&str, bool)] =
+        if replace_mode { &[("Close", true), ("Replace All", has), ("Replace", has)] } else { &[("Close", true), ("Replace…", true)] };
+    let f = crate::nexus_dialog::footer_of(ui, secondary, "Find Next", has);
+    let close = f.secondary == Some(0);
+    let mut find_next = f.primary;
+    match f.secondary {
+        Some(1) if !replace_mode => {
             d.fields.insert("replace".into(), "1".into());
         }
-        if ui.button(tl(ui, "Close")).clicked() {
-            close = true;
+        Some(1) => {
+            let mut p = q.clone();
+            p["with"] = json!(d.get("with", ""));
+            let msg = match app.session.execute("text.replace", &p) {
+                Ok(v) => {
+                    lang_of(d).fill("Replaced {n} occurrence(s).", &[("n", &v.get("replaced").and_then(Value::as_u64).unwrap_or(0).to_string())])
+                }
+                Err(_) => lang_of(d).fill("Nexus Slide can't find “{text}”.", &[("text", &text)]),
+            };
+            d.fields.insert("status".into(), msg);
+            d.fields.remove("cur");
         }
-    });
+        Some(2) => {
+            let cur: Option<Value> = serde_json::from_str(&d.get("cur", "")).ok();
+            if let Some(at) = cur {
+                let mut p = q.clone();
+                p["with"] = json!(d.get("with", ""));
+                p["at"] = at;
+                if app.session.execute("text.replace", &p).is_ok() {
+                    let n = d.get("next", "1").parse::<usize>().unwrap_or(1);
+                    d.fields.insert("next".into(), n.saturating_sub(1).to_string());
+                }
+            }
+            find_next = true;
+        }
+        _ => {}
+    }
     if find_next {
         let list = app.session.execute("text.find", &q).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default();
         if list.is_empty() {
@@ -109,11 +111,6 @@ pub(super) fn find_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
             );
             d.fields.insert("status".into(), msg);
         }
-    }
-    let status = d.get("status", "");
-    if !status.is_empty() {
-        ui.add_space(4.0);
-        ui.label(status);
     }
     close
 }

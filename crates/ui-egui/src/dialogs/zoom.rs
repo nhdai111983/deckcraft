@@ -2,6 +2,7 @@ use super::lang_of;
 use super::std_number;
 use super::{Dialog, SlideApp, Ui, buttons};
 use crate::i18n::tl;
+use crate::nexus_dialog::Inputs as _;
 
 /// Preset percents in the Zoom dialog, largest first.
 const ZOOM_PRESETS: &[u32] = &[400, 200, 150, 100, 75, 66, 50, 33];
@@ -27,19 +28,19 @@ pub(super) fn zoom_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
     let mut mode = d.get("mode", "percent");
     let mut percent = d.get("percent", "100");
     crate::nexus_dialog::section(ui, "Zoom to");
-    if ui.radio(mode == "fit", tl(ui, "Fit")).clicked() {
+    if ui.radio_button(mode == "fit", tl(ui, "Fit")).clicked() {
         mode = "fit".into();
     }
     for pct in ZOOM_PRESETS {
         let on = mode == "percent" && percent == pct.to_string();
-        if ui.radio(on, format!("{pct}%")).clicked() {
+        if ui.radio_button(on, format!("{pct}%")).clicked() {
             mode = "percent".into();
             percent = pct.to_string();
         }
     }
-    ui.horizontal(|ui| {
-        let l = ui.label(tl(ui, "Percent:"));
-        let edit = ui.add(egui::TextEdit::singleline(&mut percent).desired_width(72.0)).labelled_by(l.id);
+    let label = tl(ui, "Percent:");
+    crate::nexus_dialog::field_row(ui, &label, false, |ui, _, label| {
+        let edit = ui.add(crate::nexus_dialog::line(&mut percent).desired_width(72.0)).labelled_by(label);
         if edit.changed() {
             mode = "percent".into();
         }

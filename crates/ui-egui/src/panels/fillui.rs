@@ -2,6 +2,7 @@
 //! type, direction, angle and a stop bar (add, drag, recolour, set transparency, remove stops); and
 //! the pattern editor: a gallery of the preset patterns with foreground and background colors.
 
+use crate::nexus_dialog::Inputs as _;
 use deckcraft_color::{ColorScheme, ColorTransform, SchemeSlot};
 use deckcraft_model::ColorRef;
 use deckcraft_model::style::{Gradient, GradientFlip, GradientShape, GradientStop, PatternFill};
@@ -174,7 +175,7 @@ pub fn gradient_editor(ui: &mut Ui, id: &str, g: &Gradient, sc: &ColorScheme) ->
         GradientShape::Path { .. } => "Radial",
     };
     ui.horizontal(|ui| {
-        let field = ui.add_sized(vec2(70.0, 20.0), egui::Label::new(tl(ui, "Type")));
+        let field = ui.label_cell(70.0, tl(ui, "Type"));
         let kinds = ["Linear", "Radial", "Rectangular", "Path"].map(|k| (k, tl(ui, k)));
         let combo = craft_ui::ComboBox::from_id_salt((id, "kind")).selected_text(tl(ui, kind)).width(120.0).show_ui(ui, |ui| {
             for (k, shown) in kinds {
@@ -196,7 +197,7 @@ pub fn gradient_editor(ui: &mut Ui, id: &str, g: &Gradient, sc: &ColorScheme) ->
         let _ = combo.response.labelled_by(field.id);
     });
     ui.horizontal_wrapped(|ui| {
-        ui.add_sized(vec2(70.0, 20.0), egui::Label::new(tl(ui, "Direction")));
+        ui.label_cell(70.0, tl(ui, "Direction"));
         match &g.shape {
             GradientShape::Linear { angle, .. } => {
                 for (l, a) in DIRECTIONS_LINEAR {
@@ -220,7 +221,7 @@ pub fn gradient_editor(ui: &mut Ui, id: &str, g: &Gradient, sc: &ColorScheme) ->
     });
     if let GradientShape::Linear { angle, .. } = &g.shape {
         ui.horizontal(|ui| {
-            ui.add_sized(vec2(70.0, 20.0), egui::Label::new(tl(ui, "Angle")));
+            ui.label_cell(70.0, tl(ui, "Angle"));
             if let Some(a) = widgets::spinner(ui, &format!("{id}-angle"), "Angle", *angle, 15.0, "°", 70.0) {
                 out = Some(Gradient { shape: GradientShape::Linear { angle: a.rem_euclid(360.0), scaled: false }, ..g.clone() });
             }
@@ -293,7 +294,7 @@ pub fn gradient_editor(ui: &mut Ui, id: &str, g: &Gradient, sc: &ColorScheme) ->
     // The selected stop.
     if let Some(s) = g.stops.get(sel) {
         ui.horizontal(|ui| {
-            ui.add_sized(vec2(70.0, 20.0), egui::Label::new(tl(ui, "Color")));
+            ui.label_cell(70.0, tl(ui, "Color"));
             let (sw, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
             ui.painter().rect(sw, CornerRadius::same(3), c32(&s.color, sc), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
             let r = widgets::drop_button(ui, "", vec2(24.0, 20.0), true);
@@ -318,7 +319,7 @@ pub fn gradient_editor(ui: &mut Ui, id: &str, g: &Gradient, sc: &ColorScheme) ->
             }
         });
         ui.horizontal(|ui| {
-            ui.add_sized(vec2(70.0, 20.0), egui::Label::new(tl(ui, "Position")));
+            ui.label_cell(70.0, tl(ui, "Position"));
             if let Some(v) = widgets::spinner(ui, &format!("{id}-pos-{sel}"), "Position", (s.pos * 100.0).round(), 5.0, "%", 70.0) {
                 let mut ng = g.clone();
                 ng.stops[sel].pos = (v / 100.0).clamp(0.0, 1.0);
@@ -327,7 +328,7 @@ pub fn gradient_editor(ui: &mut Ui, id: &str, g: &Gradient, sc: &ColorScheme) ->
             }
         });
         ui.horizontal(|ui| {
-            let label = ui.add_sized(vec2(70.0, 20.0), egui::Label::new(tl(ui, "Transparency")));
+            let label = ui.label_cell(70.0, tl(ui, "Transparency"));
             let key = ui.scope_id().with((id, "tr", sel));
             let mut tr: f32 = ui.data_mut(|d| d.get_temp(key).unwrap_or(((1.0 - alpha_of(&s.color)) * 100.0) as f32));
             let r = ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut tr, 0.0..=100.0).suffix("%"))).labelled_by(label.id);
@@ -512,7 +513,7 @@ pub fn pattern_editor(ui: &mut Ui, pt: &PatternFill, sc: &ColorScheme) -> Option
     });
     for (label, foreground) in [("Foreground", true), ("Background", false)] {
         ui.horizontal(|ui| {
-            ui.add_sized(vec2(80.0, 20.0), egui::Label::new(tl(ui, label)));
+            ui.label_cell(80.0, tl(ui, label));
             let cur = if foreground { &pt.fg } else { &pt.bg };
             let (sw, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
             ui.painter().rect(sw, CornerRadius::same(3), c32(cur, sc), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);

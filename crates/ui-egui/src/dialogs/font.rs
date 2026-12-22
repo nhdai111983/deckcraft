@@ -1,9 +1,15 @@
 use super::lang_of;
 use super::std_number;
-use super::{Dialog, SlideApp, Ui, buttons, check, choice, color_label, finite_pt, json, json_text, labeled_text, seed_once, vec2};
+use super::{Dialog, SlideApp, Ui, buttons, check, choice, color_label, finite_pt, json, json_text, labeled_text, seed_once};
 use crate::i18n::Language;
 use crate::i18n::tl;
 use crate::i18n::units;
+use crate::nexus_dialog::Inputs as _;
+
+/// The two label columns, and the gap before the second.
+const COL: f32 = 96.0;
+const COL_2: f32 = 80.0;
+const GAP: f32 = 8.0;
 
 fn seed_font_fields(d: &mut Dialog) {
     let lang = lang_of(d);
@@ -87,10 +93,10 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
         fams.insert(0, family.clone());
     }
     ui.horizontal(|ui| {
-        let field = ui.add_sized(vec2(88.0, 20.0), egui::Label::new(tl(ui, "Font")));
+        let field = ui.label_cell(COL, tl(ui, "Font"));
         let combo = craft_ui::ComboBox::from_id_salt("font_dialog_family")
             .selected_text(if family.is_empty() { " " } else { family.as_str() })
-            .width(300.0)
+            .width(ui.available_width())
             .show_ui(ui, |ui| {
                 egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
                     for f in &fams {
@@ -103,13 +109,13 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
         let _ = combo.response.labelled_by(field.id);
     });
     ui.horizontal(|ui| {
-        let _ = labeled_text(ui, d, "Size", "size", 64.0);
-        ui.add_space(16.0);
+        let _ = labeled_text(ui, d, "Size", "size", (COL, 140.0));
+        ui.add_space(GAP);
         check(ui, d, "Bold", "bold", false);
         check(ui, d, "Italic", "italic", false);
     });
     ui.horizontal(|ui| {
-        ui.add_sized(vec2(88.0, 20.0), egui::Label::new(tl(ui, "Underline")));
+        ui.label_cell(COL, tl(ui, "Underline"));
         choice(
             ui,
             d,
@@ -118,24 +124,24 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
             "underline",
             &[("none", "None"), ("sng", "Single"), ("dbl", "Double"), ("heavy", "Heavy"), ("dotted", "Dotted"), ("dash", "Dash"), ("wavy", "Wavy")],
         );
-        ui.add_space(8.0);
-        let _ = labeled_text(ui, d, "Color", "color", 110.0);
+        ui.add_space(GAP);
+        let _ = labeled_text(ui, d, "Color", "color", (COL_2, 140.0));
     });
     ui.horizontal(|ui| {
-        ui.add_sized(vec2(88.0, 20.0), egui::Label::new(tl(ui, "Strikethrough")));
+        ui.label_cell(COL, tl(ui, "Strikethrough"));
         choice(ui, d, "font_dialog_strike", "Strikethrough", "strike", &[("none", "None"), ("sng", "Single"), ("dbl", "Double")]);
     });
     ui.horizontal(|ui| {
-        ui.add_sized(vec2(88.0, 20.0), egui::Label::new(tl(ui, "Baseline")));
+        ui.label_cell(COL, tl(ui, "Baseline"));
         choice(ui, d, "font_dialog_baseline", "Baseline", "baseline", &[("none", "None"), ("super", "Superscript"), ("sub", "Subscript")]);
-        ui.add_space(8.0);
-        ui.label(tl(ui, "Caps"));
+        ui.add_space(GAP);
+        ui.label_cell(COL_2, tl(ui, "Caps"));
         choice(ui, d, "font_dialog_caps", "Caps", "caps", &[("none", "None"), ("small", "Small caps"), ("all", "All caps")]);
     });
     ui.horizontal(|ui| {
-        ui.add_sized(vec2(88.0, 20.0), egui::Label::new(tl(ui, "Spacing")));
+        ui.label_cell(COL, tl(ui, "Spacing"));
         let mut spacing = d.get("spacing", "0");
-        let edited = ui.add(egui::TextEdit::singleline(&mut spacing).desired_width(64.0).hint_text("pt"));
+        let edited = ui.add(crate::nexus_dialog::line(&mut spacing).desired_width(64.0).hint_text("pt"));
         let mut picked = None;
         let lang = crate::i18n::current(ui.ctx());
         let presets = [("-3", "Very tight"), ("-1.5", "Tight"), ("0", "Normal"), ("3", "Loose"), ("6", "Very loose")]

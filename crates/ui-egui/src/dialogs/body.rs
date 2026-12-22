@@ -27,6 +27,8 @@ use super::{Dialog, SlideApp, Tokens, Ui, Value, buttons, check, field, field_of
 use crate::i18n::Language;
 use crate::i18n::tl;
 use crate::i18n::units;
+use crate::nexus_dialog::Inputs as _;
+use crate::nexus_dialog::field_row;
 
 /// Returns true when the dialog should close.
 pub(super) fn body(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
@@ -114,11 +116,11 @@ fn dlg_slide_size(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         put_slide_dim(d, "w", cur.width, ppu);
         put_slide_dim(d, "h", cur.height, ppu);
     }
-    let label = ui.label(tl(ui, "Slides sized for:"));
     let preset = d.get("preset", "");
-    let combo = craft_ui::ComboBox::from_id_salt("sizes").selected_text(if preset.is_empty() { tl(ui, "Custom") } else { tl(ui, &preset) }).show_ui(
-        ui,
-        |ui| {
+    let label = tl(ui, "Slides sized for:");
+    field_row(ui, &label, false, |ui, width, label| {
+        let shown = if preset.is_empty() { tl(ui, "Custom") } else { tl(ui, &preset) };
+        let combo = craft_ui::ComboBox::from_id_salt("sizes").selected_text(shown).width(width).show_ui(ui, |ui| {
             for (label, w, h) in deckcraft_model::defaults::SLIDE_SIZES {
                 if ui.selectable_label(preset == *label, tl(ui, label)).clicked() {
                     d.fields.insert("preset".into(), label.to_string());
@@ -126,18 +128,18 @@ fn dlg_slide_size(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                     put_slide_dim(d, "h", *h, ppu);
                 }
             }
-        },
-    );
-    let _ = combo.response.labelled_by(label.id);
+        });
+        let _ = combo.response.labelled_by(label);
+    });
     let abbr = unit_abbr(len);
     let (w_seed, h_seed) = (field_of(d, "w"), field_of(d, "h"));
     field(ui, d, &format!("Width ({abbr}):"), "w", &w_seed);
     field(ui, d, &format!("Height ({abbr}):"), "h", &h_seed);
     let (w, h) = (slide_dim_points(d, "w", ppu, cur.width), slide_dim_points(d, "h", ppu, cur.height));
-    ui.horizontal(|ui| {
-        ui.label(tl(ui, "Orientation:"));
-        let portrait = ui.radio(h > w, tl(ui, "Portrait")).clicked();
-        let landscape = ui.radio(w >= h, tl(ui, "Landscape")).clicked();
+    let label = tl(ui, "Orientation:");
+    field_row(ui, &label, false, |ui, _, _| {
+        let portrait = ui.radio_button(h > w, tl(ui, "Portrait")).clicked();
+        let landscape = ui.radio_button(w >= h, tl(ui, "Landscape")).clicked();
         // Picking the other orientation swaps the width and height fields.
         if portrait && w > h || landscape && h > w {
             put_slide_dim(d, "w", h, ppu);
@@ -165,17 +167,17 @@ fn dlg_header_footer(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let rows = date_rows("en-US");
     let label = rows.iter().find(|(k, _)| *k == fmt).map(|(_, s)| s.clone()).unwrap_or_else(|| fmt.clone());
     ui.add_enabled_ui(date && automatic, |ui| {
-        ui.horizontal(|ui| {
-            // NexusOffice: the label in the interface's language, naming the list.
-            let field = ui.label(format!("  {}", tl(ui, "Format:")));
-            let combo = craft_ui::ComboBox::from_id_salt("hf-date-format").selected_text(label).width(200.0).show_ui(ui, |ui| {
+        // NexusOffice: the label in the interface's language, naming the list.
+        let name = tl(ui, "Format:");
+        field_row(ui, &name, true, |ui, width, field| {
+            let combo = craft_ui::ComboBox::from_id_salt("hf-date-format").selected_text(label).width(width).show_ui(ui, |ui| {
                 for (kind, sample) in &rows {
                     if ui.selectable_label(fmt == *kind, sample).clicked() {
                         d.fields.insert("dateFormat".into(), (*kind).to_string());
                     }
                 }
             });
-            let _ = combo.response.labelled_by(field.id);
+            let _ = combo.response.labelled_by(field);
         });
     });
     let num_on = check(ui, d, "Slide number", "num", hf.slide_number);
@@ -263,7 +265,7 @@ fn dlg_setup_show(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ("Browsed by an individual (window)", "browsed"),
         ("Browsed at a kiosk (full screen)", "kiosk"),
     ] {
-        if ui.radio(ty == v, tl(ui, l)).clicked() {
+        if ui.radio_button(ty == v, tl(ui, l)).clicked() {
             d.fields.insert("type".into(), v.into());
         }
     }
@@ -274,19 +276,21 @@ fn dlg_setup_show(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let kc = check(ui, d, "Keep mouse cursor visible", "kc", app.ui.show_keep_cursor);
     let names: Vec<String> = app.session.active().map(|s| s.doc.custom_shows.iter().map(|c| c.name.clone()).collect()).unwrap_or_default();
     let chosen = d.fields.entry("custom".into()).or_insert_with(|| sh.custom_show.clone().unwrap_or_default()).clone();
-    let field = ui.label(tl(ui, "Slides"));
-    let label = if chosen.is_empty() { tl(ui, "All slides").into_owned() } else { chosen.clone() };
-    let combo = craft_ui::ComboBox::from_id_salt("setup_custom").selected_text(label).show_ui(ui, |ui| {
-        if ui.selectable_label(chosen.is_empty(), tl(ui, "All slides")).clicked() {
-            d.fields.insert("custom".into(), String::new());
-        }
-        for n in &names {
-            if ui.selectable_label(&chosen == n, n).clicked() {
-                d.fields.insert("custom".into(), n.clone());
+    let name = tl(ui, "Slides");
+    field_row(ui, &name, false, |ui, width, field| {
+        let label = if chosen.is_empty() { tl(ui, "All slides").into_owned() } else { chosen.clone() };
+        let combo = craft_ui::ComboBox::from_id_salt("setup_custom").selected_text(label).width(width).show_ui(ui, |ui| {
+            if ui.selectable_label(chosen.is_empty(), tl(ui, "All slides")).clicked() {
+                d.fields.insert("custom".into(), String::new());
             }
-        }
+            for n in &names {
+                if ui.selectable_label(&chosen == n, n).clicked() {
+                    d.fields.insert("custom".into(), n.clone());
+                }
+            }
+        });
+        let _ = combo.response.labelled_by(field);
     });
-    let _ = combo.response.labelled_by(field.id);
     let (ok, cancel) = buttons(ui, "OK");
     if ok {
         let ty = d.get("type", "speaker");
@@ -377,7 +381,7 @@ fn dlg_close(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
 
 fn dlg_comment(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let mut v = d.get("text", "");
-    ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Comment")).desired_rows(4).desired_width(320.0));
+    ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Comment")).desired_rows(4).desired_width(f32::INFINITY));
     d.fields.insert("text".into(), v.clone());
     let (ok, cancel) = buttons(ui, "Post");
     if ok && !v.trim().is_empty() {
@@ -446,11 +450,12 @@ fn dlg_bullets(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ("accent6", "Accent 6"),
     ];
     let color = d.get("color", "");
-    ui.horizontal(|ui| {
-        let field = ui.add_sized(vec2(120.0, 20.0), egui::Label::new(tl(ui, "Color:")));
+    let name = tl(ui, "Color:");
+    field_row(ui, &name, false, |ui, width, field| {
         let colors = colors.map(|(k, l)| (k, tl(ui, l)));
         let combo = craft_ui::ComboBox::from_id_salt("bullet-color")
             .selected_text(colors.iter().find(|c| c.0 == color).map_or(tl(ui, "Automatic"), |c| c.1.clone()))
+            .width(width)
             .show_ui(ui, |ui| {
                 for (k, l) in &colors {
                     if ui.selectable_label(color == *k, l.as_ref()).clicked() {
@@ -458,7 +463,7 @@ fn dlg_bullets(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                     }
                 }
             });
-        let _ = combo.response.labelled_by(field.id);
+        let _ = combo.response.labelled_by(field);
     });
     ui.horizontal(|ui| {
         if ui.button(tl(ui, "None")).on_hover_text(tl(ui, "Remove bullets and numbering")).clicked() {
@@ -534,13 +539,13 @@ fn dlg_action(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let kind = d.get("kind", cur_kind);
     let hyperlink = !matches!(kind.as_str(), "none" | "program" | "playMedia");
     let pick = |d: &mut Dialog, ui: &mut Ui, k: &str, l: &str| {
-        if ui.radio(d.get("kind", cur_kind) == k, tl(ui, l)).clicked() {
+        if ui.radio_button(d.get("kind", cur_kind) == k, tl(ui, l)).clicked() {
             d.fields.insert("kind".into(), k.into());
         }
     };
     pick(d, ui, "none", "None");
     ui.horizontal(|ui| {
-        let field = ui.radio(hyperlink, tl(ui, "Hyperlink to:"));
+        let field = ui.radio_button(hyperlink, tl(ui, "Hyperlink to:"));
         if field.clicked() && !hyperlink {
             d.fields.insert("kind".into(), "next".into());
         }
@@ -627,7 +632,7 @@ fn dlg_alt_text(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         .unwrap_or_default();
     ui.label(tl(ui, "How would you describe this object and its context to someone who is blind or has low vision?"));
     let mut v = d.get("text", &cur);
-    ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Alt text")).desired_rows(4).desired_width(340.0));
+    ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Alt text")).desired_rows(4).desired_width(f32::INFINITY));
     d.fields.insert("text".into(), v.clone());
     let deco = check(ui, d, "Mark as decorative", "deco", deco_now);
     let (ok, cancel) = buttons(ui, "OK");
@@ -640,7 +645,7 @@ fn dlg_alt_text(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
 fn dlg_outline(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     ui.label(tl(ui, "Paste or type an outline. Unindented lines become slide titles; tab-indented lines become bullets."));
     let mut v = d.get("text", "");
-    ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Outline")).desired_rows(10).desired_width(380.0).code_editor());
+    ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Outline")).desired_rows(10).desired_width(f32::INFINITY).code_editor());
     d.fields.insert("text".into(), v.clone());
     let (ok, cancel) = buttons(ui, "Insert");
     if ok {
@@ -688,7 +693,7 @@ fn dlg_reuse_slides(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             } else {
                 format!("{}  {}", i + 1, title.trim())
             };
-            if ui.checkbox(&mut on, label).changed() {
+            if ui.check_box(&mut on, label).changed() {
                 if on {
                     d.fields.remove(&format!("off{i}"));
                 } else {
@@ -698,7 +703,7 @@ fn dlg_reuse_slides(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         }
     });
     let mut keep = d.params.get("keep").and_then(Value::as_bool).unwrap_or(false);
-    if ui.checkbox(&mut keep, tl(ui, "Keep source formatting")).changed()
+    if ui.check_box(&mut keep, tl(ui, "Keep source formatting")).changed()
         && let Some(o) = d.params.as_object_mut()
     {
         o.insert("keep".into(), json!(keep));
@@ -750,16 +755,17 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ("Animated GIF (.gif)", "gif"),
         ("Outline/RTF (.rtf)", "rtf"),
     ] {
-        if ui.radio(fmt == f, tl(ui, l)).clicked() {
+        if ui.radio_button(fmt == f, tl(ui, l)).clicked() {
             d.fields.insert("fmt".into(), f.into());
         }
     }
     let pdf_layout = d.get("pdfLayout", "slides");
     if fmt == "pdf" {
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let field = ui.label(tl(ui, "Print layout:"));
+        let name = tl(ui, "Print layout:");
+        field_row(ui, &name, false, |ui, width, field| {
             let combo = craft_ui::ComboBox::from_id_salt("pdf_layout")
+                .width(width)
                 .selected_text(tl(
                     ui,
                     match pdf_layout.as_str() {
@@ -789,10 +795,10 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                         }
                     }
                 });
-            let _ = combo.response.labelled_by(field.id);
+            let _ = combo.response.labelled_by(field);
         });
         let mut hidden = d.get("pdfHidden", "false") == "true";
-        if ui.checkbox(&mut hidden, tl(ui, "Include hidden slides")).changed() {
+        if ui.check_box(&mut hidden, tl(ui, "Include hidden slides")).changed() {
             d.fields.insert("pdfHidden".into(), hidden.to_string());
         }
     }
@@ -801,7 +807,7 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ui.add_space(4.0);
         let mut clear = d.get("pngTransparent", "false") == "true";
         if ui
-            .checkbox(&mut clear, tl(ui, "Transparent background"))
+            .check_box(&mut clear, tl(ui, "Transparent background"))
             .on_hover_text(tl(ui, "Leave the slide background out: only what is on the slide is drawn"))
             .changed()
         {
@@ -845,29 +851,28 @@ fn dlg_replace_fonts(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let used: Vec<String> = app.session.execute("font.used", &json!({})).ok().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
     let mut from = d.get("from", used.first().map(String::as_str).unwrap_or(""));
     let mut to = d.get("to", "");
-    egui::Grid::new("replace_fonts").num_columns(2).spacing(vec2(10.0, 8.0)).show(ui, |ui| {
-        let field = ui.label(tl(ui, "Replace:"));
-        let combo = craft_ui::ComboBox::from_id_salt("rf_from").width(240.0).selected_text(from.clone()).show_ui(ui, |ui| {
+    let name = tl(ui, "Replace:");
+    field_row(ui, &name, false, |ui, width, field| {
+        let combo = craft_ui::ComboBox::from_id_salt("rf_from").width(width).selected_text(from.clone()).show_ui(ui, |ui| {
             for f in &used {
                 ui.selectable_value(&mut from, f.clone(), f);
             }
         });
-        let _ = combo.response.labelled_by(field.id);
-        ui.end_row();
-        ui.label(tl(ui, "With:"));
-        ui.vertical(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut to).desired_width(240.0).hint_text(tl(ui, "Font name")));
-            let needle = to.trim().to_lowercase();
-            egui::ScrollArea::vertical().max_height(140.0).id_salt("rf_list").show(ui, |ui| {
-                for f in crate::ribbon::font_families(app).iter().filter(|f| needle.is_empty() || f.to_lowercase().contains(&needle)).take(200) {
-                    if ui.selectable_label(f.eq_ignore_ascii_case(to.trim()), f).clicked() {
-                        to = f.clone();
-                    }
-                }
-            });
-        });
-        ui.end_row();
+        let _ = combo.response.labelled_by(field);
     });
+    let name = tl(ui, "With:");
+    field_row(ui, &name, false, |ui, width, field| {
+        let _ = ui.add(crate::nexus_dialog::line(&mut to).desired_width(width).hint_text(tl(ui, "Font name"))).labelled_by(field);
+    });
+    let needle = to.trim().to_lowercase();
+    let fonts: Vec<String> =
+        crate::ribbon::font_families(app).into_iter().filter(|f| needle.is_empty() || f.to_lowercase().contains(&needle)).take(200).collect();
+    let chosen = fonts.iter().position(|f| f.eq_ignore_ascii_case(to.trim()));
+    if let (Some(i), _) = crate::nexus_dialog::list_box(ui, "rf_list", &fonts, chosen, 140.0)
+        && let Some(f) = fonts.get(i)
+    {
+        to = f.clone();
+    }
     if let Some(msg) = d.fields.get("result") {
         ui.label(egui::RichText::new(msg.clone()).color(Tokens::get(ui.ctx()).text_dim));
     }
@@ -929,11 +934,11 @@ fn dlg_equation(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let mut v = d.get("eq", "");
     // NexusOffice: the input has the keyboard when the dialog opens; a live preview under it.
     let input = ui.add(
-        egui::TextEdit::singleline(&mut v)
+        crate::nexus_dialog::line(&mut v)
             .id(egui::Id::unique("nexus-equation-input"))
             .hint_text(tl(ui, "Equation"))
             .desired_width(crate::nexus_dialog::MIN_WIDTH)
-            .margin(vec2(6.0, 5.0))
+            .margin(vec2(8.0, 5.0))
             .min_size(vec2(0.0, 30.0))
             .font(theme::font(15.0)),
     );
@@ -973,7 +978,7 @@ fn dlg_paste_special(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     ui.label(tl(ui, "As:"));
     for (id, label) in OPTS {
         let ok = has_shapes || matches!(id, "destinationTheme" | "text");
-        ui.add_enabled_ui(ok, |ui| ui.radio_value(&mut cur, id.to_string(), tl(ui, label)));
+        ui.add_enabled_ui(ok, |ui| ui.radio_choice(&mut cur, id.to_string(), tl(ui, label)));
     }
     d.fields.insert("as".into(), cur.clone());
     let (ok, cancel) = buttons(ui, "OK");
@@ -1185,11 +1190,11 @@ fn dlg_language(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let mut all = !has_sel || d.get("scope", "") == "all";
     ui.horizontal(|ui| {
         ui.label(tl(ui, "Apply to:"));
-        if ui.add_enabled(has_sel, egui::RadioButton::new(!all, tl(ui, "Selected text"))).clicked() {
+        if ui.framed(|ui| ui.add_enabled(has_sel, egui::RadioButton::new(!all, tl(ui, "Selected text")))).clicked() {
             d.fields.insert("scope".into(), "sel".into());
             all = false;
         }
-        if ui.radio(all, tl(ui, "Whole presentation")).clicked() {
+        if ui.radio_button(all, tl(ui, "Whole presentation")).clicked() {
             d.fields.insert("scope".into(), "all".into());
             all = true;
         }
@@ -1213,7 +1218,7 @@ fn dlg_language(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     });
     ui.add_space(4.0);
     ui.label(egui::RichText::new(tl(ui, "Spelling is checked for languages marked (dictionary).")).small().weak());
-    if ui.checkbox(&mut no_proof, tl(ui, "Do not check spelling or grammar")).changed() {
+    if ui.check_box(&mut no_proof, tl(ui, "Do not check spelling or grammar")).changed() {
         d.fields.insert("noProof".into(), if no_proof { "1".into() } else { String::new() });
     }
     let (ok, cancel) = buttons(ui, "OK");
@@ -1282,7 +1287,7 @@ fn dlg_chart_data(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     egui::Grid::new("chartdata").striped(true).show(ui, |ui| {
         for row in grid.iter_mut() {
             for cell in row.iter_mut() {
-                ui.add(egui::TextEdit::singleline(cell).hint_text(tl(ui, "Chart cell")).desired_width(70.0));
+                ui.add(crate::nexus_dialog::line(cell).hint_text(tl(ui, "Chart cell")).desired_width(70.0));
             }
             ui.end_row();
         }
@@ -1380,7 +1385,7 @@ fn dlg_smartart(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     // NexusOffice: the sample items in the interface's language.
     let sample = ["Plan", "Build", "Launch"].map(|l| tl(ui, l).into_owned()).join("\n");
     let mut v = d.get("text", &sample);
-    ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Diagram items")).desired_rows(5).desired_width(320.0));
+    ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Diagram items")).desired_rows(5).desired_width(f32::INFINITY));
     d.fields.insert("text".into(), v.clone());
     let (ok, cancel) = buttons(ui, "Insert");
     if ok {
@@ -1412,22 +1417,22 @@ fn dlg_about(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
 
 fn dlg_autocorrect(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let pr = &mut app.session.prefs;
-    ui.checkbox(&mut pr.ac_two_initials, tl(ui, "Correct TWo INitial CApitals"));
-    ui.checkbox(&mut pr.ac_sentence_caps, tl(ui, "Capitalize first letter of sentences"));
-    ui.checkbox(&mut pr.ac_days, tl(ui, "Capitalize names of days"));
-    ui.checkbox(&mut pr.ac_caps_lock, tl(ui, "Correct accidental use of cAPS LOCK key"));
-    ui.checkbox(&mut pr.ac_fractions, tl(ui, "Replace fractions (1/2) with fraction characters (½)"));
-    ui.checkbox(&mut pr.ac_ordinals, tl(ui, "Ordinals (1st) with superscript"));
-    ui.checkbox(&mut pr.ac_lists, tl(ui, "Automatic bulleted and numbered lists"));
-    ui.checkbox(&mut pr.autocorrect, tl(ui, "Replace text as you type"));
+    ui.check_box(&mut pr.ac_two_initials, tl(ui, "Correct TWo INitial CApitals"));
+    ui.check_box(&mut pr.ac_sentence_caps, tl(ui, "Capitalize first letter of sentences"));
+    ui.check_box(&mut pr.ac_days, tl(ui, "Capitalize names of days"));
+    ui.check_box(&mut pr.ac_caps_lock, tl(ui, "Correct accidental use of cAPS LOCK key"));
+    ui.check_box(&mut pr.ac_fractions, tl(ui, "Replace fractions (1/2) with fraction characters (½)"));
+    ui.check_box(&mut pr.ac_ordinals, tl(ui, "Ordinals (1st) with superscript"));
+    ui.check_box(&mut pr.ac_lists, tl(ui, "Automatic bulleted and numbered lists"));
+    ui.check_box(&mut pr.autocorrect, tl(ui, "Replace text as you type"));
     ui.add_space(4.0);
     let mut from = d.get("from", "");
     let mut to = d.get("to", "");
     ui.horizontal(|ui| {
         let l = ui.label(tl(ui, "Replace"));
-        ui.add(egui::TextEdit::singleline(&mut from).desired_width(90.0)).labelled_by(l.id);
+        ui.add(crate::nexus_dialog::line(&mut from).desired_width(90.0)).labelled_by(l.id);
         let l = ui.label(tl(ui, "With"));
-        ui.add(egui::TextEdit::singleline(&mut to).desired_width(130.0)).labelled_by(l.id);
+        ui.add(crate::nexus_dialog::line(&mut to).desired_width(130.0)).labelled_by(l.id);
         if ui.add_enabled(!from.trim().is_empty(), egui::Button::new(tl(ui, "Add"))).clicked() {
             run(app, "text.autocorrect", json!({"add": [from.trim(), to]}));
             from.clear();
@@ -1463,7 +1468,7 @@ fn dlg_preferences(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     ui.label(egui::RichText::new(tl(ui, "General")).font(theme::bold(13.0)));
     let mut dark = app.ui.brightness == theme::Brightness::Dark;
-    if ui.checkbox(&mut dark, tl(ui, "Dark appearance")).changed() {
+    if ui.check_box(&mut dark, tl(ui, "Dark appearance")).changed() {
         let _ = app.run("view.dark", json!({"on": dark}));
     }
     crate::nexus_toolbar::accent_row(app, ui);
@@ -1477,7 +1482,7 @@ fn dlg_preferences(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     // thanh trượt vẫn qua `i18n::units::slider` để số hiện theo quy ước dấu phẩy thập phân.
     let r = ui
         .horizontal(|ui| {
-            ui.label(tl(ui, "Interface size:"));
+            ui.label_cell(crate::nexus_dialog::LABEL_W, tl(ui, "Interface size:"));
             ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut scale, 0.75..=1.75)))
         })
         .inner;
@@ -1495,17 +1500,17 @@ fn dlg_preferences(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     // PowerPoint takes the unit from the system's measurement setting; DeckCraft asks here.
     ui.horizontal(|ui| {
-        ui.label(tl(ui, "Measurement units:"));
+        ui.label_cell(crate::nexus_dialog::LABEL_W, tl(ui, "Measurement units:"));
         let units = &mut app.session.prefs.units;
-        ui.radio_value(units, deckcraft_geom::Unit::Inches, tl(ui, "Inches"));
-        ui.radio_value(units, deckcraft_geom::Unit::Centimeters, tl(ui, "Centimeters"));
+        ui.radio_choice(units, deckcraft_geom::Unit::Inches, tl(ui, "Inches"));
+        ui.radio_choice(units, deckcraft_geom::Unit::Centimeters, tl(ui, "Centimeters"));
     });
     ui.label(egui::RichText::new(tl(ui, "Editing")).font(theme::bold(13.0)));
-    ui.checkbox(&mut app.session.prefs.smart_guides, tl(ui, "Show smart guides"));
-    ui.checkbox(&mut app.session.prefs.snap_to_grid, tl(ui, "Snap objects to grid"));
-    ui.checkbox(&mut app.session.prefs.smart_quotes, tl(ui, "Replace straight quotes with smart quotes"));
+    ui.check_box(&mut app.session.prefs.smart_guides, tl(ui, "Show smart guides"));
+    ui.check_box(&mut app.session.prefs.snap_to_grid, tl(ui, "Snap objects to grid"));
+    ui.check_box(&mut app.session.prefs.smart_quotes, tl(ui, "Replace straight quotes with smart quotes"));
     ui.horizontal(|ui| {
-        ui.checkbox(&mut app.session.prefs.autocorrect, tl(ui, "AutoCorrect as you type"));
+        ui.check_box(&mut app.session.prefs.autocorrect, tl(ui, "AutoCorrect as you type"));
         if ui.button(tl(ui, "AutoCorrect Options…")).clicked() {
             *d = Dialog::new("autocorrect");
         }
@@ -1513,11 +1518,11 @@ fn dlg_preferences(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     if d.id != "preferences" {
         return false;
     }
-    ui.horizontal(|ui| {
-        let label = ui.label(tl(ui, "Your name (comments):"));
+    let label = tl(ui, "Your name (comments):");
+    field_row(ui, &label, false, |ui, width, label| {
         // Name the field for assistive technology; a bare text edit next to a label is an
         // unnamed input in egui 0.37's accessibility tree.
-        let _ = ui.add(egui::TextEdit::singleline(&mut app.session.prefs.author)).labelled_by(label.id);
+        let _ = ui.add(crate::nexus_dialog::line(&mut app.session.prefs.author).desired_width(width)).labelled_by(label);
     });
     let (ok, cancel) = buttons(ui, "Done");
     if cancel {

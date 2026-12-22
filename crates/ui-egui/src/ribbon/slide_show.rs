@@ -1,4 +1,5 @@
 use super::{Icon, SlideApp, Ui, big, big_button, big_toggle, group, json, rows, run};
+use crate::nexus_dialog::Inputs as _;
 
 // ---------- Slide Show / Record / Review / View ----------
 
@@ -37,15 +38,15 @@ pub(super) fn slide_show(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         rows(ui, |ui| {
             let mut use_t = app.session.active().is_none_or(|d| d.doc.show.use_timings);
-            if ui.checkbox(&mut use_t, crate::i18n::tr(ui.ctx(), "Use Timings")).changed() {
+            if ui.check_box(&mut use_t, crate::i18n::tr(ui.ctx(), "Use Timings")).changed() {
                 run(app, "show.setup", json!({"useTimings": use_t}));
             }
             let mut narr = app.session.active().is_none_or(|d| !d.doc.show.without_narration);
-            if ui.checkbox(&mut narr, crate::i18n::tr(ui.ctx(), "Play Narrations")).changed() {
+            if ui.check_box(&mut narr, crate::i18n::tr(ui.ctx(), "Play Narrations")).changed() {
                 run(app, "show.setup", json!({"noNarration": !narr}));
             }
             let mut mc = app.session.active().is_none_or(|d| d.doc.show.show_media_controls);
-            if ui.checkbox(&mut mc, crate::i18n::tr(ui.ctx(), "Show Media Controls")).changed() {
+            if ui.check_box(&mut mc, crate::i18n::tr(ui.ctx(), "Show Media Controls")).changed() {
                 run(app, "show.setup", json!({"showMediaControls": mc}));
             }
         });

@@ -1,6 +1,7 @@
 //! Quick Access Toolbar: the command buttons at the left of the title bar, which the user can
 //! add to (right-click a ribbon button, or the toolbar's Customize menu), remove from and reset.
 
+use crate::nexus_dialog::Inputs as _;
 use egui::Ui;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -164,7 +165,7 @@ pub fn show_items(app: &mut SlideApp, ui: &mut Ui, items: &[QatItem]) {
         ui.label(egui::RichText::new(lang.tr("Customize Quick Access Toolbar")).strong());
         for c in common() {
             let mut on = app.ui.qat.iter().any(|q| q.same(&c.id, &Value::Null));
-            if ui.checkbox(&mut on, lang.tr(&c.label)).changed() {
+            if ui.check_box(&mut on, lang.tr(&c.label)).changed() {
                 let key = if on { "add" } else { "remove" };
                 let _ = command(app, &json!({key: c.id}));
             }
@@ -174,7 +175,7 @@ pub fn show_items(app: &mut SlideApp, ui: &mut Ui, items: &[QatItem]) {
             ui.separator();
             for q in extra {
                 let mut on = true;
-                if ui.checkbox(&mut on, lang.tr(&q.label)).changed() {
+                if ui.check_box(&mut on, lang.tr(&q.label)).changed() {
                     let _ = command(app, &json!({"remove": q.id, "params": q.params}));
                 }
             }

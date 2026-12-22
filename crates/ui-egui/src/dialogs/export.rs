@@ -1,5 +1,5 @@
 use super::lang_of;
-use super::{Dialog, SlideApp, Ui, Value, check, field, json, num, vec2};
+use super::{Dialog, SlideApp, Ui, Value, check, field, json, num};
 use crate::i18n::tl;
 use crate::i18n::units;
 
@@ -17,16 +17,16 @@ pub(super) fn gif_options(app: &SlideApp, ui: &mut Ui, d: &mut Dialog) -> Result
         _ => "Medium (960 px wide)",
     };
     ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        let field = ui.add_sized(vec2(120.0, 20.0), egui::Label::new(tl(ui, "Size:")));
-        let combo = craft_ui::ComboBox::from_id_salt("gif_size").selected_text(tl(ui, size_label(&size))).show_ui(ui, |ui| {
+    let name = tl(ui, "Size:");
+    crate::nexus_dialog::field_row(ui, &name, false, |ui, width, field| {
+        let combo = craft_ui::ComboBox::from_id_salt("gif_size").width(width).selected_text(tl(ui, size_label(&size))).show_ui(ui, |ui| {
             for k in SIZE_PRESETS.iter().map(|(k, _)| *k).chain(["custom"]) {
                 if ui.selectable_label(size == k, tl(ui, size_label(k))).clicked() {
                     d.fields.insert("gifSize".into(), k.into());
                 }
             }
         });
-        let _ = combo.response.labelled_by(field.id);
+        let _ = combo.response.labelled_by(field);
     });
     if size == "custom" {
         field(ui, d, "Width (pixels):", "gifWidth", "960");

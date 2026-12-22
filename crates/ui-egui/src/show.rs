@@ -56,6 +56,8 @@ pub struct Show {
     pub rehearse: bool,
     /// Set Up Slide Show ▸ Keep mouse cursor visible: a still pointer is not hidden (#1445).
     pub keep_cursor: bool,
+    /// The on-screen controls as last drawn: a click there is theirs, not the slide's.
+    bar: Option<Rect>,
     timeline: Option<(usize, Timeline)>,
     step_start: f64,
     slide_start: f64,
@@ -236,6 +238,7 @@ impl Show {
             autoplay: false,
             rehearse: false,
             keep_cursor: false,
+            bar: None,
             timeline: None,
             step_start: 0.0,
             slide_start: 0.0,

@@ -4,6 +4,7 @@ use super::{
     Align2, Backstage, Color32, CornerRadius, ExportTask, Icon, PrintScope, Rect, RichText, Sense, SlideApp, Stroke, StrokeKind, Tokens, Ui, Value,
     bullets, dim, dim_raw, heading, icon_button, json, pos2, theme, vec2,
 };
+use crate::nexus_dialog::Inputs as _;
 
 /// The slides the Print page prints, in order (0-based).
 pub fn print_slides(doc: &deckcraft_model::Presentation, bs: &Backstage, current: usize) -> Result<Vec<usize>, String> {
@@ -168,10 +169,10 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                     .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Orientation"));
             });
             ui.add_space(4.0);
-            if ui.checkbox(&mut bs.print_hidden, crate::i18n::tr(ui.ctx(), "Print Hidden Slides")).changed() {
+            if ui.check_box(&mut bs.print_hidden, crate::i18n::tr(ui.ctx(), "Print Hidden Slides")).changed() {
                 bs.preview_page = 0;
             }
-            ui.checkbox(&mut bs.print_frame, crate::i18n::tr(ui.ctx(), "Frame Slides"));
+            ui.check_box(&mut bs.print_frame, crate::i18n::tr(ui.ctx(), "Frame Slides"));
             ui.add_space(6.0);
             if ui.link(crate::i18n::tr(ui.ctx(), "Edit Header & Footer")).clicked() {
                 let _ = app.run("app.dialog", json!({"id": "headerFooter"}));
@@ -325,7 +326,7 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                         ui,
                         &["Keeps the layout, fonts and pictures", "Opens on any device with a PDF viewer", "The presentation keeps its own file"],
                     );
-                    ui.checkbox(&mut bs.pdf_hidden, crate::i18n::tr(ui.ctx(), "Include hidden slides"));
+                    ui.check_box(&mut bs.pdf_hidden, crate::i18n::tr(ui.ctx(), "Include hidden slides"));
                     ui.add_space(10.0);
                     if square_button(ui, Icon::File, "Create PDF", true).clicked() {
                         app.export_as("pdf", json!({"includeHidden": bs.pdf_hidden}));
@@ -374,7 +375,7 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                     ui.add_space(12.0);
                     let png = matches!(bs.file_type, "png" | "pngAll");
                     if png {
-                        ui.checkbox(&mut bs.png_transparent, crate::i18n::tl(ui, "Transparent background"))
+                        ui.check_box(&mut bs.png_transparent, crate::i18n::tl(ui, "Transparent background"))
                             .on_hover_text(crate::i18n::tl(ui, "Leave the slide background out: only what is on the slide is drawn"));
                         ui.add_space(8.0);
                     }

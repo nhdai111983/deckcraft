@@ -9,9 +9,9 @@ use crate::i18n::tl;
 fn password_box(ui: &mut Ui, d: &mut Dialog, label: &str, key: &str, focus: bool) -> bool {
     let mut v = d.get(key, "");
     let mut enter = false;
-    ui.horizontal(|ui| {
-        let l = ui.label(tl(ui, label));
-        let r = ui.add(egui::TextEdit::singleline(&mut v).password(true).desired_width(240.0)).labelled_by(l.id);
+    let name = tl(ui, label);
+    crate::nexus_dialog::field_row(ui, &name, false, |ui, width, label| {
+        let r = ui.add(crate::nexus_dialog::line(&mut v).password(true).desired_width(width)).labelled_by(label);
         if focus && !d.fields.contains_key("focused") {
             r.request_focus();
         }

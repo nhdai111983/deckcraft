@@ -21,7 +21,8 @@ pub struct Tokens {
     /// The ribbon card and popovers.
     pub card: Color32,
     pub card_border: Color32,
-    /// Text fields. They have no outline, so the fill alone must set them apart from the card.
+    /// Text fields: white (a grey fill read as disabled), set apart from the card by their frame
+    /// (`nexus_dialog::input_border`).
     pub text_field: Color32,
     /// Canvas around the slide.
     pub canvas: Color32,
@@ -66,7 +67,7 @@ impl Tokens {
             chrome: Color32::from_rgb(0xF1, 0xF5, 0xF9),
             card: Color32::from_rgb(0xF8, 0xFA, 0xFC),
             card_border: Color32::from_rgb(0xE2, 0xE8, 0xF0),
-            text_field: Color32::from_rgb(0xE5, 0xEA, 0xF0),
+            text_field: Color32::WHITE,
             canvas: Color32::from_rgb(0xE9, 0xED, 0xF2),
             text: Color32::from_rgb(0x1E, 0x29, 0x3B),
             text_dim: Color32::from_rgb(0x47, 0x55, 0x69),

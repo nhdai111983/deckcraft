@@ -4,6 +4,7 @@ use super::{Dialog, SlideApp, Ui, Value, buttons, field, json, vec2};
 use crate::i18n::Language;
 use crate::i18n::units;
 use crate::i18n::{tl, tl_in};
+use crate::nexus_dialog::Inputs as _;
 
 const TAB_KINDS: [(&str, &str); 4] = [("l", "Left"), ("ctr", "Center"), ("r", "Right"), ("dec", "Decimal")];
 
@@ -67,17 +68,17 @@ pub(super) fn tabs_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
         stops.remove(i);
     }
     ui.add_space(6.0);
-    ui.horizontal(|ui| {
-        let l = ui.label(tl(ui, "Tab stop position (in):"));
+    let label = tl(ui, "Tab stop position (in):");
+    crate::nexus_dialog::field_row(ui, &label, false, |ui, width, label| {
         let mut v = d.get("newpos", "");
-        ui.add(egui::TextEdit::singleline(&mut v).desired_width(60.0)).labelled_by(l.id);
+        ui.add(crate::nexus_dialog::line(&mut v).desired_width(width)).labelled_by(label);
         d.fields.insert("newpos".into(), v);
     });
     let cur = d.get("newalign", "l");
-    ui.horizontal(|ui| {
-        ui.label(tl(ui, "Alignment:"));
+    let label = tl(ui, "Alignment:");
+    crate::nexus_dialog::field_row(ui, &label, false, |ui, _, _| {
         for (k, label) in TAB_KINDS {
-            if ui.radio(cur == k, tl_in(ui, "tab", k, label)).clicked() {
+            if ui.radio_button(cur == k, tl_in(ui, "tab", k, label)).clicked() {
                 d.fields.insert("newalign".into(), k.into());
             }
         }

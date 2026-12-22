@@ -798,13 +798,21 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
             show.apply(a, doc, now);
         }
     } else if !show.grid && (show.pointer_awake(now) || show.zoom_arm) {
+        // NexusOffice: a solid pill as wide as its buttons. The bar stands across the slide's edge
+        // and the black band under it; a see-through black fill vanished on the band, so the
+        // buttons looked as if they had slipped out of it. The fill goes under the buttons once
+        // their width is known.
+        let t = theme::Tokens::dark();
         let bar = tool_bar_rect(full);
-        painter.rect_filled(bar, CornerRadius::same(17), Color32::from_black_alpha(140));
+        let under = painter.add(egui::Shape::Noop);
         let mut child =
-            ui.new_child(egui::UiBuilder::new().max_rect(bar.shrink2(vec2(10.0, 4.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            ui.new_child(egui::UiBuilder::new().max_rect(bar.shrink2(vec2(14.0, 4.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        // In a window too narrow for the buttons they shrink with it.
+        let fit = (bar.width() / super::zoom::TOOL_BAR_W).clamp(0.5, 1.0);
+        child.spacing_mut().item_spacing.x = 12.0 * fit;
         let b = |ui: &mut Ui, s: &str| {
             let s = crate::i18n::tr(ui.ctx(), s).into_owned();
-            ui.add(egui::Button::new(egui::RichText::new(s).color(Color32::WHITE).size(15.0)).frame(false))
+            ui.add(egui::Button::new(egui::RichText::new(s).color(t.text).size(15.0 * fit)).frame(false))
         };
         if b(&mut child, "◀").clicked() {
             let a = show.state.prev(doc);
@@ -837,6 +845,10 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
         if b(&mut child, "End").clicked() {
             out.keep = false;
         }
+        let right = (child.min_rect().max.x + 14.0).clamp(bar.min.x, full.max.x.max(bar.min.x));
+        let pill = Rect::from_min_max(bar.min, pos2(right, bar.max.y));
+        painter.set(under, egui::epaint::RectShape::new(pill, CornerRadius::same(17), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside));
+        show.bar = Some(pill);
         ctx.request_repaint_after(std::time::Duration::from_millis(300));
     }
 }

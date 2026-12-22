@@ -18,6 +18,7 @@
 //! upstream's too ([`crate::ribbon::tab_groups`]); [`group`], called by the ribbon's own group
 //! helper, decides which of them each pass draws.
 
+use crate::nexus_dialog::Inputs as _;
 use egui::{Align2, Color32, Id, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::json;
 
@@ -426,7 +427,7 @@ fn share_button(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
     // light mode, where the text is dark and the label white.
     let fill = if theme::contrast_ratio(t.accent_text, fill) >= 4.5 { fill } else { t.accent };
     ui.painter().rect_filled(r, 8.0, fill);
-    icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + 19.0, r.center().y), vec2(15.0, 15.0)), Icon::Share, t.accent_text, false);
+    icons::paint_mono(ui.painter(), Rect::from_center_size(pos2(r.min.x + 19.0, r.center().y), vec2(15.0, 15.0)), Icon::Share, t.accent_text);
     ui.painter().text(pos2(r.min.x + 32.0, r.center().y), Align2::LEFT_CENTER, &label, font, t.accent_text);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
     let resp = resp.on_hover_text(lang.tr("Share: export or save a copy"));
@@ -463,14 +464,14 @@ fn more_menu(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
         ui.set_min_width(220.0);
         let dark = app.ui.brightness == theme::Brightness::Dark;
         for (on, text) in [(false, "Light Mode"), (true, "Dark Mode")] {
-            if ui.radio(dark == on, lang.tr(text)).clicked() {
+            if ui.radio_button(dark == on, lang.tr(text)).clicked() {
                 let _ = app.run("view.dark", json!({"on": on}));
             }
         }
         ui.separator();
         ui.label(egui::RichText::new(lang.tr("Interface language")).weak());
         for l in Language::ALL {
-            if ui.radio(app.ui.language == l, l.name()).clicked() {
+            if ui.radio_button(app.ui.language == l, l.name()).clicked() {
                 app.ui.language = l;
             }
         }
