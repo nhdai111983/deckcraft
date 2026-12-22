@@ -421,7 +421,7 @@ fn galleries_show_no_english_in_vietnamese() {
         deckcraft_render::render_layout(d, 0, None, &opts).pixels
     };
     let vietnamese = draw(&vi);
-    assert!(vietnamese.chunks_exact(4).any(|p| p != &vietnamese[..4]), "a blank picture");
+    assert!(vietnamese.iter().any(|byte| *byte < 128), "a blank picture: no dark text on the white page");
     assert!(draw(&doc) != vietnamese, "the picture kept the English text");
 }
 
