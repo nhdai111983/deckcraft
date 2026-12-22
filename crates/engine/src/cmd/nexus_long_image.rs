@@ -13,6 +13,8 @@ const GAP: f64 = 12.0;
 const GAP_RGBA: [u8; 4] = [0xE6, 0xE6, 0xE6, 0xFF];
 /// The most pixels the picture may hold (as a page raster's budget elsewhere).
 const MAX_PIXELS: f64 = 95_000_000.0;
+/// A JPEG writes each side in 16 bits, so a taller picture can't be encoded.
+const JPEG_MAX_SIDE: f64 = u16::MAX as f64;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![cmd!(
@@ -41,7 +43,13 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let (w1, h1) = (doc.slide_size.width.max(1.0), doc.slide_size.height.max(1.0));
     let total = w1 * (h1 * shown.len() as f64 + GAP * (shown.len() - 1) as f64);
     let wanted = f64_or(p, "scale", 1.5).clamp(0.1, 4.0);
-    let scale = super::file::image_scale(doc, wanted.min((MAX_PIXELS / total).sqrt()));
+    let mut fit = (MAX_PIXELS / total).sqrt();
+    if jpeg {
+        // Each slide and gap may round up by a pixel.
+        let tall = h1 * shown.len() as f64 + GAP * (shown.len() - 1) as f64;
+        fit = fit.min((JPEG_MAX_SIDE - 2.0 * shown.len() as f64) / tall).min(JPEG_MAX_SIDE / w1);
+    }
+    let scale = super::file::image_scale(doc, wanted.min(fit));
     if !(scale.is_finite() && scale >= 0.05) {
         return Err(bad(ID, "too many slides for one picture; export a PDF instead"));
     }
@@ -101,5 +109,26 @@ mod tests {
         assert_eq!(r["slides"], json!(n - 1), "a hidden slide is left out");
         assert!(s.execute(ID, &json!({"path": dir.join("x.gif").to_string_lossy()})).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+    /// A long deck still makes a JPEG: the picture keeps within JPEG's 65,535-pixel side,
+    /// which a PNG of the same slides would pass.
+    #[test]
+    fn a_long_deck_fits_a_jpeg() {
+        let mut s = Session::with_new();
+        s.execute("file.new", &json!({"template": "vi.daotao"})).unwrap();
+        let mut d = (*s.active().unwrap().doc).clone();
+        d.slide_size.width = 50.0;
+        d.slide_size.height = 2000.0;
+        let first = d.slides[0].clone();
+        d.slides = vec![first; 10];
+        s.active_mut().unwrap().doc = std::sync::Arc::new(d);
+        let dir = std::env::temp_dir().join(format!("dc-long-jpg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("long.jpg");
+        let r = s.execute(ID, &json!({"path": out.to_string_lossy(), "scale": 4.0}));
+        let _ = std::fs::remove_dir_all(&dir);
+        let r = r.unwrap();
+        assert_eq!(r["slides"], json!(10), "{r}");
+        assert!(r["height"].as_u64().unwrap() <= u64::from(u16::MAX), "{r}");
     }
 }
