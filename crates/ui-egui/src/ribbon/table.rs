@@ -73,7 +73,9 @@ pub(super) fn table_design(app: &mut SlideApp, ui: &mut Ui) {
                 for (id, label) in &styles {
                     let (r, resp) = ui.allocate_exact_size(vec2(48.0, 36.0), Sense::click());
                     paint_table_style(ui.painter(), r.shrink(2.0), id, &sc);
-                    if resp.on_hover_text(label).clicked() {
+                    let label = crate::i18n::tr(ui.ctx(), label).into_owned();
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.as_str()));
+                    if resp.on_hover_text(label.as_str()).clicked() {
                         run(app, "table.style", json!({"style": id}));
                         ui.close();
                     }

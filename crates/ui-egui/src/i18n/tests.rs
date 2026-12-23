@@ -148,3 +148,16 @@ fn unknown_open_errors_keep_no_english() {
     let e = open_error(Language::Vi, "/x/a.pptx: frobnication of the quux failed", "/x/a.pptx");
     assert!(!e.contains("frobnication") && !e.contains("failed"), "{e}");
 }
+
+/// Every name a gallery or menu takes from the engine's or the shape library's lists has its
+/// Vietnamese: these lists are drawn by loops, so no label audit of the code sees them.
+#[test]
+fn gallery_names_from_the_engine_are_translated() {
+    use deckcraft_engine::cmd::smartart::{COLORS, LAYOUTS, STYLES};
+    let mut names: Vec<String> = [&LAYOUTS[..], &STYLES[..], &COLORS[..]].concat().into_iter().map(|(_, name)| name.to_string()).collect();
+    names.extend(deckcraft_model::table::table_styles().into_iter().map(|(_, name)| name));
+    names.extend(deckcraft_geom::warp::CATALOG.iter().map(|w| w.label.to_string()));
+    names.extend(deckcraft_model::anim::ANIMATIONS.iter().map(|a| a.1.to_string()));
+    let missing: Vec<&String> = names.iter().filter(|n| Language::Vi.lookup(n).is_none()).collect();
+    assert!(missing.is_empty(), "no Vietnamese for {missing:?}");
+}
