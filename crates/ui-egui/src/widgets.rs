@@ -14,6 +14,9 @@ pub const RIBBON_H: f32 = 66.0;
 /// NexusOffice: height of the content in the WPS-style strip ([`crate::nexus_wps`]): two rows of
 /// small buttons; a large button is a 20 px icon over one label line there.
 pub const COMPACT_H: f32 = 50.0;
+/// The size of a large button's label: on the ribbon, and in the WPS strip.
+pub const LABEL_SIZE: f32 = 11.0;
+pub const COMPACT_LABEL_SIZE: f32 = 12.0;
 const COMPACT_ICON_Y: f32 = 15.0;
 const COMPACT_ICON: f32 = 20.0;
 const COMPACT_LABEL_Y: f32 = 31.0;
@@ -67,7 +70,7 @@ pub fn big_button_ex(ui: &mut Ui, icon: Icon, label: &str, enabled: bool, split:
     let t = Tokens::get(ui.ctx());
     // NexusOffice: the WPS strip's compact buttons (one label line, smaller icon).
     let compact = crate::nexus_wps::compact(ui);
-    let font = theme::font(if compact { 12.0 } else { 11.0 });
+    let font = theme::font(if compact { COMPACT_LABEL_SIZE } else { LABEL_SIZE });
     // Named for screen readers and UI tests ("Ink to\nShape" reads "Ink to Shape"), in the
     // interface's language.
     let spoken = crate::i18n::tr(ui.ctx(), &label.replace('\n', " ")).into_owned();

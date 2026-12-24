@@ -5,7 +5,7 @@ use super::media::{
 use super::presenter::{PresenterTimer, format_elapsed, presenter_window};
 use super::render::{below_playing_video, fit, part_textures, quad_mesh, render_frame, render_overlay, render_threads, start_prefetch};
 use super::zoom::{
-    Zoom, grid_indices, norm_on_slide, paint_grid, see_all_hit, slide_aspect, slide_box, slide_to_screen, toggle_blank, tool_bar_rect, unit_uv,
+    Zoom, grid_indices, lay_out_controls, norm_on_slide, paint_grid, see_all_hit, slide_aspect, slide_box, slide_to_screen, toggle_blank, unit_uv,
     wheel_zoom_lines,
 };
 use super::{
@@ -803,54 +803,68 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
     } else if !show.grid && (show.pointer_awake(now) || show.zoom_arm) {
         // NexusOffice: a solid pill as wide as its buttons. The bar stands across the slide's edge
         // and the black band under it; a see-through black fill vanished on the band, so the
-        // buttons looked as if they had slipped out of it. The fill goes under the buttons once
-        // their width is known.
+        // buttons looked as if they had slipped out of it.
         let t = theme::Tokens::dark();
-        let bar = tool_bar_rect(full);
-        let under = painter.add(egui::Shape::Noop);
-        let mut child =
-            ui.new_child(egui::UiBuilder::new().max_rect(bar.shrink2(vec2(14.0, 4.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
-        // In a window too narrow for the buttons they shrink with it.
-        let fit = (bar.width() / super::zoom::TOOL_BAR_W).clamp(0.5, 1.0);
-        child.spacing_mut().item_spacing.x = 12.0 * fit;
-        let b = |ui: &mut Ui, s: &str| {
-            let s = crate::i18n::tr(ui.ctx(), s).into_owned();
-            ui.add(egui::Button::new(egui::RichText::new(s).color(t.text).size(15.0 * fit)).frame(false))
-        };
-        if b(&mut child, "◀").clicked() {
-            let a = show.state.prev(doc);
-            show.apply(a, doc, now);
+        #[derive(Clone, Copy)]
+        enum Control {
+            Previous,
+            Next,
+            Pen,
+            Laser,
+            Black,
+            White,
+            All,
+            Zoom,
+            End,
         }
-        if b(&mut child, "▶").clicked() {
-            let a = show.state.next(doc);
-            if !show.apply(a, doc, now) {
-                out.keep = false;
+        let controls = [
+            (Control::Previous, "◀"),
+            (Control::Next, "▶"),
+            (Control::Pen, if show.pen { "✏ on" } else { "✏" }),
+            (Control::Laser, if show.laser { "◉ on" } else { "◉" }),
+            (Control::Black, "Black"),
+            (Control::White, "White"),
+            (Control::All, "All"),
+            (Control::Zoom, show.zoom_label()),
+            (Control::End, "End"),
+        ];
+        let names: Vec<String> = controls.iter().map(|(_, name)| crate::i18n::tr(ctx, name).into_owned()).collect();
+        // Their words in the interface's button text size, a step larger (they are read from
+        // further away than a ribbon), and never smaller than a ribbon button's label.
+        let label = crate::widgets::LABEL_SIZE.max(crate::widgets::COMPACT_LABEL_SIZE);
+        let roomy = (egui::TextStyle::Button.resolve(&ctx.global_style()).size + 2.0).max(label);
+        let width_of = |name: &str, size: f32| painter.layout_no_wrap(name.to_owned(), theme::font(size), t.text).size().x;
+        let bar = lay_out_controls(full, (roomy, label), &names, &width_of);
+        let pill = bar.pill;
+        painter.add(egui::epaint::RectShape::new(pill, CornerRadius::same(18), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(full));
+        let mut clicked = None;
+        for (((control, _), name), rect) in controls.iter().zip(&names).zip(&bar.buttons) {
+            let text = egui::RichText::new(name.as_str()).color(t.text).size(bar.text);
+            if child.put(*rect, egui::Button::new(text).frame(false)).clicked() {
+                clicked = Some(*control);
             }
         }
-        if b(&mut child, if show.pen { "✏ on" } else { "✏" }).clicked() {
-            show.set_pen(!show.pen);
+        match clicked {
+            Some(Control::Previous) => {
+                let a = show.state.prev(doc);
+                show.apply(a, doc, now);
+            }
+            Some(Control::Next) => {
+                let a = show.state.next(doc);
+                if !show.apply(a, doc, now) {
+                    out.keep = false;
+                }
+            }
+            Some(Control::Pen) => show.set_pen(!show.pen),
+            Some(Control::Laser) => show.set_laser(!show.laser),
+            Some(Control::Black) => toggle_blank(show, Color32::BLACK),
+            Some(Control::White) => toggle_blank(show, Color32::WHITE),
+            Some(Control::All) => show.grid = !show.grid,
+            Some(Control::Zoom) => show.zoom_key(),
+            Some(Control::End) => out.keep = false,
+            None => {}
         }
-        if b(&mut child, if show.laser { "◉ on" } else { "◉" }).clicked() {
-            show.set_laser(!show.laser);
-        }
-        if b(&mut child, "Black").clicked() {
-            toggle_blank(show, Color32::BLACK);
-        }
-        if b(&mut child, "White").clicked() {
-            toggle_blank(show, Color32::WHITE);
-        }
-        if b(&mut child, "All").clicked() {
-            show.grid = !show.grid;
-        }
-        if b(&mut child, show.zoom_label()).clicked() {
-            show.zoom_key();
-        }
-        if b(&mut child, "End").clicked() {
-            out.keep = false;
-        }
-        let right = (child.min_rect().max.x + 14.0).clamp(bar.min.x, full.max.x.max(bar.min.x));
-        let pill = Rect::from_min_max(bar.min, pos2(right, bar.max.y));
-        painter.set(under, egui::epaint::RectShape::new(pill, CornerRadius::same(17), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside));
         show.bar = Some(pill);
         ctx.request_repaint_after(std::time::Duration::from_millis(300));
     }

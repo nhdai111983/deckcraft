@@ -481,6 +481,51 @@ fn the_slide_show_controls_stay_inside_their_background() {
     assert!(!h.state().is_presenting(), "Reading View stays in the window");
 }
 
+/// The size the text `text` was last drawn at, and the height of a line of it.
+fn drawn_size(h: &H, text: &str) -> Option<(f32, f32)> {
+    fn walk(s: &egui::Shape, text: &str, out: &mut Option<(f32, f32)>) {
+        match s {
+            egui::Shape::Text(t) if t.galley.text() == text => {
+                *out = t.galley.job.sections.first().map(|s| (s.format.font_id.size, t.galley.size().y));
+            }
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, text, out)),
+            _ => {}
+        }
+    }
+    let mut out = None;
+    h.output().shapes.iter().for_each(|s| walk(&s.shape, text, &mut out));
+    out
+}
+
+/// QC 2026-12-24: the Slide Show's controls were hard to read and to hit. Their words are never
+/// smaller than a ribbon button's label, in a narrow window too, and each control is at least as
+/// tall as a comfortable pointer target and as its own line of text.
+#[test]
+fn the_slide_show_controls_are_big_enough_to_read_and_hit() {
+    // What the review asked of a control: a target a pointer hits without aiming.
+    const TARGET: f32 = 28.0;
+    for size in [egui::vec2(1600.0, 900.0), egui::vec2(420.0, 700.0), egui::vec2(260.0, 500.0)] {
+        let mut h = harness(Language::Vi, "none");
+        h.state_mut().dialog = None;
+        h.run_steps(4);
+        let (ribbon, ribbon_line) = drawn_size(&h, &Language::Vi.tr("Layout")).expect("the ribbon's Layout button");
+        h.set_size(size);
+        h.state_mut().start_show(0, false);
+        h.run_steps(3);
+        for x in [100.0, 120.0] {
+            h.input_mut().events.push(egui::Event::PointerMoved(egui::pos2(x, 300.0)));
+            h.run_steps(2);
+        }
+        for label in ["◀", "▶", "Đen", "Trắng", "Kết thúc"] {
+            let button = h.get_by_label(label).rect();
+            let (text, line) = drawn_size(&h, label).unwrap_or_else(|| panic!("{label} is drawn"));
+            assert!(text >= ribbon, "{size:?}: {label} at {text} pt, the ribbon's labels at {ribbon} pt");
+            assert!(button.height() >= line.max(ribbon_line), "{size:?}: {label} is {} high, a line {line}", button.height());
+            assert!(button.height() >= TARGET, "{size:?}: {label} is {} high", button.height());
+        }
+    }
+}
+
 /// Paragraph: the second column of fields starts at one edge, whatever stands before it.
 #[test]
 fn the_paragraph_dialog_has_two_columns() {
