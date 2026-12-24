@@ -1,6 +1,5 @@
 use super::{
-    Geom, Result, SchemeSlot, Session, Shape, ShapeStyle, Value, add_shape, bad, bool_or, bool_param, default_rect, edit_shapes, json, rect_param,
-    str_param, usize_param,
+    Geom, Result, Session, Shape, Value, add_shape, bad, bool_or, bool_param, default_rect, edit_shapes, json, rect_param, str_param, usize_param,
 };
 
 pub(super) fn hyperlink(s: &mut Session, p: &Value) -> Result<Value> {
@@ -103,7 +102,7 @@ pub(super) fn action_button(s: &mut Session, p: &Value) -> Result<Value> {
     let shape = Shape {
         xfrm: Some(rect),
         geom: Geom::preset(preset),
-        style: Some(ShapeStyle::accent(SchemeSlot::Accent1)),
+        style: Some(super::new_shape_style(s)),
         click: action.map(|a| Hyperlink {
             action: a,
             tooltip: String::new(),

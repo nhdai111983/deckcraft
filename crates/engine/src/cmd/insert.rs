@@ -217,6 +217,37 @@ pub(crate) fn add_shape(s: &mut Session, cmd: &str, mut shape: Shape, select: bo
     })
 }
 
+/// NexusOffice: the style of a shape drawn new where the selection is: accent 1 under a darker
+/// accent 1 outline ([`ShapeStyle::accent`]), the outline in the line style the theme there names
+/// for new shapes. A theme's shape default (`a:objectDefaults/a:spDef` in ECMA-376's DrawingML)
+/// carries a style whose `a:lnRef idx` picks one of the theme's line styles; a deck whose theme
+/// picks its hairline got every new shape with the second, thicker style instead. The model keeps
+/// that part of the theme as XML text ([`deckcraft_model::theme::Theme::raw_extra`]); it is read
+/// here. A theme that names no line style for new shapes, or one it doesn't have, keeps the second.
+pub(super) fn new_shape_style(s: &Session) -> ShapeStyle {
+    let mut style = ShapeStyle::accent(SchemeSlot::Accent1);
+    let named = s.active().and_then(|d| {
+        let master = match d.selection.target {
+            crate::Target::Master { master } | crate::Target::Layout { master, .. } => d.doc.masters.get(master).map(AsRef::as_ref),
+            _ => d.current_slide().and_then(|slide| d.doc.master_for(slide)).map(|(m, _)| m),
+        };
+        master.and_then(|m| default_line_style(&m.theme))
+    });
+    if let Some(idx) = named {
+        style.line_ref.0 = idx;
+    }
+    style
+}
+
+/// The theme line style (1-based) `theme`'s shape default names, if it names one the theme has.
+/// The kept XML is input: anything else in it reads as no answer.
+fn default_line_style(theme: &deckcraft_model::theme::Theme) -> Option<u32> {
+    let raw = theme.raw_extra.as_deref()?;
+    let doc = deckcraft_pptx::parse_xml(format!("<r>{raw}</r>").as_bytes()).ok()?;
+    let idx = doc.root.path(&["objectDefaults", "spDef", "style", "lnRef"])?.attr("idx")?.trim().parse::<u32>().ok()?;
+    usize::try_from(idx).is_ok_and(|i| (1..=theme.format.lines.len()).contains(&i)).then_some(idx)
+}
+
 fn insert_shape(s: &mut Session, p: &Value) -> Result<Value> {
     let preset = str_param(p, "preset").unwrap_or("rect");
     let info = deckcraft_geom::preset::info(preset).ok_or_else(|| bad("shape.insert", format!("unknown preset `{preset}`")))?;
@@ -226,7 +257,7 @@ fn insert_shape(s: &mut Session, p: &Value) -> Result<Value> {
     let mut shape = Shape {
         xfrm: Some(rect),
         geom: Geom::Preset { name: info.name.into(), adj },
-        style: Some(if line_like { ShapeStyle::line(SchemeSlot::Accent1) } else { ShapeStyle::accent(SchemeSlot::Accent1) }),
+        style: Some(if line_like { ShapeStyle::line(SchemeSlot::Accent1) } else { new_shape_style(s) }),
         ..Default::default()
     };
     if let Some(fl) = p.get("flip").and_then(Value::as_str)
@@ -604,3 +635,5 @@ mod tests {
 
 #[cfg(test)]
 mod icon_and_picture_tests;
+#[cfg(test)]
+mod new_shape_style_tests;
