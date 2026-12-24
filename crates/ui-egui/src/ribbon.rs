@@ -354,6 +354,8 @@ fn toggle(app: &mut SlideApp, ui: &mut Ui, icon: Icon, label: &str, id: &str, on
 
 pub(crate) fn tip(id: &str, label: &str) -> String {
     let sc = deckcraft_engine::find_command(id).and_then(|c| c.shortcut).or_else(|| crate::UI_COMMANDS.iter().find(|c| c.0 == id).and_then(|c| c.2));
+    // NexusOffice: the shortcut people expect where it works (Ctrl+M for New Slide).
+    let sc = deckcraft_engine::keys::shown_shortcut(id, sc, cfg!(target_os = "macos"));
     match sc {
         Some(s) => format!("{label} ({})", pretty_shortcut(s)),
         None => label.to_string(),

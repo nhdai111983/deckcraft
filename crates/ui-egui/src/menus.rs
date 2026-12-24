@@ -130,7 +130,7 @@ fn palette_items_in(session: &deckcraft_engine::Session, q: &str, language: crat
         .into_iter()
         // Commands that need a path or other value fail when the palette runs them with `{}`.
         .filter(|c| c.enabled && !crate::UI_COMMANDS.iter().any(|u| u.1 == c.label) && !deckcraft_engine::cmd::needs_arguments(c.params))
-        .map(|c| (c.id.to_string(), c.label.to_string(), c.shortcut))
+        .map(|c| (c.id.to_string(), c.label.to_string(), deckcraft_engine::keys::shown_shortcut(c.id, c.shortcut, cfg!(target_os = "macos"))))
         .chain(crate::UI_COMMANDS.iter().filter(|c| !deckcraft_engine::cmd::needs_arguments(c.3)).map(|c| (c.0.to_string(), c.1.to_string(), c.2)))
         .filter(|(id, label, _)| rank(id, label).is_some())
         .collect();

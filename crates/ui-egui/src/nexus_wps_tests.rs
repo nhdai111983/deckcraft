@@ -1806,3 +1806,11 @@ fn double_clicking_a_chart_opens_its_options_where_an_axis_title_is_typed() {
     h.run_steps(4);
     assert_eq!(selected_chart(h.state()).and_then(|c| c.axis_titles.1), Some("Doanh thu".to_string()));
 }
+
+/// The New Slide button's tooltip names the shortcut that works here (QC 2026-12-24).
+#[test]
+fn new_slide_tooltip_names_the_expected_shortcut() {
+    let want = crate::ribbon::pretty_shortcut(if cfg!(target_os = "macos") { "Cmd+Shift+N" } else { "Cmd+M" });
+    let tip = crate::ribbon::tip("slide.new", "New Slide");
+    assert!(tip.ends_with(&format!("({want})")), "{tip}");
+}

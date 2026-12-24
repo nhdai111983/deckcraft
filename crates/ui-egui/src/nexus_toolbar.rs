@@ -281,7 +281,7 @@ fn entry_items(app: &mut SlideApp, ui: &mut Ui, entries: &[Entry]) {
 /// A command's label, shortcut and parameter doc (engine or UI command).
 fn describe(id: &str) -> Option<(&'static str, Option<&'static str>, &'static str)> {
     if let Some(c) = deckcraft_engine::find_command(id) {
-        return Some((c.label, c.shortcut, c.params));
+        return Some((c.label, deckcraft_engine::keys::shown_shortcut(id, c.shortcut, cfg!(target_os = "macos")), c.params));
     }
     crate::UI_COMMANDS.iter().find(|c| c.0 == id).map(|c| (c.1, c.2, c.3))
 }

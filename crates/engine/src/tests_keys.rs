@@ -603,3 +603,52 @@ fn keys_that_cannot_act_do_nothing_without_an_error() {
     assert_eq!(s.doc().unwrap().revision, before, "the group is unchanged");
     assert!(s.doc().unwrap().selection.text.is_none(), "no text editing started");
 }
+
+/// NexusOffice (QC 2026-12-24): Ctrl+M is "new slide" to people who work in office software, so
+/// it adds one as Ctrl+Shift+N does: with nothing selected, with a shape selected and while
+/// typing in a text box. On the Mac ⌘M minimizes the window, so it stays the system's.
+#[test]
+fn ctrl_m_adds_a_slide_as_ctrl_shift_n_does() {
+    let slides = |s: &Session| s.doc().unwrap().doc.slides.len();
+    let mut s = Session::with_new();
+    s.mac_keys = false;
+    s.execute("edit.deselect", &json!({})).unwrap();
+    assert_eq!(slides(&s), 1);
+    let r = s.key("m", CTRL).unwrap();
+    assert_eq!((r["handled"].as_bool(), r["command"].as_str()), (Some(true), Some("slide.new")), "{r}");
+    assert_eq!(slides(&s), 2);
+    // A shape selected.
+    let shape = s.doc().unwrap().current_slide().unwrap().shapes[0].id.0;
+    s.execute("edit.select", &json!({"ids": [shape]})).unwrap();
+    s.key("M", CTRL).unwrap();
+    assert_eq!(slides(&s), 3);
+    // Typing in a text box: Ctrl+M types nothing there, and still adds the slide.
+    let (mut typing, id) = editing("abc", (0, 1));
+    let before = slides(&typing);
+    typing.key("m", CTRL).unwrap();
+    assert_eq!(slides(&typing), before + 1);
+    typing.execute("slide.previous", &json!({})).unwrap();
+    assert_eq!(typing.execute("text.get", &json!({"id": id})).unwrap()["text"], "abc");
+    // The registry's own shortcut still works, and M without Ctrl is not it.
+    s.key("n", CTRL_SHIFT).unwrap();
+    assert_eq!(slides(&s), 4);
+    for mods in [NONE, SHIFT, ALT] {
+        s.execute("edit.deselect", &json!({})).unwrap();
+        s.key("m", mods).unwrap();
+        assert_eq!(slides(&s), 4, "{mods:?}");
+    }
+    s.mac_keys = true;
+    assert_eq!(s.key("m", CTRL).unwrap()["handled"], false);
+    assert_eq!(slides(&s), 4, "⌘M is the system's on the Mac");
+}
+
+/// The shortcut shown for New Slide is the one that works where the app runs.
+#[test]
+fn new_slide_shows_ctrl_m_off_the_mac() {
+    let registry = crate::find_command("slide.new").and_then(|c| c.shortcut);
+    assert_eq!(registry, Some("Cmd+Shift+N"));
+    assert_eq!(crate::keys::shown_shortcut("slide.new", registry, false), Some("Cmd+M"));
+    assert_eq!(crate::keys::shown_shortcut("slide.new", registry, true), Some("Cmd+Shift+N"));
+    assert_eq!(crate::keys::shown_shortcut("format.bold", Some("Cmd+B"), false), Some("Cmd+B"));
+    assert_eq!(crate::keys::shown_shortcut("slide.delete", None, false), None);
+}

@@ -44,6 +44,18 @@ pub fn key_token(key: &str) -> String {
     .to_string()
 }
 
+/// NexusOffice: shortcuts that run a command beside the one the registry gives it, on Windows and
+/// Linux: (command id, shortcut). Ctrl+M is "new slide" to people who work in office software.
+/// On the Mac ⌘M minimizes the window, so these stay the system's there.
+const ALSO: [(&str, &str); 1] = [("slide.new", "Cmd+M")];
+
+/// The shortcut shown for command `id` whose registry shortcut is `registry` (tooltips, menus,
+/// the command palette): the one people expect ([`ALSO`]) where it works, else the registry's.
+pub fn shown_shortcut(id: &str, registry: Option<&'static str>, mac: bool) -> Option<&'static str> {
+    let also = ALSO.iter().find(|(command, _)| *command == id && !mac).map(|(_, shortcut)| *shortcut);
+    also.or(registry)
+}
+
 impl Session {
     /// Handle one key press. `key` is a name (`Enter`, `Escape`, `Backspace`, `Delete`, `Tab`,
     /// `ArrowLeft`…, `Home`, `End`, `PageUp`, `PageDown`, `F5`) or a character (`b`, `]`).
@@ -187,6 +199,9 @@ impl Session {
             _ => k,
         };
         let found = crate::command_specs().iter().find(|c| c.shortcut.is_some_and(|s| shortcut_matches(s, key_name, mods))).map(|c| c.id);
+        // NexusOffice: a key no command has may be another way to one ([`ALSO`]).
+        let also = || ALSO.iter().find(|(_, s)| !self.mac_keys && shortcut_matches(s, key_name, mods)).map(|(id, _)| *id);
+        let found = found.or_else(also);
         if let Some(id) = found {
             // NexusOffice: a shortcut whose command can't run now (Ctrl+Z with nothing to undo,
             // Ctrl+B with nothing selected) does nothing, as in PowerPoint, instead of failing; the
