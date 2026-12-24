@@ -259,6 +259,25 @@ pub fn tr<'a>(ctx: &egui::Context, text: &'a str) -> Cow<'a, str> {
     current(ctx).tr(text)
 }
 
+/// NexusOffice: `text`, the label of a button on the ribbon's face that opens a dialog ("Font…"),
+/// in the language of the frame being drawn. In a menu the ellipsis says "opens a dialog"; on a
+/// button beside other buttons it reads as a word cut short ("Đoạn…"), so a translated label is
+/// shown without it. English keeps upstream's label.
+pub fn face<'a>(ctx: &egui::Context, text: &'a str) -> Cow<'a, str> {
+    let said = tr(ctx, text);
+    if current(ctx) == Language::En {
+        return said;
+    }
+    // The catalogue's own wording of the name without the ellipsis, where it has one.
+    if let Some(named) = text.strip_suffix('…').and_then(|name| current(ctx).lookup(name)) {
+        return Cow::Borrowed(named);
+    }
+    match said.trim_end().strip_suffix('…') {
+        Some(whole) => Cow::Owned(whole.trim_end().to_string()),
+        None => said,
+    }
+}
+
 /// `text` in the language of the frame `ui` is drawing (the dialogs' and panes' labels).
 pub fn tl<'a>(ui: &egui::Ui, text: &'a str) -> Cow<'a, str> {
     let lang = current(ui.ctx());

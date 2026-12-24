@@ -143,7 +143,9 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Middle", "Giữa"),
     ("Bottom", "Dưới"),
     ("Paragraph", "Đoạn"),
-    ("Paragraph…", "Đoạn…"),
+    // "Đoạn văn": on the ribbon the button reads without its "…" (`i18n::face`), and "Đoạn" alone
+    // says little.
+    ("Paragraph…", "Đoạn văn…"),
     ("Tabs…", "Điểm dừng tab…"),
     ("Picture", "Ảnh"),
     ("Shapes", "Hình"),
@@ -374,6 +376,8 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     // ---- Design
     ("Themes", "Chủ đề"),
     ("Browse for Themes…", "Tìm chủ đề…"),
+    // The ribbon button's label, which has no "…" (`i18n::face`).
+    ("Browse for Themes", "Tìm chủ đề"),
     ("Variants", "Biến thể"),
     ("Colors", "Màu"),
     ("Fonts", "Phông chữ"),

@@ -1,6 +1,6 @@
 use super::{
-    Align2, Color32, CornerRadius, Icon, Rect, Sense, SlideApp, Stroke, Tokens, Ui, big, big_button, enabled, group, json, pos2, run, scheme,
-    small_button, theme, vec2, widgets,
+    Align2, Color32, CornerRadius, Icon, Rect, Sense, SlideApp, Stroke, Tokens, Ui, big, big_button, enabled, group, json, pos2, run, scheme, theme,
+    vec2, widgets,
 };
 
 // ---------- Design ----------
@@ -28,7 +28,10 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
         {
             run(app, "design.theme", json!({"name": n}));
         }
-        if small_button(ui, Icon::Themes, "Browse for Themes…", enabled(app, "design.browseTheme"), false).clicked() {
+        // The label without its "…" in a translated interface; the accessible name keeps it.
+        let label = crate::i18n::face(ui.ctx(), "Browse for Themes…").into_owned();
+        if widgets::small_button_named(ui, Icon::Themes, &label, "Browse for Themes…", enabled(app, "design.browseTheme"), false, false).0.clicked()
+        {
             run(app, "app.browseThemeDialog", json!({}));
         }
     });

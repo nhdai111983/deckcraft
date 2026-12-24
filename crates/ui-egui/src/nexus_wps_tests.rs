@@ -1814,3 +1814,40 @@ fn new_slide_tooltip_names_the_expected_shortcut() {
     let tip = crate::ribbon::tip("slide.new", "New Slide");
     assert!(tip.ends_with(&format!("({want})")), "{tip}");
 }
+
+/// Every text the last frame drew, with the height it was drawn at.
+fn drawn_at(h: &H) -> Vec<(String, f32)> {
+    fn texts(shape: &egui::Shape, out: &mut Vec<(String, f32)>) {
+        match shape {
+            egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.pos.y)),
+            egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for s in &h.output().shapes {
+        texts(&s.shape, &mut out);
+    }
+    out
+}
+
+/// No button on the Vietnamese strip ends in "…" (QC 2026-12-24: "Phông chữ…" and "Đoạn…" read
+/// as labels cut short). In a menu the ellipsis says "opens a dialog"; on a button it says the
+/// word didn't fit. The strip's own "…" (more groups) is a button of one character.
+#[test]
+fn no_vietnamese_strip_button_ends_in_an_ellipsis() {
+    let mut cut = std::collections::BTreeSet::new();
+    for (name, setup) in scenarios() {
+        let mut h = harness((1600.0, 900.0), Language::Vi, false, |a| setup(a));
+        for tab in shown_tabs(h.state()) {
+            h.state_mut().ui.tab = tab.to_string();
+            h.run_steps(30);
+            for (text, y) in drawn_at(&h) {
+                if y < BAR_H + STRIP_H && text.chars().count() > 1 && text.trim_end().ends_with('…') {
+                    cut.insert(format!("{name} › {tab}: {text:?}"));
+                }
+            }
+        }
+    }
+    assert!(cut.is_empty(), "{cut:#?}");
+}
