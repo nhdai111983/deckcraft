@@ -1,6 +1,6 @@
 use super::{
-    Align2, AnimClass, CornerRadius, Icon, Rect, Sense, SlideApp, Tokens, Ui, big, big_button, big_toggle, dropdown, enabled, group, icons, json,
-    pos2, rows, run, theme, vec2, widgets,
+    AnimClass, CornerRadius, Icon, Rect, Sense, SlideApp, Tokens, Ui, big, big_button, big_toggle, dropdown, enabled, group, icons, json, pos2, rows,
+    run, theme, vec2, widgets,
 };
 
 // ---------- Animations ----------
@@ -43,35 +43,34 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
             })
             .collect();
         let sel = cur.as_ref().and_then(|c| quick.iter().position(|a| a.0 == c.effect));
-        if let Some(i) = widgets::gallery(
-            ui,
-            quick.len(),
-            vec2(50.0, 56.0),
-            sel,
-            |p, r, i| {
-                if let Some(a) = quick.get(i) {
-                    paint_anim_tile(p, r, a.1, a.2, has_sel);
-                }
-            },
-            |i| quick.get(i).map(|a| a.1.to_string()).unwrap_or_default(),
-        ) && let Some(a) = quick.get(i)
+        let tiles: Vec<(&str, AnimClass)> = quick.iter().map(|a| (a.1, a.2)).collect();
+        if let Some(i) = effect_tiles(ui, &tiles, sel, has_sel)
+            && let Some(a) = quick.get(i)
         {
             run(app, "animation.set", json!({"effect": a.0, "class": a.2.xml()}));
         }
         let more = widgets::drop_button(ui, "", vec2(14.0, 52.0), has_sel);
-        egui::Popup::menu(&more).width(420.0).show(|ui| {
+        // The arrow has no words on it: its name is for screen readers.
+        let more_name = crate::i18n::tr(ui.ctx(), "More Effects").into_owned();
+        more.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, has_sel, more_name.as_str()));
+        // Six tiles to a row.
+        let menu_w = 6.0 * MENU_TILE.x + 5.0 * ui.spacing().item_spacing.x;
+        egui::Popup::menu(&more).width(menu_w).show(|ui| {
             for (cls, label) in
                 [(AnimClass::Entrance, "Entrance"), (AnimClass::Emphasis, "Emphasis"), (AnimClass::Exit, "Exit"), (AnimClass::Path, "Motion Paths")]
             {
                 ui.label(egui::RichText::new(label).font(theme::bold(12.0)));
                 ui.horizontal_wrapped(|ui| {
                     for a in deckcraft_model::anim::ANIMATIONS.iter().filter(|a| a.2 == cls) {
-                        let (r, resp) = ui.allocate_exact_size(vec2(56.0, 54.0), Sense::click());
+                        let (r, resp) = ui.allocate_exact_size(MENU_TILE, Sense::click());
                         if resp.hovered() {
                             ui.painter().rect_filled(r, CornerRadius::same(4), Tokens::get(ui.ctx()).hover);
                         }
                         paint_anim_tile(ui.painter(), r.shrink(2.0), a.1, a.2, true);
-                        if resp.clicked() {
+                        // A name cut short in its tile is whole in the tooltip and to a screen reader.
+                        let name = crate::i18n::tr(ui.ctx(), a.1).into_owned();
+                        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
+                        if resp.on_hover_text(name.as_str()).clicked() {
                             run(app, "animation.set", json!({"effect": a.0, "class": a.2.xml()}));
                             ui.close();
                         }
@@ -202,13 +201,55 @@ pub fn paint_anim_tile(p: &egui::Painter, r: Rect, label: &str, class: AnimClass
         _ => Icon::AnimPath,
     };
     icons::paint(p, Rect::from_center_size(pos2(r.center().x, r.min.y + 18.0), vec2(28.0, 28.0)), icon, t.text, !enabled);
-    p.text(
-        pos2(r.center().x, r.max.y - 8.0),
-        Align2::CENTER_CENTER,
-        crate::i18n::tr(p.ctx(), label),
-        theme::font(10.0),
-        if enabled { t.text } else { t.text_faint },
-    );
+    // The name never leaves the tile: one too long for it ends in "…" (a translation may be
+    // twice as long as the English it stands for), so it can't run into its neighbour's.
+    let colour = if enabled { t.text } else { t.text_faint };
+    let mut job = egui::text::LayoutJob::simple_singleline(crate::i18n::tr(p.ctx(), label).into_owned(), tile_font(), colour);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(r.width());
+    let name = p.layout_job(job);
+    p.galley(pos2(r.center().x - name.size().x / 2.0, r.max.y - 8.0 - name.size().y / 2.0), name, colour);
+}
+
+/// The font of a tile's name.
+fn tile_font() -> egui::FontId {
+    theme::font(10.0)
+}
+
+/// A tile of the strip's gallery, before its name widens it: as upstream's gallery draws it.
+const TILE: egui::Vec2 = vec2(50.0, 56.0);
+/// The widest a tile of the strip gets for a long name.
+const TILE_MAX_W: f32 = 96.0;
+/// A tile of the gallery's menu, which holds every effect: wide enough for most names.
+const MENU_TILE: egui::Vec2 = vec2(72.0, 54.0);
+
+/// The strip's gallery of effects (name, class): each tile as wide as its name in the interface
+/// language needs, so the names stand whole and apart. Returns the tile clicked.
+fn effect_tiles(ui: &mut Ui, effects: &[(&str, AnimClass)], selected: Option<usize>, enabled: bool) -> Option<usize> {
+    let t = Tokens::get(ui.ctx());
+    // NexusOffice WPS strip: tiles taller than its two rows shrink to fit, as `widgets::gallery`'s.
+    let scale = (widgets::content_h(ui) / TILE.y).min(1.0);
+    let mut clicked = None;
+    for (i, (label, class)) in effects.iter().enumerate() {
+        let name = crate::i18n::tr(ui.ctx(), label).into_owned();
+        // The tile draws its picture and name 3 px in; 2 px more keep the names apart.
+        let name_w = ui.fonts_mut(|f| f.layout_no_wrap(name.clone(), tile_font(), t.text).size().x);
+        let w = (name_w + 10.0).ceil().clamp(TILE.x * scale, TILE_MAX_W);
+        let (rect, resp) = ui.allocate_exact_size(vec2(w, TILE.y * scale), Sense::click());
+        let painter = ui.painter_at(rect.expand(2.0));
+        let sel = selected == Some(i);
+        if sel || resp.hovered() {
+            painter.rect_filled(rect.expand(1.0), CornerRadius::same(4), if sel { t.selected } else { t.hover });
+        }
+        paint_anim_tile(&painter, rect.shrink(3.0), label, *class, enabled);
+        if sel {
+            painter.rect_stroke(rect.expand(1.0), CornerRadius::same(4), egui::Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+        }
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, sel, name.as_str()));
+        if resp.on_hover_text(name.as_str()).clicked() {
+            clicked = Some(i);
+        }
+    }
+    clicked
 }
 
 /// The stored id is the one marked row. Every other id stays unmarked.

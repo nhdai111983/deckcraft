@@ -12,7 +12,8 @@
 //! (`wps-dlg-*.png`, `wps-pane-*.png`, `wps-pane-size-en.png` in English), and the menu-bar
 //! layout's `light.png` and `menu.png`. The prefix defaults to `dc-`. A third argument `dialogs`
 //! writes only the Insert dialogs (`wps-dlg-equation.png`, `wps-dlg-date-time.png`, …), `forms` every
-//! dialog with fields, the Insert menus, the Layout gallery and the show's controls.
+//! dialog with fields, the Insert menus, the Layout gallery and the show's controls, `strips` the
+//! top row with the Animations and Draw strips and the show's controls at 1600 x 900.
 
 use deckcraft_engine::Session;
 use deckcraft_ui_egui::{Services, SlideApp};
@@ -95,6 +96,10 @@ fn main() {
     }
     if mode.as_deref() == Some("forms") {
         form_shots(&dir, &name);
+        return;
+    }
+    if mode.as_deref() == Some("strips") {
+        strip_shots(&dir, &name);
         return;
     }
     use deckcraft_ui_egui::i18n::Language;
@@ -325,6 +330,37 @@ fn qc_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
     shot(&mut h, dir, &name("qc-dark-theme-prompt"));
     let _ = h.state_mut().run("slide.go", serde_json::json!({"index": 2}));
     shot(&mut h, dir, &name("qc-shape-text"));
+}
+
+/// NexusOffice (`shots <dir> <prefix> strips`): the top row and the Animations and Draw strips in
+/// Vietnamese at 1600 x 900, with the Animations gallery's menu, and the Slide Show's controls.
+fn strip_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
+    use deckcraft_ui_egui::i18n::Language;
+    let wps = |a: &mut SlideApp| {
+        a.wps = true;
+        a.ui.language = Language::Vi;
+    };
+    for (tab, file) in [("Animations", "strip-animations"), ("Draw", "strip-draw")] {
+        let mut h = window(1600.0, 900.0, |a| {
+            wps(a);
+            a.ui.tab = tab.into();
+            // A shape selected, so the gallery is live; an edit, so Undo is.
+            let _ = a.run("slide.go", serde_json::json!({"index": 1}));
+            let _ = a.run("edit.selectAll", serde_json::json!({}));
+            let _ = a.run("shape.move", serde_json::json!({"dx": 1.0, "dy": 0.0}));
+        });
+        h.run_steps(20);
+        shot(&mut h, dir, &name(file));
+    }
+    let mut h = window(1600.0, 900.0, |a| {
+        wps(a);
+        a.start_show(0, false);
+    });
+    for x in [300.0, 320.0] {
+        h.input_mut().events.push(egui::Event::PointerMoved(egui::pos2(x, 300.0)));
+        h.run_steps(2);
+    }
+    shot(&mut h, dir, &name("strip-show"));
 }
 
 /// NexusOffice (`shots <dir> <prefix> forms`): every dialog with fields, in Vietnamese (three also in

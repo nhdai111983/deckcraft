@@ -10,10 +10,6 @@ pub(super) fn draw(app: &mut SlideApp, ui: &mut Ui) {
         if big_toggle(ui, Icon::LassoSelect, "Select", true, sel).clicked() {
             app.session.set_tool(ToolKind::Select);
         }
-        let er = matches!(&cur, ToolKind::Ink { mode, .. } if mode == "eraser");
-        if big_toggle(ui, Icon::Eraser, "Eraser", true, er).clicked() {
-            app.session.set_tool(ToolKind::Ink { mode: "eraser".into(), color: deckcraft_color::Rgba::BLACK, width: 2.0 });
-        }
     });
     group(ui, |ui| {
         let pens: [(Icon, &str, &str, deckcraft_color::Rgba, f64); 5] = [
@@ -28,6 +24,11 @@ pub(super) fn draw(app: &mut SlideApp, ui: &mut Ui) {
             if big_toggle(ui, icon, label, true, on).clicked() {
                 app.session.set_tool(ToolKind::Ink { mode: mode.into(), color, width });
             }
+        }
+        // NexusOffice: the eraser after the pens, where the other Nexus apps' Draw tabs have it.
+        let er = matches!(&cur, ToolKind::Ink { mode, .. } if mode == "eraser");
+        if big_toggle(ui, Icon::Eraser, "Eraser", true, er).clicked() {
+            app.session.set_tool(ToolKind::Ink { mode: "eraser".into(), color: deckcraft_color::Rgba::BLACK, width: 2.0 });
         }
     });
     group(ui, |ui| {

@@ -49,6 +49,12 @@ pub fn key_token(key: &str) -> String {
 /// On the Mac ⌘M minimizes the window, so these stay the system's there.
 const ALSO: [(&str, &str); 1] = [("slide.new", "Cmd+M")];
 
+/// NexusOffice: commands whose shortcut runs another command when nothing is selected and no text
+/// is being edited: (the registry's command, the one run instead). Ctrl+D duplicates the selected
+/// shapes; with none selected it duplicates the slide shown, as people expect of it in a slide
+/// list. The same on the Mac (⌘D).
+const WITH_NOTHING_SELECTED: [(&str, &str); 1] = [("edit.duplicate", "slide.duplicate")];
+
 /// The shortcut shown for command `id` whose registry shortcut is `registry` (tooltips, menus,
 /// the command palette): the one people expect ([`ALSO`]) where it works, else the registry's.
 pub fn shown_shortcut(id: &str, registry: Option<&'static str>, mac: bool) -> Option<&'static str> {
@@ -202,6 +208,10 @@ impl Session {
         // NexusOffice: a key no command has may be another way to one ([`ALSO`]).
         let also = || ALSO.iter().find(|(_, s)| !self.mac_keys && shortcut_matches(s, key_name, mods)).map(|(id, _)| *id);
         let found = found.or_else(also);
+        // NexusOffice: with nothing selected the key may act on the slide instead
+        // ([`WITH_NOTHING_SELECTED`]).
+        let on_slide = |id: &str| WITH_NOTHING_SELECTED.iter().find(|(from, _)| *from == id && !editing && !has_shapes).map(|(_, to)| *to);
+        let found = found.map(|id| on_slide(id).unwrap_or(id));
         if let Some(id) = found {
             // NexusOffice: a shortcut whose command can't run now (Ctrl+Z with nothing to undo,
             // Ctrl+B with nothing selected) does nothing, as in PowerPoint, instead of failing; the

@@ -652,3 +652,44 @@ fn new_slide_shows_ctrl_m_off_the_mac() {
     assert_eq!(crate::keys::shown_shortcut("format.bold", Some("Cmd+B"), false), Some("Cmd+B"));
     assert_eq!(crate::keys::shown_shortcut("slide.delete", None, false), None);
 }
+
+/// NexusOffice (QC 2026-12-24): Ctrl+D did nothing right after Ctrl+M, or with the keyboard in
+/// the editing area and no shape selected. It duplicates the slide shown then; with shapes
+/// selected it duplicates them as before, and while typing in a text box no slide is added.
+#[test]
+fn ctrl_d_duplicates_the_slide_when_no_shape_is_selected() {
+    let slides = |s: &Session| s.doc().unwrap().doc.slides.len();
+    let shapes = |s: &Session| s.doc().unwrap().current_slide().unwrap().shapes.len();
+    for mac in [false, true] {
+        let mut s = Session::with_new();
+        s.mac_keys = mac;
+        // Right after a new slide (Ctrl+M off the Mac): nothing is selected.
+        s.execute("slide.new", &json!({})).unwrap();
+        s.execute("edit.deselect", &json!({})).unwrap();
+        let (before, at) = (slides(&s), s.doc().unwrap().selection.slide);
+        let r = s.key("d", CTRL).unwrap();
+        assert_eq!((r["handled"].as_bool(), r["command"].as_str()), (Some(true), Some("slide.duplicate")), "{r}");
+        assert_eq!(slides(&s), before + 1, "mac: {mac}");
+        assert_eq!(s.doc().unwrap().selection.slide, at + 1, "the copy is shown");
+        // One undo step takes the copy away.
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!(slides(&s), before);
+        // A shape selected: the shape is duplicated, the slides stay.
+        s.execute("insert.textBox", &json!({"rect": [60.0, 60.0, 300.0, 100.0], "text": "x"})).unwrap();
+        let (n, before) = (shapes(&s), slides(&s));
+        let r = s.key("D", CTRL).unwrap();
+        assert_eq!(r["command"], "edit.duplicate", "{r}");
+        assert_eq!((shapes(&s), slides(&s)), (n + 1, before), "mac: {mac}");
+        // Other modifiers are not this key.
+        s.execute("edit.deselect", &json!({})).unwrap();
+        for mods in [NONE, SHIFT, ALT, CTRL_SHIFT] {
+            s.key("d", mods).unwrap();
+            assert_eq!(slides(&s), before, "{mods:?}");
+        }
+    }
+    // Typing in a text box: no slide is added.
+    let (mut typing, _) = editing("abc", (0, 1));
+    let before = slides(&typing);
+    typing.key("d", CTRL).unwrap();
+    assert_eq!(slides(&typing), before);
+}

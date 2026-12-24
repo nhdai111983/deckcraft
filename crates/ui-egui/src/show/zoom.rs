@@ -184,7 +184,7 @@ const WHEEL_ZOOM_MAX: f32 = 4.0;
 
 pub(crate) const GRID_CAP: usize = 48;
 
-pub(super) const TOOL_BAR_W: f32 = 520.0;
+const TOOL_BAR_W: f32 = 520.0;
 
 #[derive(Clone, Copy)]
 pub(super) struct Zoom {
@@ -263,9 +263,81 @@ pub(super) fn toggle_blank(show: &mut Show, color: Color32) {
     show.blank = if show.blank == Some(color) { None } else { Some(color) };
 }
 
+/// Where the show's controls stand before they have been drawn once (their real place is
+/// [`Show::bar`]): the bottom left, [`CONTROLS_EDGE`] from the window's edges.
 pub(super) fn tool_bar_rect(full: Rect) -> Rect {
-    let w = TOOL_BAR_W.min((full.width() - 32.0).max(32.0));
-    Rect::from_min_size(pos2(full.min.x + 16.0, full.max.y - 50.0), vec2(w, 34.0))
+    let w = TOOL_BAR_W.min((full.width() - 2.0 * CONTROLS_EDGE).max(32.0));
+    let h = CONTROL_H + 2.0 * CONTROLS_PAD_Y;
+    Rect::from_min_size(pos2(full.min.x + CONTROLS_EDGE, full.max.y - CONTROLS_EDGE - h), vec2(w, h))
+}
+
+/// NexusOffice: the height of each of the show's controls: a target a pointer hits without aiming.
+const CONTROL_H: f32 = 28.0;
+/// From the window's edges to the controls' background.
+const CONTROLS_EDGE: f32 = 16.0;
+/// Above and under the controls inside their background, and between two rows of them.
+const CONTROLS_PAD_Y: f32 = 4.0;
+
+/// NexusOffice: the show's controls laid out for one window.
+pub(super) struct Controls {
+    /// The size of their words.
+    pub(super) text: f32,
+    /// Each control's place, in the order given.
+    pub(super) buttons: Vec<Rect>,
+    /// The background behind them all.
+    pub(super) pill: Rect,
+}
+
+/// NexusOffice: lays the show's controls (`names`) out at the bottom left of `full`. A window
+/// with room has them roomy, their words `sizes.0` points high; a narrower one draws them closer
+/// and smaller, but never under `sizes.1` (a ribbon label's size) and never lower than
+/// [`CONTROL_H`]: a window too narrow even for that gets a second row instead. `width_of` measures
+/// a name at a size.
+pub(super) fn lay_out_controls(full: Rect, sizes: (f32, f32), names: &[String], width_of: &dyn Fn(&str, f32) -> f32) -> Controls {
+    let room = (full.width() - 2.0 * CONTROLS_EDGE).max(CONTROL_H);
+    let lerp = |tight: f32, roomy: f32, k: f32| tight + (roomy - tight) * k;
+    // From roomy (1) to tight (0): the roomiest that fits in one row, else the tightest, wrapped.
+    let at = |k: f32| {
+        let text = lerp(sizes.1.min(sizes.0), sizes.0, k);
+        let (pad, gap, margin, least) = (lerp(3.0, 6.0, k), lerp(3.0, 12.0, k), lerp(8.0, 14.0, k), lerp(16.0, CONTROL_H, k));
+        let widths: Vec<f32> = names.iter().map(|n| (width_of(n, text) + 2.0 * pad).max(least).ceil()).collect();
+        let one_row = widths.iter().sum::<f32>() + gap * names.len().saturating_sub(1) as f32 + 2.0 * margin;
+        (text, gap, margin, widths, one_row)
+    };
+    let (text, gap, margin, widths, _) = [1.0, 0.75, 0.5, 0.25].into_iter().map(at).find(|l| l.4 <= room).unwrap_or_else(|| at(0.0));
+    // Rows, filled left to right; a row holds at least one control.
+    let inner = room - 2.0 * margin;
+    let mut rows: Vec<Vec<usize>> = Vec::new();
+    let mut used = 0.0;
+    for (i, w) in widths.iter().enumerate() {
+        match rows.last_mut() {
+            Some(row) if used + gap + w <= inner => {
+                row.push(i);
+                used += gap + w;
+            }
+            _ => {
+                rows.push(vec![i]);
+                used = *w;
+            }
+        }
+    }
+    let row_w = |row: &Vec<usize>| row.iter().filter_map(|i| widths.get(*i)).sum::<f32>() + gap * row.len().saturating_sub(1) as f32;
+    let widest = rows.iter().map(row_w).fold(0.0, f32::max);
+    let n = rows.len().max(1) as f32;
+    let height = n * CONTROL_H + (n + 1.0) * CONTROLS_PAD_Y;
+    let pill = Rect::from_min_size(pos2(full.min.x + CONTROLS_EDGE, full.max.y - CONTROLS_EDGE - height), vec2(widest + 2.0 * margin, height));
+    let mut buttons = vec![Rect::NOTHING; names.len()];
+    for (r, row) in rows.iter().enumerate() {
+        let mut x = pill.min.x + margin;
+        let y = pill.min.y + CONTROLS_PAD_Y + r as f32 * (CONTROL_H + CONTROLS_PAD_Y);
+        for i in row {
+            if let (Some(w), Some(slot)) = (widths.get(*i), buttons.get_mut(*i)) {
+                *slot = Rect::from_min_size(pos2(x, y), vec2(*w, CONTROL_H));
+                x += w + gap;
+            }
+        }
+    }
+    Controls { text, buttons, pill }
 }
 
 pub(super) fn grid_indices(n: usize) -> Vec<usize> {
