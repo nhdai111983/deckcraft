@@ -49,7 +49,7 @@ pub(super) fn crop(s: &mut Session, p: &Value) -> Result<Value> {
 fn aspect_ratio(v: &Value) -> Option<f64> {
     let (w, h) = v.as_str()?.split_once(':')?;
     let (w, h) = (w.trim().parse::<f64>().ok()?, h.trim().parse::<f64>().ok()?);
-    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then(|| w / h).filter(|r| (0.01..=100.0).contains(r))
+    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then_some(w / h).filter(|r| (0.01..=100.0).contains(r))
 }
 
 /// The picture's size in pixels, read from its header only.
