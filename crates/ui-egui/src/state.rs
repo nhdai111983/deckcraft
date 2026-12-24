@@ -105,6 +105,10 @@ pub struct UiState {
     /// English where the Nexus apps default to Vietnamese (a file without it is read as unset).
     #[serde(deserialize_with = "i18n::lenient")]
     pub language: i18n::Language,
+    /// NexusOffice: the user picked the measurement unit themselves, so the interface language no
+    /// longer chooses it ([`crate::SlideApp::language_defaults`]). `false` writes no key.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub units_chosen: bool,
 }
 
 fn lenient_accent<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
@@ -145,6 +149,7 @@ impl Default for UiState {
             qat: qat::defaults(),
             accent: None,
             language: i18n::Language::En,
+            units_chosen: false,
         }
     }
 }

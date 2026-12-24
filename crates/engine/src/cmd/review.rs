@@ -128,9 +128,16 @@ fn now() -> String {
     iso_utc(now_secs())
 }
 
+/// The name comments are signed with: the user's (Preferences), or the placeholder when that is
+/// blank, so a comment in a saved file always has an author.
+fn signed_as(s: &Session) -> String {
+    let name = s.prefs.author.trim();
+    if name.is_empty() { crate::nexus::DEFAULT_AUTHOR.to_string() } else { name.to_string() }
+}
+
 fn add(s: &mut Session, p: &Value) -> Result<Value> {
     let text = str_param(p, "text").ok_or_else(|| bad("comment.add", "missing `text`"))?.to_string();
-    let author = s.prefs.author.clone();
+    let author = signed_as(s);
     let shape = id_param(p, "id", "comment.add")?.or_else(|| s.active().and_then(|d| d.selection.shapes.first().copied()));
     let (x, y) = (f64_or(p, "x", 10.0), f64_or(p, "y", 10.0));
     s.edit(|doc, sel| {
@@ -144,7 +151,7 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
 fn reply(s: &mut Session, p: &Value) -> Result<Value> {
     let i = usize_param(p, "index").ok_or_else(|| bad("comment.reply", "missing `index`"))?;
     let text = str_param(p, "text").unwrap_or("").to_string();
-    let author = s.prefs.author.clone();
+    let author = signed_as(s);
     s.edit(|doc, sel| {
         let sl = Arc::make_mut(doc.slides.get_mut(sel.slide).ok_or_else(|| bad("comment.reply", "no slide"))?);
         let c = sl.comments.get_mut(i).ok_or_else(|| bad("comment.reply", "no such comment"))?;

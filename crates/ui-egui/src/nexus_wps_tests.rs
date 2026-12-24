@@ -1851,3 +1851,21 @@ fn no_vietnamese_strip_button_ends_in_an_ellipsis() {
     }
     assert!(cut.is_empty(), "{cut:#?}");
 }
+
+/// A Vietnamese interface that has chosen nothing yet measures in centimetres and doesn't sign
+/// comments with an English placeholder; an English one keeps upstream's defaults (QC 2026-12-24).
+#[test]
+fn defaults_follow_the_interface_language() {
+    use deckcraft_engine::nexus::DEFAULT_AUTHOR;
+    use deckcraft_geom::Unit;
+    let h = harness((1200.0, 800.0), Language::Vi, false, |_| {});
+    let prefs = &h.state().session.prefs;
+    assert_eq!(prefs.units, Unit::Centimeters);
+    assert_ne!(prefs.author, DEFAULT_AUTHOR);
+    let h = harness((1200.0, 800.0), Language::En, false, |_| {});
+    let prefs = &h.state().session.prefs;
+    assert_eq!((prefs.units, prefs.author.as_str()), (Unit::Inches, DEFAULT_AUTHOR));
+    // A name the user typed stays, in either language.
+    let h = harness((1200.0, 800.0), Language::Vi, false, |a| a.session.prefs.author = "Ngọc Ẩn".into());
+    assert_eq!(h.state().session.prefs.author, "Ngọc Ẩn");
+}
