@@ -355,6 +355,9 @@ pub struct SlideApp {
     next_file_id: u64,
     /// Picks and drops whose bytes have not arrived yet.
     pending_files: Vec<PendingFile>,
+    /// NexusOffice: the measurement unit as of the last pass, `None` before the first
+    /// ([`SlideApp::language_defaults`]).
+    units_seen: Option<deckcraft_geom::Unit>,
     /// NexusOffice layout: a menu bar and one tool row instead of the ribbon ([`nexus_toolbar`]).
     /// The Nexus apps turn it on; off (the default) keeps upstream's ribbon.
     pub toolbar: bool,

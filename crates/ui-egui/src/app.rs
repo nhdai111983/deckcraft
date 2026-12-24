@@ -109,6 +109,7 @@ impl SlideApp {
             twisting: false,
             next_file_id: 1,
             pending_files: Vec::new(),
+            units_seen: None,
             toolbar: false,
             wps: false,
             embedded: false,
@@ -392,6 +393,30 @@ impl SlideApp {
 
     /// Background work, run on every logic call (visible, hidden or `run_logic`).
     ///
+    /// NexusOffice: the settings a Vietnamese interface starts with where the user has chosen
+    /// nothing: centimetres, and comments signed with the computer's user name (nothing, when it
+    /// has none) rather than upstream's inches and an English placeholder. Applied on the first
+    /// pass, when the host has loaded the saved settings. A unit that changes afterwards was
+    /// chosen (Preferences, a command), and is kept from then on ([`crate::UiState::units_chosen`]);
+    /// so is any name but the placeholder. English keeps upstream's defaults.
+    fn language_defaults(&mut self) {
+        use deckcraft_geom::Unit;
+        let prefs = &mut self.session.prefs;
+        match self.units_seen {
+            None if self.ui.language == i18n::Language::Vi => {
+                if !self.ui.units_chosen && prefs.units == Unit::Inches {
+                    prefs.units = Unit::Centimeters;
+                }
+                if prefs.author == deckcraft_engine::nexus::DEFAULT_AUTHOR {
+                    prefs.author = machine_user_name().unwrap_or_default();
+                }
+            }
+            Some(seen) if seen != prefs.units => self.ui.units_chosen = true,
+            _ => {}
+        }
+        self.units_seen = Some(prefs.units);
+    }
+
     /// Only consumed queues and monotonic deadlines live here: control requests, asynchronous
     /// opening/inbox results, screenshot completions/deadlines, AutoRecover pacing and media
     /// clocks. UI events are handled in [`Self::ui`], where a forced hidden paint also arrives.
@@ -403,6 +428,7 @@ impl SlideApp {
         // NexusOffice: the language of this pass, and new presentations' names (a control
         // request below may make one).
         i18n::set_current(ctx, self.ui.language);
+        self.language_defaults();
         let prefix = self.ui.language.untitled_prefix();
         if self.session.untitled_prefix != prefix {
             self.session.untitled_prefix = prefix.to_string();
@@ -606,4 +632,15 @@ impl SlideApp {
     pub fn open_url(&mut self, url: &str) {
         self.pending_urls.push(url.to_string());
     }
+}
+
+/// NexusOffice: the name the user is signed in to this computer with (`USERNAME` on Windows,
+/// `USER` or `LOGNAME` elsewhere), for the comments' author until they type their own. `None`
+/// where the system gives none (the web) or something that is no name.
+fn machine_user_name() -> Option<String> {
+    ["USERNAME", "USER", "LOGNAME"]
+        .iter()
+        .filter_map(|key| std::env::var(key).ok())
+        .map(|name| name.trim().to_string())
+        .find(|name| !name.is_empty() && name.chars().count() <= 64 && !name.chars().any(char::is_control))
 }
