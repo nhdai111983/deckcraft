@@ -1139,11 +1139,13 @@ fn draw_chrome_and_status(p: &Pen<'_>, icon: Icon) -> bool {
             p.line(&[(2.5, 11.5), (12.0, 3.0), (21.5, 11.5)], K);
             p.rline(&[(5.0, 9.5), (5.0, 21.0), (19.0, 21.0), (19.0, 9.5)], 1.2, K);
         }
+        // NexusOffice: in the ink alone, like Undo and Redo beside it on the top row and like
+        // Save As, as the other Nexus apps draw theirs.
         I::Save => {
-            p.rshape(&[(3.0, 3.0), (17.5, 3.0), (21.0, 6.5), (21.0, 21.0), (3.0, 21.0)], 1.5, t(B), B);
-            p.rect((7.0, 3.0, 15.0, 8.5), 0.6, N, B);
-            p.seg((12.5, 4.5), (12.5, 7.0), B);
-            p.rect((6.5, 13.0, 17.5, 21.0), 0.8, N, B);
+            p.rshape(&[(3.0, 3.0), (17.5, 3.0), (21.0, 6.5), (21.0, 21.0), (3.0, 21.0)], 1.5, N, K);
+            p.rect((7.0, 3.0, 15.0, 8.5), 0.6, N, K);
+            p.seg((12.5, 4.5), (12.5, 7.0), K);
+            p.rect((6.5, 13.0, 17.5, 21.0), 0.8, N, K);
         }
         I::Undo | I::Redo => {
             let mut pts = vec![(6.0, 8.5), (14.0, 8.5)];

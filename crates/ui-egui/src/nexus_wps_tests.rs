@@ -1869,3 +1869,73 @@ fn defaults_follow_the_interface_language() {
     let h = harness((1200.0, 800.0), Language::Vi, false, |a| a.session.prefs.author = "Ngọc Ẩn".into());
     assert_eq!(h.state().session.prefs.author, "Ngọc Ẩn");
 }
+
+/// The colours the picture of an icon button was drawn in: every opaque or tinted stroke and fill
+/// clipped to `button`.
+fn icon_colours(h: &H, button: egui::Rect) -> std::collections::BTreeSet<[u8; 4]> {
+    fn walk(s: &egui::Shape, out: &mut std::collections::BTreeSet<[u8; 4]>) {
+        let mut put = |c: Color32| {
+            if c.a() > 0 {
+                out.insert(c.to_array());
+            }
+        };
+        match s {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+            egui::Shape::Path(p) => {
+                put(p.fill);
+                if let egui::epaint::ColorMode::Solid(c) = p.stroke.color {
+                    put(c);
+                }
+            }
+            egui::Shape::Rect(r) => {
+                put(r.fill);
+                put(r.stroke.color);
+            }
+            egui::Shape::Circle(c) => {
+                put(c.fill);
+                put(c.stroke.color);
+            }
+            egui::Shape::LineSegment { stroke, .. } => put(stroke.color),
+            egui::Shape::Mesh(m) => m.vertices.iter().for_each(|v| put(v.color)),
+            _ => {}
+        }
+    }
+    let mut out = std::collections::BTreeSet::new();
+    for s in &h.output().shapes {
+        if button.expand(0.5).contains_rect(s.clip_rect) {
+            walk(&s.shape, &mut out);
+        }
+    }
+    out
+}
+
+/// The top row's button whose name starts with `name` (its shortcut follows in brackets): the
+/// topmost one so named.
+fn top_row_button(h: &H, name: &str) -> egui::Rect {
+    use egui_kittest::kittest::NodeT as _;
+    h.query_all_by_role(egui::accesskit::Role::Button)
+        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with(name)))
+        .map(|n| n.rect())
+        .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
+        .unwrap_or_else(|| panic!("no {name:?} on the top row"))
+}
+
+/// QC 2026-12-24: Save stood out in solid blue beside Undo and Redo, unlike the other Nexus
+/// apps' top rows. It is drawn like its neighbours: whatever colours Undo's picture has, Save's has.
+#[test]
+fn the_top_rows_save_icon_is_drawn_like_undo() {
+    for dark in [false, true] {
+        let mut h = harness((1600.0, 900.0), Language::Vi, false, |a| {
+            a.run("view.dark", json!({"on": dark})).unwrap();
+            // Something to undo, so both buttons are live.
+            a.run("shape.insert", json!({"preset": "rect", "rect": [100, 100, 300, 200]})).unwrap();
+        });
+        // The pointer nowhere near (a hovered button has a background).
+        h.input_mut().events.push(egui::Event::PointerMoved(egui::pos2(800.0, 600.0)));
+        h.run_steps(3);
+        let save = icon_colours(&h, top_row_button(&h, &Language::Vi.tr("Save")));
+        let undo = icon_colours(&h, top_row_button(&h, &Language::Vi.tr("Undo")));
+        assert!(!undo.is_empty(), "Undo's picture was found");
+        assert_eq!(save, undo, "dark: {dark}");
+    }
+}
