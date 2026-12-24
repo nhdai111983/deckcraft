@@ -1939,3 +1939,31 @@ fn the_top_rows_save_icon_is_drawn_like_undo() {
         assert_eq!(save, undo, "dark: {dark}");
     }
 }
+
+/// Where the strip's button named `name` (English) stands, left to right: the topmost widget so
+/// named.
+fn strip_x(h: &H, name: &str) -> f32 {
+    let name = Language::Vi.tr(name).into_owned();
+    h.query_all_by_label(name.as_str())
+        .map(|n| n.rect())
+        .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
+        .unwrap_or_else(|| panic!("no {name:?} on the strip"))
+        .center()
+        .x
+}
+
+/// Draw: Select, then the pens, then the eraser (QC 2026-12-24: the eraser stood before the pens,
+/// unlike the Draw tabs of the other Nexus apps).
+#[test]
+fn the_draw_tab_puts_the_eraser_after_the_pens() {
+    let mut h = harness((1600.0, 900.0), Language::Vi, false, |a| a.ui.tab = "Draw".into());
+    h.run_steps(8);
+    let order = ["Select", "Black Pen", "Red Pen", "Blue Pen", "Pencil", "Highlighter", "Eraser"];
+    let xs: Vec<f32> = order.iter().map(|n| strip_x(&h, n)).collect();
+    assert!(xs.windows(2).all(|w| w[0] < w[1]), "{order:?} stand at {xs:?}");
+    // The eraser still erases.
+    let eraser = Language::Vi.tr("Eraser").into_owned();
+    h.query_all_by_label(eraser.as_str()).min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y)).unwrap().click();
+    h.run_steps(2);
+    assert!(matches!(&h.state().session.tool.kind, deckcraft_engine::ToolKind::Ink { mode, .. } if mode == "eraser"));
+}
