@@ -460,6 +460,9 @@ mod icons_popup_tests;
 mod add_animation_menu_tests;
 
 #[cfg(test)]
+mod anim_gallery_tests;
+
+#[cfg(test)]
 mod align_tests;
 
 #[cfg(test)]
