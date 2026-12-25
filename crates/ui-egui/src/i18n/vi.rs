@@ -2254,6 +2254,12 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("On Click of {name}", "Khi bấm vào {name}"),
     ("Duration", "Thời lượng"),
     ("Delay", "Trễ"),
+    ("Start of the path of {name}", "Đầu đường chuyển động của {name}"),
+    ("End of the path of {name}", "Cuối đường chuyển động của {name}"),
+    (
+        "Click to place the points of the path, or drag to draw it. Press Enter or double-click to finish.",
+        "Bấm để đặt từng điểm của đường, hoặc kéo để vẽ. Nhấn Enter hoặc bấm đúp để xong.",
+    ),
     ("From Bottom", "Từ dưới"),
     ("From Bottom-Left", "Từ dưới bên trái"),
     ("From Left", "Từ trái"),

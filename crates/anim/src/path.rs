@@ -70,90 +70,174 @@ fn tokenize(s: &str) -> Vec<Tok> {
     out
 }
 
+/// One command of a path, in absolute coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Seg {
+    Move((f64, f64)),
+    Line((f64, f64)),
+    Quad((f64, f64), (f64, f64)),
+    Cubic((f64, f64), (f64, f64), (f64, f64)),
+    Close,
+}
+
+/// The commands of `s`. Malformed input yields those before the error (possibly none).
+fn segments(s: &str) -> Vec<Seg> {
+    let toks = tokenize(s);
+    let mut out = Vec::new();
+    let mut cur = (0.0, 0.0);
+    let mut start = (0.0, 0.0);
+    let mut cmd = 'M';
+    let mut i = 0;
+    while i < toks.len() {
+        if let Some(Tok::Cmd(c)) = toks.get(i) {
+            cmd = *c;
+            i += 1;
+            match cmd {
+                'Z' | 'z' => {
+                    out.push(Seg::Close);
+                    cur = start;
+                    continue;
+                }
+                'E' | 'e' => break,
+                'M' | 'm' | 'L' | 'l' | 'C' | 'c' | 'Q' | 'q' | 'H' | 'h' | 'V' | 'v' => continue,
+                _ => break,
+            }
+        }
+        let rel = cmd.is_ascii_lowercase();
+        let base = if rel { cur } else { (0.0, 0.0) };
+        let need = match cmd.to_ascii_uppercase() {
+            'M' | 'L' => 2,
+            'C' => 6,
+            'Q' => 4,
+            'H' | 'V' => 1,
+            _ => break,
+        };
+        let mut v = [0.0f64; 6];
+        let mut ok = true;
+        for (k, slot) in v.iter_mut().enumerate().take(need) {
+            match toks.get(i + k) {
+                Some(Tok::Num(x)) => *slot = *x,
+                _ => ok = false,
+            }
+        }
+        if !ok {
+            break;
+        }
+        i += need;
+        let at = |k: usize| (base.0 + v.get(k).copied().unwrap_or(0.0), base.1 + v.get(k + 1).copied().unwrap_or(0.0));
+        let seg = match cmd.to_ascii_uppercase() {
+            'M' => {
+                start = at(0);
+                // A move inside a motion path is a jump; it stays continuous as a segment.
+                cmd = if rel { 'l' } else { 'L' };
+                Seg::Move(start)
+            }
+            'L' => Seg::Line(at(0)),
+            'H' => Seg::Line((base.0 + v[0], cur.1)),
+            'V' => Seg::Line((cur.0, base.1 + v[0])),
+            'C' => Seg::Cubic(at(0), at(2), at(4)),
+            'Q' => Seg::Quad(at(0), at(2)),
+            _ => break,
+        };
+        cur = match seg {
+            Seg::Move(p) | Seg::Line(p) | Seg::Quad(_, p) | Seg::Cubic(_, _, p) => p,
+            Seg::Close => cur,
+        };
+        out.push(seg);
+    }
+    out
+}
+
+/// `path` with its start, its end or both moved to the given places (slide fractions, like the
+/// path's own numbers). The end not given stays, and the path between them turns and scales as one
+/// piece, in the slide's proportions (`aspect`: width over height). A path that ends where it starts
+/// has no end to pull away: it moves whole. `None` when nothing could be drawn: a path without two
+/// points, a place that is not finite, or both ends on one spot.
+pub fn move_ends(path: &str, aspect: f64, start: Option<(f64, f64)>, end: Option<(f64, f64)>) -> Option<String> {
+    let flat = MotionPath::parse(path);
+    let (a, b) = (*flat.points.first()?, *flat.points.last()?);
+    if flat.points.len() < 2 || !aspect.is_finite() || aspect <= 0.0 {
+        return None;
+    }
+    let (na, nb) = (start.unwrap_or(a), end.unwrap_or(b));
+    if ![na.0, na.1, nb.0, nb.1].iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    // Vectors in the slide's own proportions, so that a turn keeps the path's shape.
+    let vec = |p: (f64, f64), q: (f64, f64)| ((q.0 - p.0) * aspect, q.1 - p.1);
+    let (old, new) = (vec(a, b), vec(na, nb));
+    let len2 = old.0 * old.0 + old.1 * old.1;
+    let (cos, sin, from, to) = if len2 < 1e-12 {
+        let (from, to) = if start.is_some() { (a, na) } else { (b, nb) };
+        (1.0, 0.0, from, to)
+    } else {
+        if new.0 * new.0 + new.1 * new.1 < 1e-12 {
+            return None;
+        }
+        ((old.0 * new.0 + old.1 * new.1) / len2, (old.0 * new.1 - old.1 * new.0) / len2, a, na)
+    };
+    let mv = |p: (f64, f64)| {
+        let v = vec(from, p);
+        (to.0 + (v.0 * cos - v.1 * sin) / aspect, to.1 + v.0 * sin + v.1 * cos)
+    };
+    let mut out = String::new();
+    let mut put = |cmd: char, pts: &[(f64, f64)]| {
+        out.push(cmd);
+        for &p in pts {
+            let (x, y) = mv(p);
+            // Six places are far below a pixel; "+ 0.0" turns -0 into 0.
+            let r = |v: f64| (v * 1e6).round() / 1e6 + 0.0;
+            let _ = write!(out, " {} {}", r(x), r(y));
+        }
+        out.push(' ');
+    };
+    let segs = segments(path);
+    if !matches!(segs.first(), Some(Seg::Move(_))) {
+        put('M', &[(0.0, 0.0)]);
+    }
+    for seg in segs {
+        match seg {
+            Seg::Move(p) => put('M', &[p]),
+            Seg::Line(p) => put('L', &[p]),
+            Seg::Quad(c, p) => put('Q', &[c, p]),
+            Seg::Cubic(c, d, p) => put('C', &[c, d, p]),
+            Seg::Close => put('Z', &[]),
+        }
+    }
+    out.push('E');
+    Some(out)
+}
+
 impl MotionPath {
     /// Parse a path. Malformed input yields the part parsed before the error (possibly empty).
     pub fn parse(s: &str) -> MotionPath {
-        let toks = tokenize(s);
         let mut pts: Vec<(f64, f64)> = Vec::new();
         let mut cur = (0.0, 0.0);
         let mut start = (0.0, 0.0);
-        let mut cmd = 'M';
-        let mut i = 0;
         let push = |pts: &mut Vec<(f64, f64)>, p: (f64, f64)| {
             if pts.len() < MAX_POINTS {
                 pts.push(p);
             }
         };
-        let num = |i: usize| match toks.get(i) {
-            Some(Tok::Num(v)) => Some(*v),
-            _ => None,
-        };
-        while i < toks.len() {
-            if let Some(Tok::Cmd(c)) = toks.get(i) {
-                cmd = *c;
-                i += 1;
-                match cmd {
-                    'Z' | 'z' => {
-                        push(&mut pts, start);
-                        cur = start;
-                        continue;
-                    }
-                    'E' | 'e' => break,
-                    'M' | 'm' | 'L' | 'l' | 'C' | 'c' | 'Q' | 'q' | 'H' | 'h' | 'V' | 'v' => continue,
-                    _ => break,
-                }
+        for seg in segments(s) {
+            if pts.is_empty() && !matches!(seg, Seg::Move(_) | Seg::Close) {
+                push(&mut pts, cur);
             }
-            let rel = cmd.is_ascii_lowercase();
-            let base = if rel { cur } else { (0.0, 0.0) };
-            let need = match cmd.to_ascii_uppercase() {
-                'M' | 'L' => 2,
-                'C' => 6,
-                'Q' => 4,
-                'H' | 'V' => 1,
-                _ => break,
-            };
-            let mut v = [0.0f64; 6];
-            let mut ok = true;
-            for (k, slot) in v.iter_mut().enumerate().take(need) {
-                match num(i + k) {
-                    Some(x) => *slot = x,
-                    None => ok = false,
+            let p0 = cur;
+            match seg {
+                Seg::Close => {
+                    push(&mut pts, start);
+                    cur = start;
                 }
-            }
-            if !ok {
-                break;
-            }
-            i += need;
-            match cmd.to_ascii_uppercase() {
-                'M' => {
-                    cur = (base.0 + v[0], base.1 + v[1]);
-                    start = cur;
-                    // A move inside a motion path is a jump; it stays continuous as a segment.
-                    push(&mut pts, cur);
-                    cmd = if rel { 'l' } else { 'L' };
+                Seg::Move(p) => {
+                    push(&mut pts, p);
+                    (start, cur) = (p, p);
                 }
-                'L' => {
-                    if pts.is_empty() {
-                        push(&mut pts, cur);
-                    }
-                    cur = (base.0 + v[0], base.1 + v[1]);
-                    push(&mut pts, cur);
+                Seg::Line(p) => {
+                    push(&mut pts, p);
+                    cur = p;
                 }
-                'H' | 'V' => {
-                    if pts.is_empty() {
-                        push(&mut pts, cur);
-                    }
-                    cur = if cmd.eq_ignore_ascii_case(&'H') { (base.0 + v[0], cur.1) } else { (cur.0, base.1 + v[0]) };
-                    push(&mut pts, cur);
-                }
-                'C' => {
-                    if pts.is_empty() {
-                        push(&mut pts, cur);
-                    }
-                    let p0 = cur;
-                    let p1 = (base.0 + v[0], base.1 + v[1]);
-                    let p2 = (base.0 + v[2], base.1 + v[3]);
-                    let p3 = (base.0 + v[4], base.1 + v[5]);
+                Seg::Cubic(p1, p2, p3) => {
                     for k in 1..=CURVE_STEPS {
                         let t = k as f64 / CURVE_STEPS as f64;
                         let u = 1.0 - t;
@@ -165,13 +249,7 @@ impl MotionPath {
                     }
                     cur = p3;
                 }
-                'Q' => {
-                    if pts.is_empty() {
-                        push(&mut pts, cur);
-                    }
-                    let p0 = cur;
-                    let p1 = (base.0 + v[0], base.1 + v[1]);
-                    let p2 = (base.0 + v[2], base.1 + v[3]);
+                Seg::Quad(p1, p2) => {
                     for k in 1..=CURVE_STEPS {
                         let t = k as f64 / CURVE_STEPS as f64;
                         let u = 1.0 - t;
@@ -179,7 +257,6 @@ impl MotionPath {
                     }
                     cur = p2;
                 }
-                _ => break,
             }
         }
         pts.retain(|p| p.0.is_finite() && p.1.is_finite());

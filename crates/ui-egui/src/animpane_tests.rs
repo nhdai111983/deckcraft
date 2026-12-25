@@ -143,7 +143,7 @@ fn click_row(h: &mut Harness<'_, SlideApp>, n: usize, button: egui::PointerButto
 }
 
 #[test]
-fn moving_an_effect_forgets_the_clicked_row() {
+fn moving_an_effect_keeps_it_the_clicked_one() {
     let mut h = harness();
     let first = h.state().session.active().unwrap().current_slide().unwrap().animations[0].shape.0;
     h.state_mut().session.execute("edit.select", &json!({"ids": [first]})).unwrap();
@@ -154,12 +154,66 @@ fn moving_an_effect_forgets_the_clicked_row() {
     // Fade, zoom, pulse, spin: pick the pulse, then move it below the spin.
     click_row(&mut h, 3, egui::PointerButton::Primary);
     click_row(&mut h, 3, egui::PointerButton::Secondary);
-    h.get_by_label("Move Down").click();
+    // The menu's, under the row; the pane's own button is above the list.
+    let below = h.get_all_by_label("Move Down").max_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y)).unwrap();
+    below.click();
     h.run_steps(3);
     let effects: Vec<String> = h.state().session.active().unwrap().current_slide().unwrap().animations.iter().map(|a| a.effect.clone()).collect();
     assert_eq!(effects[2..], ["spin", "pulse"]);
     let at = play(&mut h, "▶ Play From");
-    assert!(at < 0.1, "back to the shape's first effect, not the spin now in that row: {at}");
+    assert!((4.0..4.1).contains(&at), "from the pulse where it is now, not the spin now in that row: {at}");
+}
+
+fn effects(h: &Harness<'_, SlideApp>) -> Vec<String> {
+    h.state().session.active().unwrap().current_slide().unwrap().animations.iter().map(|a| a.effect.clone()).collect()
+}
+
+#[test]
+fn an_effect_moves_by_the_buttons_and_by_dragging_its_row() {
+    let mut h = harness();
+    // The zoomed shape is selected: its effect is the last.
+    assert_eq!(effects(&h), ["fade", "zoom"]);
+    h.get_by_label("Move Up").click();
+    h.run_steps(3);
+    assert_eq!(effects(&h), ["zoom", "fade"]);
+    let row = |h: &Harness<'_, SlideApp>, n: usize| {
+        let bar = h.get_by_label(&format!("Timing bar {n}")).rect();
+        egui::pos2(bar.left() - 20.0, bar.center().y)
+    };
+    let (from, to) = (row(&h, 1), row(&h, 2) + egui::vec2(0.0, 12.0));
+    drag(&mut h, from, to);
+    assert_eq!(effects(&h), ["fade", "zoom"]);
+    h.state_mut().session.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(effects(&h), ["zoom", "fade"], "one step to undo");
+    h.run_steps(2);
+    h.get_by_label("Remove").click();
+    h.run_steps(3);
+    assert_eq!(effects(&h).len(), 1);
+}
+
+#[test]
+fn the_ends_of_a_motion_path_are_dragged_on_the_slide() {
+    let mut h = harness();
+    h.state_mut().session.execute("animation.set", &json!({"effect": "lines", "class": "path"})).unwrap();
+    h.run_steps(2);
+    let ends = |h: &Harness<'_, SlideApp>| {
+        let at = |label: &str| h.get_by_label_contains(label).rect().center();
+        (at("Start of the path"), at("End of the path"))
+    };
+    let (start, end) = ends(&h);
+    assert!(start.distance(end) > 20.0, "both ends show: {start:?} {end:?}");
+    let shapes = |h: &Harness<'_, SlideApp>| serde_json::to_value(h.state().session.active().unwrap().shapes()).unwrap();
+    let before = shapes(&h);
+    let to = end + egui::vec2(60.0, -25.0);
+    drag(&mut h, end, to);
+    let (s2, e2) = ends(&h);
+    assert!(e2.distance(to) < 1.5, "the end is where it was dropped: {e2:?}, not {to:?}");
+    assert!(s2.distance(start) < 1.5, "the start stays");
+    assert_eq!(shapes(&h), before, "the shape does not move");
+    // Without the pane or the Animations tab the slide is clear of them.
+    h.state_mut().ui.pane = None;
+    h.run_steps(2);
+    assert!(h.query_by_label_contains("End of the path").is_none());
 }
 
 #[test]

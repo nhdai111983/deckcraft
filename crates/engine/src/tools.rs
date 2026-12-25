@@ -250,8 +250,17 @@ pub const FREEFORM_TOOLS: [(&str, &str); 3] = [("curve", "Curve"), ("freeform", 
 pub const DRAW_TABLE: &str = "drawTable";
 pub const TABLE_ERASER: &str = "tableEraser";
 
+/// Draws a motion path for the selected shapes, as `ToolKind::Shape` presets (Animations › Custom
+/// Path): placed like a freeform, it is added to their animations, or replaces them.
+pub const MOTION_PATH: &str = "motionPath";
+pub const MOTION_PATH_REPLACE: &str = "motionPathReplace";
+
 pub fn is_freeform_tool(name: &str) -> bool {
-    FREEFORM_TOOLS.iter().any(|f| f.0 == name)
+    FREEFORM_TOOLS.iter().any(|f| f.0 == name) || is_motion_path_tool(name)
+}
+
+pub fn is_motion_path_tool(name: &str) -> bool {
+    matches!(name, MOTION_PATH | MOTION_PATH_REPLACE)
 }
 
 /// A snapping guide line to draw (slide coordinates): vertical (x) or horizontal (y).

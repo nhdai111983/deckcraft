@@ -20,6 +20,7 @@ mod guides;
 mod ime;
 mod input;
 mod media;
+mod motion;
 mod overlays;
 mod rulers;
 mod scroll;
@@ -345,6 +346,7 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
     pointer(app, ui, &resp, xf);
     if !app.anim_preview_active() {
         overlays(app, ui, &painter, xf, &t);
+        motion::motion_paths(app, ui, &painter, xf, &t);
         ime_output(app, ui, xf);
         media_bar(app, ui, xf);
         gif_buttons(app, ui, xf, &gifs);
