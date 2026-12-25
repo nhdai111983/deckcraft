@@ -2171,3 +2171,40 @@ fn transition_timing_is_two_rows_of_two() {
     });
     assert!(boxed, "the sound list has a frame");
 }
+
+/// 100 % is actual size: a 13.333 inch slide is 1280 points wide (96 to the inch), and every place
+/// that shows or takes a percent agrees. Fit still fits the window.
+#[test]
+fn a_hundred_percent_is_actual_size() {
+    let mut h = harness((1600.0, 900.0), Language::En, false, |_| {});
+    h.run_steps(4);
+    let width = |h: &H| h.state().slide_rect.unwrap().width();
+    let shown = |h: &H| h.get_by_role_and_label(egui::accesskit::Role::Button, "Zoom level").value().unwrap_or_default();
+    let fits = |h: &H| h.state().canvas_rect.unwrap().contains_rect(h.state().slide_rect.unwrap());
+    let fit = width(&h);
+    assert!(fits(&h), "the slide starts whole");
+    assert_eq!(shown(&h), format!("{}%", (fit / 1280.0 * 100.0).round()), "the percent of the fitted slide is its real one");
+    h.state_mut().run("view.zoom", json!({"percent": 100})).unwrap();
+    h.run_steps(4);
+    assert!((width(&h) - 1280.0).abs() < 1.0, "{}", width(&h));
+    assert_eq!(shown(&h), "100%");
+    let slider = h.get_by_role_and_label(egui::accesskit::Role::Slider, "Zoom").value();
+    assert_eq!(slider.as_deref(), Some("100%"));
+    h.state_mut().run("view.zoomDialog", json!({})).unwrap();
+    h.run_steps(3);
+    assert_eq!(h.state().dialog.as_ref().and_then(|d| d.fields.get("percent").cloned()).as_deref(), Some("100"));
+    h.get_by_label("200%").click();
+    h.run_steps(2);
+    h.get_by_label("OK").click();
+    h.run_steps(4);
+    assert!((width(&h) - 2560.0).abs() < 2.0, "{}", width(&h));
+    h.state_mut().run("view.zoomOut", json!({})).unwrap();
+    h.run_steps(4);
+    assert_eq!(shown(&h), "150%", "the steps are of what is shown");
+    h.state_mut().run("view.zoom", json!({"percent": 5000})).unwrap();
+    h.run_steps(4);
+    assert_eq!(shown(&h), "400%");
+    h.state_mut().run("view.fit", json!({})).unwrap();
+    h.run_steps(4);
+    assert!(fits(&h) && (width(&h) - fit).abs() < 1.0, "Fit is what it was");
+}

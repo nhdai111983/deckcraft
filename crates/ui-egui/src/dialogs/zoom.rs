@@ -7,21 +7,21 @@ use crate::nexus_dialog::Inputs as _;
 /// Preset percents in the Zoom dialog, largest first.
 const ZOOM_PRESETS: &[u32] = &[400, 200, 150, 100, 75, 66, 50, 33];
 
-/// A typed zoom percent as a scale in `0.1..=4` (10%–400%). `None` when it is not a finite number.
+/// A typed zoom percent (10%–400%) as a scale ([`crate::zoom_scale`]). `None` when it is not a finite number.
 pub fn parse_zoom_percent(text: &str) -> Option<f32> {
     let t = text.trim().trim_end_matches('%').trim();
     if t.is_empty() {
         return None;
     }
     let v = t.parse::<f64>().ok().filter(|n| n.is_finite())?;
-    Some(((v / 100.0) as f32).clamp(0.1, 4.0))
+    Some(crate::zoom_scale(v as f32))
 }
 
 /// Zoom dialog: a percent or Fit. Nothing changes until OK.
 pub(super) fn zoom_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     if !d.fields.contains_key("mode") {
         let shown = app.ui.zoom.unwrap_or(app.canvas_scale);
-        let pct = if shown.is_finite() { (shown * 100.0).round().clamp(10.0, 400.0) } else { 100.0 };
+        let pct = if shown.is_finite() { crate::zoom_percent(shown).round().clamp(10.0, 400.0) } else { 100.0 };
         d.fields.insert("mode".into(), if app.ui.zoom.is_none() { "fit".into() } else { "percent".into() });
         d.fields.insert("percent".into(), format!("{pct:.0}"));
     }
@@ -75,11 +75,13 @@ mod zoom_tests {
 
     #[test]
     fn zoom_percent_accepts_a_number_and_clamps() {
-        assert!(parse_zoom_percent("150").is_some_and(|v| near(v, 1.5)));
-        assert!(parse_zoom_percent("150%").is_some_and(|v| near(v, 1.5)));
-        assert!(parse_zoom_percent("  100 ").is_some_and(|v| near(v, 1.0)));
-        assert!(parse_zoom_percent("1").is_some_and(|v| near(v, 0.1)));
-        assert!(parse_zoom_percent("900").is_some_and(|v| near(v, 4.0)));
+        // 100 % is actual size: 96 screen points for the 72 points of an inch.
+        let actual = 96.0 / 72.0;
+        assert!(parse_zoom_percent("150").is_some_and(|v| near(v, 1.5 * actual)));
+        assert!(parse_zoom_percent("150%").is_some_and(|v| near(v, 1.5 * actual)));
+        assert!(parse_zoom_percent("  100 ").is_some_and(|v| near(v, actual)));
+        assert!(parse_zoom_percent("1").is_some_and(|v| near(v, 0.1 * actual)));
+        assert!(parse_zoom_percent("900").is_some_and(|v| near(v, 4.0 * actual)));
         assert!(parse_zoom_percent("").is_none());
         assert!(parse_zoom_percent("fit").is_none());
         assert!(parse_zoom_percent("nan").is_none());

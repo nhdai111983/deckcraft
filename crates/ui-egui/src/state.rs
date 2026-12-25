@@ -154,8 +154,25 @@ impl Default for UiState {
     }
 }
 
-/// The editor's zoom range (1 = 100 %).
-pub const ZOOM_RANGE: std::ops::RangeInclusive<f32> = 0.1..=4.0;
+/// The scale (screen points per slide point) at 100 %: actual size, a slide inch over 96 screen
+/// points. A slide point is 1/72 inch, so a 13.333 inch slide is 1280 points wide.
+pub const ACTUAL_SIZE: f32 = 96.0 / 72.0;
+
+/// The zoom percents people see and enter.
+pub const ZOOM_PERCENT: std::ops::RangeInclusive<f32> = 10.0..=400.0;
+
+/// The same range as a scale, which is what [`UiState::zoom`] holds.
+pub const ZOOM_RANGE: std::ops::RangeInclusive<f32> = 0.1 * ACTUAL_SIZE..=4.0 * ACTUAL_SIZE;
+
+/// The percent shown for `scale`.
+pub fn zoom_percent(scale: f32) -> f32 {
+    scale / ACTUAL_SIZE * 100.0
+}
+
+/// The scale for a zoom `percent`, kept in [`ZOOM_RANGE`].
+pub fn zoom_scale(percent: f32) -> f32 {
+    (percent / 100.0 * ACTUAL_SIZE).clamp(*ZOOM_RANGE.start(), *ZOOM_RANGE.end())
+}
 
 impl UiState {
     /// The state with every value usable: `ui.json` is a file on disk, and a damaged or

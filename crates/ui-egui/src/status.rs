@@ -65,7 +65,7 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
         if small_icon(&mut right, Icon::FitSmall, "Fit slide to current window", false).clicked() {
             app.ui.zoom = None;
         }
-        let pct = (app.canvas_scale * 100.0).round();
+        let pct = crate::zoom_percent(app.canvas_scale).round();
         let lbl = right.add(egui::Label::new(egui::RichText::new(format!("{pct}%")).size(12.0).color(t.text_dim)).sense(Sense::click()));
         lbl.widget_info(|| named_with_value("Zoom level", &format!("{pct}%")));
         if lbl.clicked() {
@@ -75,21 +75,19 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
             let _ = app.run("view.zoomIn", json!({}));
         }
         // Slider 10%–400% (log scale).
-        let mut z = app.ui.zoom.unwrap_or(app.canvas_scale).clamp(0.1, 4.0);
-        let mut zp = z * 100.0;
+        let mut zp = crate::zoom_percent(app.ui.zoom.unwrap_or(app.canvas_scale)).clamp(*crate::ZOOM_PERCENT.start(), *crate::ZOOM_PERCENT.end());
         // egui 0.37 gives a slider its own width and the theme's control height; ask for exactly
         // those so the status row stays consistent with every other control without hard-coding
         // a size the slider would override anyway.
         let slider_size = vec2(right.spacing().slider_width, right.spacing().interact_size.y);
-        let s = right.add_sized(slider_size, egui::Slider::new(&mut zp, 10.0..=400.0).logarithmic(true).show_value(false));
+        let s = right.add_sized(slider_size, egui::Slider::new(&mut zp, crate::ZOOM_PERCENT).logarithmic(true).show_value(false));
         // The status bar has no room for a visible "Zoom" label; name the slider for assistive
         // technology only, leaving its geometry unchanged. Its value is the percentage shown.
         let shown = format!("{}%", zp.round());
         let enabled = s.enabled();
         s.widget_info(|| egui::WidgetInfo { current_text_value: Some(shown.clone()), ..egui::WidgetInfo::slider(enabled, f64::from(zp), "Zoom") });
         if s.changed() {
-            z = zp / 100.0;
-            app.ui.zoom = Some(z);
+            app.ui.zoom = Some(crate::zoom_scale(zp));
         }
         if small_icon(&mut right, Icon::ZoomOut, "Zoom Out", false).clicked() {
             let _ = app.run("view.zoomOut", json!({}));
@@ -410,13 +408,13 @@ mod tests {
             let buttons = h.get_all_by_role_and_label(Role::Button, name).filter(|n| n.rect().y_range().contains(status_y)).count();
             assert_eq!(buttons, 1, "one {name} button in the status bar");
         }
-        let pct = format!("{}%", (h.state().canvas_scale * 100.0).round());
+        let pct = format!("{}%", crate::zoom_percent(h.state().canvas_scale).round());
         assert_eq!(h.get_by_role_and_label(Role::Button, "Zoom level").value().as_deref(), Some(pct.as_str()));
         let zoom = h.get_by_role_and_label(Role::Slider, "Zoom");
         assert_eq!(zoom.value().as_deref(), Some(pct.as_str()));
         // Its number and range are in percent, as the value text is.
         let node = zoom.accesskit_node();
-        assert_eq!(node.numeric_value().map(f64::round), Some((h.state().canvas_scale * 100.0).round().into()));
+        assert_eq!(node.numeric_value().map(f64::round), Some(crate::zoom_percent(h.state().canvas_scale).round().into()));
         assert_eq!((node.min_numeric_value(), node.max_numeric_value()), (Some(10.0), Some(400.0)));
         assert_eq!(h.get_by_role_and_label(Role::Button, "Language").value().as_deref(), Some("English (United States)"));
         let toggled = |h: &Harness<'_, SlideApp>, name: &str| h.get_by_role_and_label(Role::Button, name).accesskit_node().toggled();
