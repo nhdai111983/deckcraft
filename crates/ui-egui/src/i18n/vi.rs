@@ -1059,12 +1059,12 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Spacing after must be a number", "Khoảng cách sau phải là một số"),
     ("Line spacing must be a number", "Giãn dòng phải là một số"),
     // ---- Tabs dialog
-    ("Default tab stops (in):", "Điểm dừng tab mặc định (cm):"),
+    ("Default tab stops (in):", "Tab mặc định (cm):"),
     ("Tab stops:", "Các điểm dừng tab:"),
     ("(none)", "(không có)"),
     ("Clear the tab at {pos}", "Xóa điểm dừng tab tại {pos}"),
     ("Clear", "Xóa"),
-    ("Tab stop position (in):", "Vị trí điểm dừng tab (cm):"),
+    ("Tab stop position (in):", "Vị trí tab (cm):"),
     ("Alignment:", "Căn lề:"),
     ("Decimal", "Thập phân"),
     ("Set", "Đặt"),
@@ -2024,9 +2024,9 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Tick at least one slide to insert", "Hãy chọn ít nhất một trang chiếu để chèn"),
     // Upstream's Columns dialog (Home › Paragraph › Columns › More Columns…).
     ("Number:", "Số cột:"),
-    ("Spacing (in):", "Khoảng cách (in):"),
+    ("Spacing (in):", "Khoảng cách (cm):"),
     ("Number must be a whole number from 1 to 16", "Số cột phải là số nguyên từ 1 đến 16"),
-    ("Spacing must be from 0 to 22 inches", "Khoảng cách phải từ 0 đến 22 inch"),
+    ("Spacing must be from 0 to 22 inches", "Khoảng cách phải từ 0 đến 55,88 cm"),
     // Upstream 2026-10 wording reached through the Vietnamese dialogs and panes.
     ("Pattern", "Hoa văn"),
     ("Alt text", "Văn bản thay thế"),

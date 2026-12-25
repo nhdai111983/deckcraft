@@ -393,7 +393,8 @@ pub(crate) fn color_param(p: &Value, key: &str) -> Option<deckcraft_model::Color
     color_value(v)
 }
 
-pub(crate) fn color_value(v: &Value) -> Option<deckcraft_model::ColorRef> {
+/// The colour a colour parameter's value names (see [`color_param`]).
+pub fn color_value(v: &Value) -> Option<deckcraft_model::ColorRef> {
     use deckcraft_model::ColorRef;
     match v {
         Value::String(s) => {

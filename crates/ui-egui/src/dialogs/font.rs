@@ -10,6 +10,8 @@ use crate::nexus_dialog::Inputs as _;
 const COL: f32 = 96.0;
 const COL_2: f32 = 80.0;
 const GAP: f32 = 8.0;
+/// The colour button, as wide as the drop-downs above and below it.
+const COLOR_W: f32 = 140.0;
 
 fn seed_font_fields(d: &mut Dialog) {
     let lang = lang_of(d);
@@ -23,6 +25,8 @@ fn seed_font_fields(d: &mut Dialog) {
     seed_once(d, "caps", json_text(d.params.get("caps"), "none"));
     seed_once(d, "spacing", units::localize(lang, &json_text(d.params.get("spacing"), "0")).into_owned());
     let shown = d.params.get("color").map(color_label).unwrap_or_default();
+    // The whole colour (a tint of a theme colour too) where it is one, so the chip shows it.
+    let shown = d.params.get("color").filter(|v| v.is_object()).map_or(shown, serde_json::Value::to_string);
     seed_once(d, "color", shown.clone());
     seed_once(d, "colorSeed", shown);
 }
@@ -83,6 +87,35 @@ fn len_field(d: &mut Dialog, key: &str, default: &str) -> Option<f64> {
     }
 }
 
+/// NexusOffice: the colour kept in the dialog's field: a theme colour or RGB as the command takes
+/// it (`{"scheme":"accent2"}`), or its plain name or hex.
+fn color_param(text: &str) -> serde_json::Value {
+    serde_json::from_str(text).ok().filter(serde_json::Value::is_object).unwrap_or_else(|| json!(text.trim()))
+}
+
+/// NexusOffice: the font colour, a chip of the colour in use on a button that opens the colour
+/// menu. A field with the colour's file name in it ("lt1") told nobody which colour it is.
+fn color_field(app: &SlideApp, ui: &mut Ui, d: &mut Dialog) {
+    let scheme = crate::ribbon::scheme(app);
+    ui.label_cell(COL_2, tl(ui, "Color"));
+    let button = crate::widgets::drop_button(ui, "", egui::vec2(COLOR_W, crate::nexus_dialog::FIELD_H), true);
+    let name = tl(ui, "Color").into_owned();
+    button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
+    let border = crate::theme::Tokens::get(ui.ctx()).border;
+    let chip = button.rect.shrink2(egui::vec2(6.0, 5.0));
+    let chip = egui::Rect::from_min_max(chip.min, egui::pos2(chip.max.x - 14.0, chip.max.y));
+    if let Some(c) = deckcraft_engine::cmd::color_value(&color_param(&d.get("color", ""))) {
+        let c = c.resolve(&scheme, None);
+        let fill = egui::Color32::from_rgb(c.r, c.g, c.b);
+        ui.painter().rect(chip, 3.0, fill, egui::Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    }
+    crate::widgets::color_popup(&button).show(|ui| {
+        if let Some(Some(c)) = crate::widgets::color_grid(ui, &scheme, None) {
+            d.fields.insert("color".into(), crate::ribbon::cref_param(&c).to_string());
+        }
+    });
+}
+
 /// Home › Font › Font…, the shape menu and Cmd+T. One OK applies every field together.
 pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     ui.set_min_width(460.0);
@@ -125,7 +158,7 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
             &[("none", "None"), ("sng", "Single"), ("dbl", "Double"), ("heavy", "Heavy"), ("dotted", "Dotted"), ("dash", "Dash"), ("wavy", "Wavy")],
         );
         ui.add_space(GAP);
-        let _ = labeled_text(ui, d, "Color", "color", (COL_2, 140.0));
+        color_field(app, ui, d);
     });
     ui.horizontal(|ui| {
         ui.label_cell(COL, tl(ui, "Strikethrough"));
@@ -221,7 +254,7 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
                 params["color"] = c.clone();
             }
         } else if !color.trim().is_empty() {
-            params["color"] = json!(color.trim());
+            params["color"] = color_param(&color);
         }
         let _ = app.run("format.fontDialog", params);
     }

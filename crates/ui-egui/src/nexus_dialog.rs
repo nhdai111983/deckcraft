@@ -100,16 +100,38 @@ pub fn chrome_style(ui: &mut Ui) -> std::sync::Arc<egui::Style> {
     before
 }
 
+/// Room above and below a dialog's title.
+const TITLE_PAD: i8 = 6;
+
 /// A dialog window titled `title`, sized to its content. Its top edge stays put (centred
 /// horizontally, a sixth of the way down, higher for a dialog too tall for that): a dialog that grows (a row added, another page of
 /// options) grows downwards instead of re-centring, so nothing under the pointer moves.
 pub fn window<'a>(ctx: &egui::Context, title: String, id: egui::Id) -> egui::Window<'a> {
-    let frame = egui::Frame::window(&ctx.global_style()).inner_margin(egui::Margin::same(GAP_L as i8));
+    // egui gives the title bar this margin above and below the title: a full one made it half as
+    // high again as the other apps'. [`body`] adds the rest around the contents.
+    let frame = egui::Frame::window(&ctx.global_style()).inner_margin(egui::Margin::symmetric(GAP_L as i8, TITLE_PAD));
     // A tall dialog moves up as far as it needs to fit (its last height, from the previous frame).
     let screen = ctx.content_rect().height();
     let last = ctx.memory(|m| m.area_rect(id)).map_or(0.0, |r| r.height());
     let top = (screen / 6.0).clamp(16.0, 200.0).min(screen - last - GAP_L).max(GAP_L);
-    egui::Window::new(title).id(id).collapsible(false).resizable(false).frame(frame).anchor(egui::Align2::CENTER_TOP, vec2(0.0, top))
+    // Room before the title as wide as the close button after it: egui centres a title in what the
+    // button leaves, which stands it left of the middle.
+    let heading = egui::TextStyle::Heading.resolve(&ctx.global_style());
+    let side = ctx.fonts_mut(|f| f.row_height(&heading));
+    let balance = egui::Atom::custom(egui::IdSalt::new("nexus_title_balance"), egui::Vec2::splat(side));
+    egui::Window::new((balance, title)).id(id).collapsible(false).resizable(false).frame(frame).anchor(egui::Align2::CENTER_TOP, vec2(0.0, top))
+}
+
+/// A dialog's contents, `add`, in the dialogs' style and with their full margin above and below.
+pub fn body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let rest = GAP_L as i8 - TITLE_PAD;
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(0, rest))
+        .show(ui, |ui| {
+            dialog_style(ui);
+            add(ui)
+        })
+        .inner
 }
 
 /// A section label in muted text ("Định dạng có sẵn:").
@@ -331,15 +353,15 @@ pub struct Footer {
     pub secondary: Option<usize>,
 }
 
-/// The footer of a dialog: Hủy then `primary` ("OK", "Chèn"), right-aligned. Returns (OK, Cancel).
+/// The footer of a dialog: `primary` ("OK", "Chèn") then Hủy, in the middle. Returns (OK, Cancel).
 /// Enter is OK while `enabled`.
 pub fn footer(ui: &mut Ui, primary: &str, enabled: bool) -> (bool, bool) {
     let f = footer_with(ui, &["Cancel"], primary, enabled);
     (f.primary, f.secondary == Some(0))
 }
 
-/// The footer with `secondary` buttons (left to right, the first is usually "Cancel") before the
-/// primary one. Labels are English; they are shown in the interface language.
+/// The footer with the primary button, then the `secondary` ones from the last to the first, which
+/// is usually "Cancel" ([`crate::nexus_button_row`]). Labels are English; they are shown in the interface language.
 pub fn footer_with(ui: &mut Ui, secondary: &[&str], primary: &str, enabled: bool) -> Footer {
     let secondary: Vec<(&str, bool)> = secondary.iter().map(|s| (*s, true)).collect();
     footer_of(ui, &secondary, primary, enabled)
@@ -351,8 +373,7 @@ pub fn footer_of(ui: &mut Ui, secondary: &[(&str, bool)], primary: &str, enabled
     let mut out = Footer::default();
     ui.add_space(GAP_L);
     let size = vec2(BUTTON_W, BUTTON_H);
-    ui.allocate_ui_with_layout(vec2(ui.available_width(), BUTTON_H), Layout::right_to_left(Align::Center), |ui| {
-        ui.spacing_mut().item_spacing.x = GAP_S;
+    crate::nexus_button_row::show(ui, false, |ui| {
         let label = tl(ui, primary).into_owned();
         let button = egui::Button::new(RichText::new(label).color(t.accent_text)).fill(t.accent).stroke(Stroke::new(1.0, t.accent)).min_size(size);
         if ui.add_enabled(enabled, button).clicked() || (enabled && ui.input(|i| i.key_pressed(egui::Key::Enter))) {

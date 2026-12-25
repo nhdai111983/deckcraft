@@ -193,8 +193,15 @@ fn the_equation_input_is_painted_with_a_frame() {
     assert!(framed, "no visible frame around the input at {input:?}");
 }
 
-/// The dialog is as tall as its content: no empty band, the buttons sit right under the input at
-/// the bottom right.
+/// The dialog's buttons are one group in the middle of `window`.
+fn assert_in_the_middle(window: egui::Rect, buttons: &[egui::Rect]) {
+    let group = buttons.iter().fold(egui::Rect::NOTHING, |a, b| a.union(*b));
+    let off = group.center().x - window.center().x;
+    assert!(off.abs() <= 1.5, "{off:.1} px from the middle: {buttons:?} in {window:?}");
+}
+
+/// The dialog is as tall as its content: no empty band, the buttons sit right under the input, in
+/// the middle.
 #[test]
 fn the_equation_dialog_is_as_tall_as_its_content() {
     let h = harness(Language::Vi, "equation");
@@ -205,8 +212,8 @@ fn the_equation_dialog_is_as_tall_as_its_content() {
     assert!(window.height() < 260.0, "the dialog is {:.0} px tall", window.height());
     assert!(window.bottom() - insert.bottom() <= 24.0, "{:.0} px under the buttons", window.bottom() - insert.bottom());
     assert!(insert.top() - input.bottom() <= 72.0, "{:.0} px between the input and the buttons", insert.top() - input.bottom());
-    assert!(window.right() - insert.right() <= 24.0, "Chèn is at the right edge");
-    assert!(cancel.right() <= insert.left() && (cancel.center().y - insert.center().y).abs() < 1.0, "Hủy, then Chèn, on one line");
+    assert_in_the_middle(window, &[insert, cancel]);
+    assert!(insert.right() <= cancel.left() && (cancel.center().y - insert.center().y).abs() < 1.0, "Chèn, then Hủy, on one line");
     assert!(
         (cancel.height() - insert.height()).abs() < 0.5 && cancel.width() >= 72.0 && insert.width() >= 72.0,
         "the same height and a minimum width"
@@ -254,21 +261,21 @@ fn date_and_time_starts_in_the_interface_language() {
 /// Every Insert dialog is as tall as its content: its lowest button sits at the bottom edge.
 #[test]
 fn insert_dialogs_end_right_under_their_buttons() {
-    for (id, last) in [
-        ("dateTime", "OK"),
-        ("equation", "Chèn"),
-        ("symbol", "Đóng"),
-        ("hyperlink", "OK"),
-        ("headerFooter", "Áp dụng cho tất cả"),
-        ("table", "Chèn"),
-        ("zoom", "OK"),
-        ("trim", "OK"),
+    for (id, main, cancel) in [
+        ("dateTime", "OK", "Hủy"),
+        ("equation", "Chèn", "Hủy"),
+        ("symbol", "Đóng", "Đóng"),
+        ("hyperlink", "OK", "Hủy"),
+        ("headerFooter", "Áp dụng cho tất cả", "Hủy"),
+        ("table", "Chèn", "Hủy"),
+        ("zoom", "OK", "Hủy"),
+        ("trim", "OK", "Hủy"),
     ] {
         let h = harness(Language::Vi, id);
         let window = h.ctx.memory(|m| m.area_rect(egui::Id::unique(("dialog", id.to_string())))).expect("the dialog is drawn");
-        let last_rect = button(&h, last).rect();
-        assert!(window.bottom() - last_rect.bottom() <= 24.0, "{id}: {:.0} px under {last:?}", window.bottom() - last_rect.bottom());
-        assert!(window.right() - last_rect.right() <= 24.0, "{id}: {last:?} is at the right edge");
+        let main_rect = button(&h, main).rect();
+        assert!(window.bottom() - main_rect.bottom() <= 24.0, "{id}: {:.0} px under {main:?}", window.bottom() - main_rect.bottom());
+        assert_in_the_middle(window, &[main_rect, button(&h, cancel).rect()]);
     }
 }
 
@@ -342,16 +349,17 @@ fn form_fields_line_up_with_each_other_and_their_labels() {
     }
 }
 
-/// Find and Replace: the buttons are in the shared footer, Find Next last at the right edge.
+/// Find and Replace: the buttons are in the shared footer, Find Next first, Close last.
 #[test]
 fn find_and_replace_ends_in_the_shared_footer() {
     let h = dialog_with("find", &[("replace", "1"), ("text", "a")]);
     let window = dialog_rect(&h, "find");
-    let rects: Vec<egui::Rect> = ["Đóng", "Thay thế tất cả", "Thay thế", "Tìm tiếp"].iter().map(|l| button(&h, l).rect()).collect();
+    let rects: Vec<egui::Rect> = ["Tìm tiếp", "Thay thế", "Thay thế tất cả", "Đóng"].iter().map(|l| button(&h, l).rect()).collect();
     for pair in rects.windows(2) {
         assert!(pair[0].right() < pair[1].left() && (pair[0].center().y - pair[1].center().y).abs() < 1.0, "{rects:?}");
     }
-    assert!(rects.iter().all(|r| window.contains_rect(*r)) && window.right() - rects[3].right() <= 24.0, "{rects:?} in {window:?}");
+    assert!(rects.iter().all(|r| window.contains_rect(*r)), "{rects:?} in {window:?}");
+    assert_in_the_middle(window, &rects);
 }
 
 /// Check boxes are white with a frame in a dialog, on the ribbon and in a ribbon menu (whose own

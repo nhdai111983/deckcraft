@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::dialogs::Dialog;
 use crate::i18n::Language;
-use crate::nexus_save_prompt::{BUTTON_SIZE, PADDING, WIDTH};
+use crate::nexus_save_prompt::{BUTTON_SIZE, WIDTH};
 use crate::{Services, SlideApp};
 use deckcraft_engine::Session;
 
@@ -82,7 +82,8 @@ fn embedded_prompt_reads_like_every_nexus_app() {
     }
     let card = title(&h);
     assert!((card.width() - WIDTH).abs() < 3.0, "{card:?}");
-    assert!((cancel.max.x - (card.max.x - f32::from(PADDING))).abs() < 1.5, "right-aligned: {cancel:?} {card:?}");
+    let off = (save.min.x + cancel.max.x) / 2.0 - card.center().x;
+    assert!(off.abs() < 1.5, "in the middle: {save:?} {cancel:?} {card:?}");
     let card = title(&h);
     assert!(h.query_all_by_role_and_label(Role::Button, "Lưu").any(|b| card.contains_rect(b.rect()) && b.is_focused()), "the keyboard starts on Lưu");
     assert!(h.query_by_label("Bạn có muốn lưu các thay đổi bạn đã thực hiện với “Báo cáo.pptx” không?").is_none());

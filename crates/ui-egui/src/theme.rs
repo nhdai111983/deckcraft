@@ -282,7 +282,7 @@ pub fn apply(ctx: &egui::Context, t: &Tokens) {
     v.text_edit_bg_color = Some(t.text_field);
     v.faint_bg_color = t.hover;
     v.window_stroke = Stroke::new(1.0, t.card_border);
-    v.window_corner_radius = CornerRadius::same(10);
+    v.window_corner_radius = CornerRadius::same(12);
     v.menu_corner_radius = CornerRadius::same(8);
     v.selection.bg_fill = t.accent.gamma_multiply(0.85);
     v.selection.stroke = Stroke::new(1.0, t.accent_text);
@@ -300,7 +300,8 @@ pub fn apply(ctx: &egui::Context, t: &Tokens) {
     v.widgets.hovered.bg_stroke = Stroke::NONE;
     v.widgets.active.weak_bg_fill = t.pressed;
     v.widgets.active.bg_fill = t.control_pressed;
-    v.widgets.open.weak_bg_fill = t.pressed;
+    // The fill of a dialog's title bar too.
+    v.widgets.open.weak_bg_fill = t.hover;
     v.window_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 18, spread: 0, color: t.shadow };
     v.popup_shadow = egui::epaint::Shadow { offset: [0, 3], blur: 12, spread: 0, color: t.shadow };
     // NexusOffice: inputs with a visible frame, the accent when focused (`nexus_dialog`).
@@ -313,7 +314,7 @@ pub fn apply(ctx: &egui::Context, t: &Tokens) {
         s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(13.0));
         s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.0));
         s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(11.0));
-        s.text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(18.0));
+        s.text_styles.insert(egui::TextStyle::Heading, bold(16.0));
     });
 }
 
