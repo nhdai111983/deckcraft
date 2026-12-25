@@ -346,6 +346,7 @@ fn strip_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
         ("Home", "strip-home", 1600.0),
         ("Home", "strip-home-1280", 1280.0),
         ("Home", "strip-home-1000", 1000.0),
+        ("Insert", "strip-insert", 1600.0),
         ("Design", "strip-design", 1600.0),
         ("Transitions", "strip-transitions", 1600.0),
     ] {
