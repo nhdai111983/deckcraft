@@ -869,7 +869,7 @@ fn three_d_combo(app: &mut SlideApp, ui: &mut Ui, id: u32, label: &str, key: &st
             t => t.into_owned(),
         };
         let names: Vec<String> = options.iter().map(|o| name(o)).collect();
-        let combo = craft_ui::ComboBox::from_id_salt(("3d", id, key)).selected_text(name(cur)).width(150.0).show_ui(ui, |ui| {
+        let combo = craft_ui::ComboBox::from_id_salt(("3d", id, key)).selected_text(name(cur)).width(150.0).truncate().show_ui(ui, |ui| {
             for (o, name) in options.iter().zip(names) {
                 if ui.selectable_label(*o == cur, name).clicked() {
                     run(app, "shape.effects", json!({"threeD": {key: o}}));
