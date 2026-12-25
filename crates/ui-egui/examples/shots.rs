@@ -332,16 +332,24 @@ fn qc_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
     shot(&mut h, dir, &name("qc-shape-text"));
 }
 
-/// NexusOffice (`shots <dir> <prefix> strips`): the top row and the Animations and Draw strips in
-/// Vietnamese at 1600 x 900, with the Animations gallery's menu, and the Slide Show's controls.
+/// NexusOffice (`shots <dir> <prefix> strips`): the top row and the strips a review measures, in
+/// Vietnamese at 1600 x 900 (Home also narrower), the Slide Show's controls and a slide at 100 %.
 fn strip_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
     use deckcraft_ui_egui::i18n::Language;
     let wps = |a: &mut SlideApp| {
         a.wps = true;
         a.ui.language = Language::Vi;
     };
-    for (tab, file) in [("Animations", "strip-animations"), ("Draw", "strip-draw")] {
-        let mut h = window(1600.0, 900.0, |a| {
+    for (tab, file, width) in [
+        ("Animations", "strip-animations", 1600.0),
+        ("Draw", "strip-draw", 1600.0),
+        ("Home", "strip-home", 1600.0),
+        ("Home", "strip-home-1280", 1280.0),
+        ("Home", "strip-home-1000", 1000.0),
+        ("Design", "strip-design", 1600.0),
+        ("Transitions", "strip-transitions", 1600.0),
+    ] {
+        let mut h = window(width, 900.0, |a| {
             wps(a);
             a.ui.tab = tab.into();
             // A shape selected, so the gallery is live; an edit, so Undo is.
@@ -351,6 +359,11 @@ fn strip_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
         });
         h.run_steps(20);
         shot(&mut h, dir, &name(file));
+        // A group without room, opened from its button.
+        if file == "strip-home" {
+            act(&mut h, "Vẽ hình", true);
+            shot(&mut h, dir, &name("strip-home-group"));
+        }
     }
     let mut h = window(1600.0, 900.0, |a| {
         wps(a);
@@ -361,6 +374,12 @@ fn strip_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
         h.run_steps(2);
     }
     shot(&mut h, dir, &name("strip-show"));
+    // 100 %: the slide at its real size.
+    let mut h = window(1600.0, 900.0, |a| {
+        wps(a);
+        let _ = a.run("view.zoom", serde_json::json!({"percent": 100}));
+    });
+    shot(&mut h, dir, &name("strip-zoom-100"));
 }
 
 /// NexusOffice (`shots <dir> <prefix> forms`): every dialog with fields, in Vietnamese (three also in
