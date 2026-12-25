@@ -503,7 +503,9 @@ fn strip(app: &mut SlideApp, ui: &mut Ui, t: &Tokens) {
         .frame(
             egui::Frame::NONE
                 .fill(t.chrome)
-                .inner_margin(egui::Margin { left: 12, right: 8, top: 3, bottom: 3 })
+                // The frame's stroke and, below, the panel's separator are 1 pt each of STRIP_H:
+                // the content keeps all of COMPACT_H (a gallery's chosen tile, its lower edge).
+                .inner_margin(egui::Margin { left: 12, right: 8, top: 2, bottom: 1 })
                 .stroke(Stroke::new(1.0, t.separator)),
         )
         .show(ui, |ui| {

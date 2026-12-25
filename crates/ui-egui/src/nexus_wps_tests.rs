@@ -2114,3 +2114,36 @@ fn font_and_paragraph_dialogs_open_from_an_icon_beside_the_others() {
     h.run_steps(4);
     assert!(h.state().dialog.is_some(), "the paragraph dialog opened");
 }
+
+/// The chosen tile of a gallery in the strip shows its whole frame, and its name keeps clear of it.
+#[test]
+fn the_chosen_gallery_tile_is_whole_inside_the_strip() {
+    let mut h = harness((2400.0, 900.0), Language::Vi, true, |_| {});
+    for tab in ["Transitions", "Design"] {
+        h.state_mut().ui.tab = tab.to_string();
+        h.run_steps(30);
+        let bar = h.get_by_label("Tệp").rect().center().y + BAR_H / 2.0;
+        let strip = Rect::from_min_size(pos2(0.0, bar), vec2(2400.0, STRIP_H));
+        let accent = Tokens::get(&h.ctx).accent;
+        let shapes = shapes_in(&h, strip);
+        let frames: Vec<(Rect, Rect)> = shapes
+            .iter()
+            .filter_map(|(clip, s)| match s {
+                egui::Shape::Rect(r) if r.stroke.color == accent && r.stroke.width > 1.0 => Some((*clip, r.rect)),
+                _ => None,
+            })
+            .collect();
+        assert!(!frames.is_empty(), "{tab}: a tile is chosen");
+        for (clip, frame) in frames {
+            assert!(clip.contains_rect(frame) && strip.contains_rect(frame), "{tab}: {frame:?} is cut by {clip:?}");
+            for (_, s) in &shapes {
+                if let egui::Shape::Text(text) = s
+                    && frame.contains(text.visual_bounding_rect().center())
+                {
+                    let r = text.visual_bounding_rect();
+                    assert!(r.max.y + 2.0 < frame.max.y, "{tab}: {:?} at {r:?} touches {frame:?}", text.galley.text());
+                }
+            }
+        }
+    }
+}

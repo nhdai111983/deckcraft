@@ -609,6 +609,13 @@ pub fn color_grid(ui: &mut Ui, scheme: &ColorScheme, none_label: Option<&str>) -
     out
 }
 
+/// The frame of a gallery tile that is chosen or under the pointer, and the box its picture and
+/// name are drawn in. NexusOffice WPS strip: a tile is as high as the strip's content there, so
+/// the frame stays inside the tile instead of a point around it, where the strip would cut it.
+pub fn tile_boxes(ui: &Ui, tile: Rect) -> (Rect, Rect) {
+    if crate::nexus_wps::compact(ui) { (tile, tile.shrink(4.0)) } else { (tile.expand(1.0), tile.shrink(3.0)) }
+}
+
 /// A row of gallery tiles drawn by `paint_tile`; returns the clicked index.
 pub fn gallery(
     ui: &mut Ui,
@@ -627,12 +634,13 @@ pub fn gallery(
         let (rect, resp) = ui.allocate_exact_size(tile, Sense::click());
         let painter = ui.painter_at(rect.expand(2.0));
         let sel = selected == Some(i);
+        let (frame, inner) = tile_boxes(ui, rect);
         if sel || resp.hovered() {
-            painter.rect_filled(rect.expand(1.0), CornerRadius::same(4), if sel { t.selected } else { t.hover });
+            painter.rect_filled(frame, CornerRadius::same(4), if sel { t.selected } else { t.hover });
         }
-        paint_tile(&painter, rect.shrink(3.0), i);
+        paint_tile(&painter, inner, i);
         if sel {
-            painter.rect_stroke(rect.expand(1.0), CornerRadius::same(4), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+            painter.rect_stroke(frame, CornerRadius::same(4), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
         }
         if resp.on_hover_text(tip(i)).clicked() {
             clicked = Some(i);

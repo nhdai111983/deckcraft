@@ -231,18 +231,19 @@ fn effect_tiles(ui: &mut Ui, effects: &[(&str, AnimClass)], selected: Option<usi
     let mut clicked = None;
     for (i, (label, class)) in effects.iter().enumerate() {
         let name = crate::i18n::tr(ui.ctx(), label).into_owned();
-        // The tile draws its picture and name 3 px in; 2 px more keep the names apart.
+        // The tile draws its picture and name 3 or 4 px in; the rest keeps the names apart.
         let name_w = ui.fonts_mut(|f| f.layout_no_wrap(name.clone(), tile_font(), t.text).size().x);
         let w = (name_w + 10.0).ceil().clamp(TILE.x * scale, TILE_MAX_W);
         let (rect, resp) = ui.allocate_exact_size(vec2(w, TILE.y * scale), Sense::click());
         let painter = ui.painter_at(rect.expand(2.0));
         let sel = selected == Some(i);
+        let (frame, inner) = widgets::tile_boxes(ui, rect);
         if sel || resp.hovered() {
-            painter.rect_filled(rect.expand(1.0), CornerRadius::same(4), if sel { t.selected } else { t.hover });
+            painter.rect_filled(frame, CornerRadius::same(4), if sel { t.selected } else { t.hover });
         }
-        paint_anim_tile(&painter, rect.shrink(3.0), label, *class, enabled);
+        paint_anim_tile(&painter, inner, label, *class, enabled);
         if sel {
-            painter.rect_stroke(rect.expand(1.0), CornerRadius::same(4), egui::Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+            painter.rect_stroke(frame, CornerRadius::same(4), egui::Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
         }
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, sel, name.as_str()));
         if resp.on_hover_text(name.as_str()).clicked() {
