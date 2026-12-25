@@ -2228,3 +2228,42 @@ fn each_pen_is_drawn_in_its_own_ink() {
         assert!(drawn, "{name}'s picture has its ink {ink:?}");
     }
 }
+
+/// The strip's check boxes stand in columns 14 pt or more apart, their rows on shared lines: the
+/// name of one ran into the box of the next (Slide Show's "Dùng thời gian đã đặt", View's "Thước").
+#[test]
+fn check_boxes_on_the_strip_stand_in_columns() {
+    for lang in [Language::Vi, Language::En] {
+        let mut h = harness((1600.0, 900.0), lang, true, |_| {});
+        // The tab, its check boxes, and what puts it on the strip.
+        for (tab, expected, open) in [
+            ("Slide Show", 3, None),
+            ("View", 3, None),
+            ("Table Design", 6, Some("insert.table")),
+            ("Slide Master", 3, Some("view.slideMaster")),
+            ("Notes Master", 6, Some("view.notesMaster")),
+            ("Handout Master", 4, Some("view.handoutMaster")),
+        ] {
+            if let Some(command) = open {
+                h.state_mut().run(command, json!({})).unwrap();
+                h.run_steps(4);
+            }
+            h.state_mut().ui.tab = tab.into();
+            h.run_steps(24);
+            let mut boxes: Vec<Rect> = h.query_all_by_role(egui::accesskit::Role::CheckBox).map(|n| n.rect()).filter(|r| r.max.y < 130.0).collect();
+            boxes.sort_by(|a, b| (a.center().y.round(), a.min.x).partial_cmp(&(b.center().y.round(), b.min.x)).unwrap());
+            let at = format!("{tab} in {lang:?}: {boxes:?}");
+            assert_eq!(boxes.len(), expected, "{at}");
+            let first = boxes[0].center().y;
+            let (top, bottom): (Vec<Rect>, Vec<Rect>) = boxes.iter().partition(|r| (r.center().y - first).abs() < 1.0);
+            assert!(top.len() >= bottom.len() && !bottom.is_empty(), "two rows: {at}");
+            let line = bottom[0].center().y;
+            assert!(bottom.iter().all(|r| (r.center().y - line).abs() < 1.0) && line > first + 16.0, "on shared lines: {at}");
+            assert!(top.iter().zip(&bottom).all(|(a, b)| (a.min.x - b.min.x).abs() < 0.6), "in columns: {at}");
+            let ends = top.iter().enumerate().map(|(i, r)| bottom.get(i).map_or(r.max.x, |b| b.max.x.max(r.max.x)));
+            for (end, next) in ends.zip(top.iter().skip(1)) {
+                assert!(next.min.x - end >= 14.0 - 0.1, "{} pt between columns: {at}", next.min.x - end);
+            }
+        }
+    }
+}

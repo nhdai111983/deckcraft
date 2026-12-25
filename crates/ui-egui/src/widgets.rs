@@ -444,6 +444,44 @@ pub fn rows<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     .inner
 }
 
+/// Space between a check box's name and the box of the next column in the strip.
+const CHECK_GAP: f32 = 14.0;
+
+/// A ribbon group's check boxes, `(English name, on)`; returns the one clicked and its new state.
+/// In the NexusOffice WPS strip they stand in two rows, read along the row, in columns; elsewhere
+/// `per_column` of them one under another ([`rows`]).
+pub fn check_boxes(ui: &mut Ui, id: &str, per_column: usize, items: &[(&str, bool)]) -> Option<(usize, bool)> {
+    use crate::nexus_dialog::Inputs as _;
+    let mut clicked = None;
+    let mut draw = |ui: &mut Ui, i: usize, (label, on): (&str, bool)| {
+        let mut on = on;
+        if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), label)).changed() {
+            clicked = Some((i, on));
+        }
+    };
+    if crate::nexus_wps::compact(ui) {
+        let columns = items.len().div_ceil(2).max(1);
+        egui::Grid::new(("strip_checks", id)).spacing(vec2(CHECK_GAP, 2.0)).show(ui, |ui| {
+            for (i, item) in items.iter().enumerate() {
+                draw(ui, i, *item);
+                if (i + 1) % columns == 0 {
+                    ui.end_row();
+                }
+            }
+        });
+        return clicked;
+    }
+    let per_column = per_column.max(1);
+    for (c, column) in items.chunks(per_column).enumerate() {
+        rows(ui, |ui| {
+            for (k, item) in column.iter().enumerate() {
+                draw(ui, c * per_column + k, *item);
+            }
+        });
+    }
+    clicked
+}
+
 /// A text dropdown field (font name, size): shows `current`, opens a popup with `add_items`.
 /// `label` is what assistive technology calls it ("Font", "Start"); `current` is exposed as its
 /// value, so an empty box is still announced by its purpose and never by an internal key (#1956).

@@ -9,8 +9,8 @@ use crate::SlideApp;
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::widgets::{
-    self, RIBBON_H, big_button, big_button_ex, big_toggle, color_split, dropdown, group, icon_toggle, rows, small_button, small_button_ex,
-    small_button_named,
+    self, RIBBON_H, big_button, big_button_ex, big_toggle, check_boxes, color_split, dropdown, group, icon_toggle, rows, small_button,
+    small_button_ex, small_button_named,
 };
 
 mod animations;

@@ -1,5 +1,4 @@
-use super::{Icon, ShapeKind, SlideApp, Ui, big, big_button, group, json, rows, run};
-use crate::nexus_dialog::Inputs as _;
+use super::{Icon, ShapeKind, SlideApp, Ui, big, big_button, check_boxes, group, json, run};
 
 pub(super) fn playback(app: &mut SlideApp, ui: &mut Ui) {
     let m = app
@@ -14,34 +13,19 @@ pub(super) fn playback(app: &mut SlideApp, ui: &mut Ui) {
         big(app, ui, Icon::TrimMedia, "Trim", "app.dialog", json!({"id": "trim"}));
     });
     group(ui, |ui| {
-        rows(ui, |ui| {
-            let mut auto = m.as_ref().is_some_and(|x| x.autoplay);
-            if ui.check_box(&mut auto, crate::i18n::tr(ui.ctx(), "Start Automatically")).changed() {
-                run(app, "media.options", json!({"autoplay": auto}));
-            }
-            let mut across = m.as_ref().is_some_and(|x| x.play_across_slides);
-            if ui.check_box(&mut across, crate::i18n::tr(ui.ctx(), "Play Across Slides")).changed() {
-                run(app, "media.options", json!({"acrossSlides": across}));
-            }
-            let mut lp = m.as_ref().is_some_and(|x| x.loop_play);
-            if ui.check_box(&mut lp, crate::i18n::tr(ui.ctx(), "Loop until Stopped")).changed() {
-                run(app, "media.options", json!({"loop": lp}));
-            }
-        });
-        rows(ui, |ui| {
-            let mut hide = m.as_ref().is_some_and(|x| x.hide_while_not_playing);
-            if ui.check_box(&mut hide, crate::i18n::tr(ui.ctx(), "Hide During Show")).changed() {
-                run(app, "media.options", json!({"hide": hide}));
-            }
-            let mut rw = m.as_ref().is_some_and(|x| x.rewind);
-            if ui.check_box(&mut rw, crate::i18n::tr(ui.ctx(), "Rewind after Playing")).changed() {
-                run(app, "media.options", json!({"rewind": rw}));
-            }
-            let mut fs = m.as_ref().is_some_and(|x| x.full_screen);
-            if ui.check_box(&mut fs, crate::i18n::tr(ui.ctx(), "Play Full Screen")).changed() {
-                run(app, "media.options", json!({"fullScreen": fs}));
-            }
-        });
+        let on = |f: fn(&deckcraft_model::MediaClip) -> bool| m.as_ref().is_some_and(f);
+        let options = [
+            ("Start Automatically", "autoplay", on(|x| x.autoplay)),
+            ("Play Across Slides", "acrossSlides", on(|x| x.play_across_slides)),
+            ("Loop until Stopped", "loop", on(|x| x.loop_play)),
+            ("Hide During Show", "hide", on(|x| x.hide_while_not_playing)),
+            ("Rewind after Playing", "rewind", on(|x| x.rewind)),
+            ("Play Full Screen", "fullScreen", on(|x| x.full_screen)),
+        ];
+        let clicked = check_boxes(ui, "playback", 3, &options.map(|(label, _, on)| (label, on)));
+        if let Some((key, on)) = clicked.and_then(|(i, on)| options.get(i).map(|o| (o.1, on))) {
+            run(app, "media.options", json!({ key: on }));
+        }
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::Volume, "Volume", m.is_some());

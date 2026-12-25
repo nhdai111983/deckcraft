@@ -1,4 +1,4 @@
-use super::{Icon, SlideApp, Target, Ui, big_button, big_button_ex, big_toggle, group, json, rows, run, theme};
+use super::{Icon, SlideApp, Target, Ui, big_button, big_button_ex, big_toggle, check_boxes, group, json, run, theme};
 use crate::nexus_dialog::Inputs as _;
 
 pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
@@ -32,20 +32,13 @@ pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
         }
     });
     group(ui, |ui| {
-        rows(ui, |ui| {
-            let mut r = app.ui.ruler;
-            if ui.check_box(&mut r, crate::i18n::tr(ui.ctx(), "Ruler")).changed() {
-                app.ui.ruler = r;
-            }
-            let mut g = app.ui.gridlines;
-            if ui.check_box(&mut g, crate::i18n::tr(ui.ctx(), "Gridlines")).changed() {
-                app.ui.gridlines = g;
-            }
-            let mut gd = app.ui.guides;
-            if ui.check_box(&mut gd, crate::i18n::tr(ui.ctx(), "Guides")).changed() {
-                app.ui.guides = gd;
-            }
-        });
+        let shown = [("Ruler", app.ui.ruler), ("Gridlines", app.ui.gridlines), ("Guides", app.ui.guides)];
+        match check_boxes(ui, "show", 3, &shown) {
+            Some((0, on)) => app.ui.ruler = on,
+            Some((1, on)) => app.ui.gridlines = on,
+            Some((_, on)) => app.ui.guides = on,
+            None => {}
+        }
         if big_button(ui, Icon::Gridlines, "Grid\nOptions", true).clicked() {
             let _ = app.run("view.gridOptions", json!({}));
         }

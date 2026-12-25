@@ -1,5 +1,4 @@
-use super::{Icon, SlideApp, Target, Ui, big, big_button, group, json, rows, run};
-use crate::nexus_dialog::Inputs as _;
+use super::{Icon, SlideApp, Target, Ui, big, big_button, check_boxes, group, json, run};
 
 /// Preserve, and whether the open master or layout has a title or any footer placeholder.
 fn master_checks(app: &SlideApp) -> (bool, bool, bool) {
@@ -21,21 +20,13 @@ pub(super) fn slide_master(app: &mut SlideApp, ui: &mut Ui) {
         big(app, ui, Icon::Layout, "Rename", "app.dialog", json!({"id": "renameLayout"}));
     });
     group(ui, |ui| {
-        rows(ui, |ui| {
-            let (preserve, title, footers) = master_checks(app);
-            let mut on = preserve;
-            if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "Preserve")).changed() {
-                run(app, "master.preserve", json!({"preserve": on}));
-            }
-            let mut on = title;
-            if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "Title")).changed() {
-                run(app, "master.placeholders", json!({"title": on}));
-            }
-            let mut on = footers;
-            if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "Footers")).changed() {
-                run(app, "master.placeholders", json!({"footers": on}));
-            }
-        });
+        let (preserve, title, footers) = master_checks(app);
+        match check_boxes(ui, "master", 3, &[("Preserve", preserve), ("Title", title), ("Footers", footers)]) {
+            Some((0, on)) => run(app, "master.preserve", json!({"preserve": on})),
+            Some((1, on)) => run(app, "master.placeholders", json!({"title": on})),
+            Some((_, on)) => run(app, "master.placeholders", json!({"footers": on})),
+            None => {}
+        }
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::Table, "Insert\nPlaceholder", true);
@@ -77,18 +68,17 @@ pub(super) fn notes_master(app: &mut SlideApp, ui: &mut Ui) {
         let shown = |app: &SlideApp, k: PhType| {
             app.session.active().and_then(|d| d.doc.notes_master.as_ref()).is_some_and(|m| m.shapes.iter().any(|s| s.ph_type() == Some(k)))
         };
-        for col in [
-            [("Header", "header", PhType::Header), ("Slide Image", "slideImage", PhType::SlideImage), ("Footer", "footer", PhType::Footer)],
-            [("Date", "date", PhType::Date), ("Body", "body", PhType::Body), ("Page Number", "pageNumber", PhType::SlideNum)],
-        ] {
-            rows(ui, |ui| {
-                for (label, key, k) in col {
-                    let mut on = shown(app, k);
-                    if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), label)).changed() {
-                        run(app, "notes.placeholders", json!({ key: on }));
-                    }
-                }
-            });
+        let kinds = [
+            ("Header", "header", PhType::Header),
+            ("Slide Image", "slideImage", PhType::SlideImage),
+            ("Footer", "footer", PhType::Footer),
+            ("Date", "date", PhType::Date),
+            ("Body", "body", PhType::Body),
+            ("Page Number", "pageNumber", PhType::SlideNum),
+        ];
+        let clicked = check_boxes(ui, "notesMaster", 3, &kinds.map(|(label, _, k)| (label, shown(app, k))));
+        if let Some((key, on)) = clicked.and_then(|(i, on)| kinds.get(i).map(|k| (k.1, on))) {
+            run(app, "notes.placeholders", json!({ key: on }));
         }
     });
     group(ui, |ui| {
@@ -122,20 +112,17 @@ pub(super) fn handout_master(app: &mut SlideApp, ui: &mut Ui) {
         let shown = |app: &SlideApp, k: deckcraft_model::PhType| {
             app.session.active().and_then(|d| d.doc.handout_master.as_ref()).is_some_and(|m| m.shapes.iter().any(|s| s.ph_type() == Some(k)))
         };
-        rows(ui, |ui| {
-            use deckcraft_model::PhType;
-            for (label, key, k) in [
-                ("Header", "header", PhType::Header),
-                ("Date", "date", PhType::Date),
-                ("Footer", "footer", PhType::Footer),
-                ("Page Number", "pageNumber", PhType::SlideNum),
-            ] {
-                let mut on = shown(app, k);
-                if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), label)).changed() {
-                    run(app, "handout.placeholders", json!({ key: on }));
-                }
-            }
-        });
+        use deckcraft_model::PhType;
+        let kinds = [
+            ("Header", "header", PhType::Header),
+            ("Date", "date", PhType::Date),
+            ("Footer", "footer", PhType::Footer),
+            ("Page Number", "pageNumber", PhType::SlideNum),
+        ];
+        let clicked = check_boxes(ui, "handoutMaster", 4, &kinds.map(|(label, _, k)| (label, shown(app, k))));
+        if let Some((key, on)) = clicked.and_then(|(i, on)| kinds.get(i).map(|k| (k.1, on))) {
+            run(app, "handout.placeholders", json!({ key: on }));
+        }
     });
     group(ui, |ui| {
         big(app, ui, Icon::FormatBackground, "Background\nStyles", "view.pane", json!({"pane": "background"}));
