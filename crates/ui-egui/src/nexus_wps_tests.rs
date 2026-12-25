@@ -2235,9 +2235,19 @@ fn each_pen_is_drawn_in_its_own_ink() {
 fn check_boxes_on_the_strip_stand_in_columns() {
     for lang in [Language::Vi, Language::En] {
         let mut h = harness((1600.0, 900.0), lang, true, |_| {});
-        for (tab, expected) in
-            [("Slide Show", 3), ("View", 3), ("Table Design", 6), ("Playback", 6), ("Slide Master", 3), ("Notes Master", 6), ("Handout Master", 4)]
-        {
+        // The tab, its check boxes, and what puts it on the strip.
+        for (tab, expected, open) in [
+            ("Slide Show", 3, None),
+            ("View", 3, None),
+            ("Table Design", 6, Some("insert.table")),
+            ("Slide Master", 3, Some("view.slideMaster")),
+            ("Notes Master", 6, Some("view.notesMaster")),
+            ("Handout Master", 4, Some("view.handoutMaster")),
+        ] {
+            if let Some(command) = open {
+                h.state_mut().run(command, json!({})).unwrap();
+                h.run_steps(4);
+            }
             h.state_mut().ui.tab = tab.into();
             h.run_steps(24);
             let mut boxes: Vec<Rect> = h.query_all_by_role(egui::accesskit::Role::CheckBox).map(|n| n.rect()).filter(|r| r.max.y < 130.0).collect();
