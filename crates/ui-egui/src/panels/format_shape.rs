@@ -411,225 +411,235 @@ pub(super) fn format_shape(app: &mut SlideApp, ui: &mut Ui) {
         "effects" => effects_tab(app, ui, &sh),
         "chart" if matches!(sh.kind, ShapeKind::Chart(_)) => chart_tab(app, ui, &sh),
         "size" => size_tab(app, ui, &sh, x, single, uid),
-        "text" => {
-            ui.label(egui::RichText::new(tl(ui, "Text Fill")).font(theme::bold(13.0)));
-            let now = shown(app, &sh);
-            color_button(app, ui, "Color", now.text, None, |c| match c {
-                Some(c) => ("format.color".into(), json!({"color": cref_param(&c)})),
-                None => ("format.color".into(), json!({"color": "tx1"})),
-            });
-            text_transparency_slider(app, ui, &sh);
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new(tl(ui, "Text Box")).font(theme::bold(13.0)));
-            let anchors = [("Top", "top"), ("Middle", "middle"), ("Bottom", "bottom")].map(|(l, v)| (tl(ui, l).into_owned(), v));
-            let anchor = match now.body.anchor.unwrap_or(Anchor::Top) {
-                Anchor::Top => Some("top"),
-                Anchor::Middle => Some("middle"),
-                Anchor::Bottom => Some("bottom"),
-                Anchor::Justified | Anchor::Distributed => None,
-            };
-            if let Some(a) = choice_row(ui, "Vertical alignment", &anchors, anchor) {
-                run(app, "format.anchor", json!({"anchor": a}));
-            }
-            let fit = match now.body.autofit {
-                None | Some(AutoFit::None) => "none",
-                Some(AutoFit::Shrink { .. }) => "shrink",
-                Some(AutoFit::Shape) => "resize",
-            };
-            for (l, m) in [("Do not Autofit", "none"), ("Shrink text on overflow", "shrink"), ("Resize shape to fit text", "resize")] {
-                if ui.radio_button(fit == m, tl(ui, l)).clicked() {
-                    run(app, "format.autofit", json!({"mode": m}));
-                }
-            }
-            let wrap = now.body.wrap.unwrap_or(true);
-            let mut w = wrap;
-            if ui.check_box(&mut w, tl(ui, "Wrap text in shape")).changed() {
-                run(app, "format.wrap", json!({"on": w}));
-            }
-            ui.label(tl(ui, "Margins (pt)"));
-            let b = &now.body;
-            for (l, k, v) in [
-                ("Left", "left", b.inset_l.unwrap_or(7.2)),
-                ("Right", "right", b.inset_r.unwrap_or(7.2)),
-                ("Top", "top", b.inset_t.unwrap_or(3.6)),
-                ("Bottom", "bottom", b.inset_b.unwrap_or(3.6)),
-            ] {
-                ui.horizontal(|ui| {
-                    ui.label_cell(FIELD_W, tl_in(ui, "margin", k, l));
-                    if let Some(nv) = widgets::spinner(ui, &format!("m{k}"), l, v, 1.0, " pt", 60.0) {
-                        run(app, "format.margins", json!({k: nv.max(0.0)}));
-                    }
-                });
-            }
-            ui.horizontal(|ui| {
-                ui.label_cell(FIELD_W, tl(ui, "Columns"));
-                for n in 1..=3 {
-                    if ui.selectable_label(b.columns.unwrap_or(1) == n, n.to_string()).clicked() {
-                        run(app, "format.columns", json!({"count": n, "spacing": 18}));
-                    }
-                }
-                if ui.small_button(tl(ui, "Columns…")).clicked() {
-                    run(app, "format.columns", json!({}));
-                }
-            });
-        }
-        "picture" => {
-            let adj = if let ShapeKind::Picture { fill } = &sh.kind { fill.adjust.clone() } else { Default::default() };
-            let mut b = adj.brightness as f32;
-            if ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut b, -1.0..=1.0).text(tl(ui, "Brightness")))).drag_stopped() {
-                run(app, "picture.adjust", json!({"brightness": b}));
-            }
-            let mut c = adj.contrast as f32;
-            if ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut c, -1.0..=1.0).text(tl(ui, "Contrast")))).drag_stopped() {
-                run(app, "picture.adjust", json!({"contrast": c}));
-            }
-            let mut s = adj.saturation.unwrap_or(1.0) as f32;
-            if ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut s, 0.0..=4.0).text(tl(ui, "Saturation")))).drag_stopped() {
-                run(app, "picture.adjust", json!({"saturation": s}));
-            }
-            let alpha = if let ShapeKind::Picture { fill } = &sh.kind { fill.alpha.unwrap_or(1.0) } else { 1.0 };
-            let mut tr = (1.0 - alpha) as f32;
-            if ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut tr, 0.0..=1.0).text(tl(ui, "Transparency")))).drag_stopped() {
-                run(app, "picture.adjust", json!({"transparency": tr}));
-            }
-            if ui.button(tl(ui, "Reset Picture")).clicked() {
-                run(app, "picture.reset", json!({}));
-            }
-        }
+        "text" => text_tab(app, ui, &sh),
+        "picture" => picture_tab(app, ui, &sh),
         _ => {
-            // Fill & Line.
             let now = shown(app, &sh);
-            ui.label(egui::RichText::new(tl(ui, "Fill")).font(theme::bold(13.0)));
-            let members_background = members_have_background_fill(&sh);
-            let kind = match &sh.fill {
-                _ if members_background => "background",
-                None => "auto",
-                Some(Fill::None) => "none",
-                Some(Fill::Solid { .. }) => "solid",
-                Some(Fill::Gradient(_)) => "gradient",
-                Some(Fill::Picture(_)) => "picture",
-                Some(Fill::Pattern(_)) => "pattern",
-                Some(Fill::Background) => "background",
-                _ => "auto",
-            };
-            let background_ok = selection_takes_background_fill(app);
-            for (l, k) in [
-                ("No fill", "none"),
-                ("Solid fill", "solid"),
-                ("Gradient fill", "gradient"),
-                ("Picture or texture fill", "picture"),
-                ("Pattern fill", "pattern"),
-                ("Slide background fill", "background"),
-                ("Automatic", "auto"),
-            ] {
-                if k == "background" && !background_ok {
-                    continue;
-                }
-                if ui.radio_button(kind == k, tl(ui, l)).clicked() {
-                    match k {
-                        "none" => run(app, "shape.fill", json!({"none": true})),
-                        "solid" => run(app, "shape.fill", json!({"color": "accent1"})),
-                        "gradient" => run(
-                            app,
-                            "shape.fill",
-                            json!({"gradient": {"stops": [[0, "accent1"], [1, {"scheme": "accent1", "lumMod": 50000}]], "angle": 90}}),
-                        ),
-                        "pattern" => run(app, "shape.fill", json!({"pattern": {"preset": "pct25", "fg": "accent1", "bg": "bg1"}})),
-                        "picture" => pick_fill_picture(app),
-                        "background" => run(app, "shape.fill", json!({"background": true})),
-                        _ => run(app, "shape.fill", json!({"reset": true})),
-                    }
-                }
-            }
-            // The Color button sets a solid fill, so it shows only for a solid or automatic fill. A
-            // gradient takes its colors from its stops, and a pattern takes them from its Foreground
-            // and Background menus below.
-            if matches!(kind, "solid" | "auto") {
-                color_button(app, ui, "Color", now.fill, Some("No Fill"), |c| match c {
-                    Some(c) => ("shape.fill".into(), json!({"color": cref_param(&c)})),
-                    None => ("shape.fill".into(), json!({"none": true})),
-                });
-            }
-            // `shape.fill {transparency}` changes a solid fill (an automatic one through its
-            // effective color) and a picture fill; a gradient has a transparency per stop.
-            let transparency = !members_background && matches!(sh.fill, None | Some(Fill::Solid { .. } | Fill::Picture(_)));
-            if transparency {
-                let seed = match &sh.fill {
-                    Some(Fill::Picture(pf)) => ((1.0 - pf.alpha.unwrap_or(1.0)) * 100.0) as f32,
-                    fill => solid_fill_transparency_percent(fill.as_ref()),
-                };
-                transparency_row(app, ui, ("ftr", sh.id.0), seed, "shape.fill", None);
-            }
-            // A group that keeps a fill for its pictures shows no editor for that fill while its
-            // shapes have the slide background fill.
-            let shown_fill = sh.fill.as_ref().filter(|_| !members_background);
-            if let Some(Fill::Picture(pf)) = shown_fill {
-                picture_fill_options(app, ui, sh.id.0, pf);
-            }
-            if let Some(Fill::Gradient(g)) = shown_fill {
-                let sc = scheme(app);
-                if let Some(ng) = crate::fillui::gradient_editor(ui, "shape-grad", g, &sc) {
-                    run(app, "shape.fill", json!({"gradient": crate::fillui::gradient_json(&ng)}));
-                }
-                let mut rot = g.rotate_with_shape;
-                if ui.check_box(&mut rot, tl(ui, "Rotate with shape")).changed() {
-                    let ng = deckcraft_model::style::Gradient { rotate_with_shape: rot, ..g.clone() };
-                    run(app, "shape.fill", json!({"gradient": crate::fillui::gradient_json(&ng)}));
-                }
-            }
-            if let Some(Fill::Pattern(pt)) = shown_fill
-                && let Some(np) = crate::fillui::pattern_editor(ui, pt, &scheme(app))
-            {
-                run(app, "shape.fill", json!({"pattern": crate::fillui::pattern_json(&np)}));
-            }
+            fill_rows(app, ui, &sh, &now);
             ui.add_space(8.0);
-            ui.label(egui::RichText::new(tl(ui, "Line")).font(theme::bold(13.0)));
-            let none = matches!(sh.line.as_ref().and_then(|l| l.fill.as_ref()), Some(Fill::None));
-            if ui.radio_button(none, tl(ui, "No line")).clicked() {
-                run(app, "shape.line", json!({"none": true}));
-            }
-            if ui.radio_button(!none && sh.line.is_some(), tl(ui, "Solid line")).clicked() {
-                run(app, "shape.line", json!({"color": "tx1", "width": 1}));
-            }
-            if ui.radio_button(sh.line.is_none(), tl(ui, "Automatic")).clicked() {
-                run(app, "shape.line", json!({"reset": true}));
-            }
-            color_button(app, ui, "Color", now.line, Some("No Outline"), |c| match c {
-                Some(c) => ("shape.line".into(), json!({"color": cref_param(&c)})),
-                None => ("shape.line".into(), json!({"none": true})),
-            });
-            // Only an outline of one color has a transparency to set.
-            if now.line.is_some() {
-                let name = tl(ui, "Transparency of the line").into_owned();
-                transparency_row(app, ui, ("ltr", sh.id.0), now.line_transparency, "shape.line", Some(name));
-            }
-            ui.horizontal(|ui| {
-                ui.label_cell(FIELD_W, tl_in(ui, "line", "width", "Width"));
-                let w = now.line_props.width.unwrap_or(0.75);
-                if let Some(v) = widgets::spinner(ui, "lw", "Width", w, 0.25, " pt", 60.0) {
-                    run(app, "shape.line", json!({"width": v.max(0.0)}));
-                }
-            });
-            let dashes = [
-                ("Solid", "solid"),
-                ("Round Dot", "sysDot"),
-                ("Square Dot", "sysDash"),
-                ("Dash", "dash"),
-                ("Dash Dot", "dashDot"),
-                ("Long Dash", "lgDash"),
-                ("Long Dash Dot", "lgDashDot"),
-                ("Long Dash Dot Dot", "lgDashDotDot"),
-            ];
-            // A pattern of the file's own, or a preset the menu leaves out, reads "Custom".
-            let dash = match &now.line_props.dash {
-                None => "solid",
-                Some(Dash::Preset { name }) => dashes.iter().find(|(_, v)| v == name).map_or("Custom", |(_, v)| *v),
-                Some(Dash::Custom { .. }) => "Custom",
-            };
-            line_choice(app, ui, "Dash type", "dash", dash, &dashes);
-            line_details(app, ui, &sh);
+            line_rows(app, ui, &sh, &now);
         }
     }
+}
+
+/// Text Options: the text's color, where it sits in the shape, its fit, margins and columns.
+fn text_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
+    ui.label(egui::RichText::new(tl(ui, "Text Fill")).font(theme::bold(13.0)));
+    let now = shown(app, sh);
+    color_button(app, ui, "Color", now.text, None, |c| match c {
+        Some(c) => ("format.color".into(), json!({"color": cref_param(&c)})),
+        None => ("format.color".into(), json!({"color": "tx1"})),
+    });
+    text_transparency_slider(app, ui, sh);
+    ui.add_space(6.0);
+    ui.label(egui::RichText::new(tl(ui, "Text Box")).font(theme::bold(13.0)));
+    let anchors = [("Top", "top"), ("Middle", "middle"), ("Bottom", "bottom")].map(|(l, v)| (tl(ui, l).into_owned(), v));
+    let anchor = match now.body.anchor.unwrap_or(Anchor::Top) {
+        Anchor::Top => Some("top"),
+        Anchor::Middle => Some("middle"),
+        Anchor::Bottom => Some("bottom"),
+        Anchor::Justified | Anchor::Distributed => None,
+    };
+    if let Some(a) = choice_row(ui, "Vertical alignment", &anchors, anchor) {
+        run(app, "format.anchor", json!({"anchor": a}));
+    }
+    let fit = match now.body.autofit {
+        None | Some(AutoFit::None) => "none",
+        Some(AutoFit::Shrink { .. }) => "shrink",
+        Some(AutoFit::Shape) => "resize",
+    };
+    for (l, m) in [("Do not Autofit", "none"), ("Shrink text on overflow", "shrink"), ("Resize shape to fit text", "resize")] {
+        if ui.radio_button(fit == m, tl(ui, l)).clicked() {
+            run(app, "format.autofit", json!({"mode": m}));
+        }
+    }
+    let wrap = now.body.wrap.unwrap_or(true);
+    let mut w = wrap;
+    if ui.check_box(&mut w, tl(ui, "Wrap text in shape")).changed() {
+        run(app, "format.wrap", json!({"on": w}));
+    }
+    ui.label(tl(ui, "Margins (pt)"));
+    let b = &now.body;
+    for (l, k, v) in [
+        ("Left", "left", b.inset_l.unwrap_or(7.2)),
+        ("Right", "right", b.inset_r.unwrap_or(7.2)),
+        ("Top", "top", b.inset_t.unwrap_or(3.6)),
+        ("Bottom", "bottom", b.inset_b.unwrap_or(3.6)),
+    ] {
+        ui.horizontal(|ui| {
+            ui.label_cell(FIELD_W, tl_in(ui, "margin", k, l));
+            if let Some(nv) = widgets::spinner(ui, &format!("m{k}"), l, v, 1.0, " pt", 60.0) {
+                run(app, "format.margins", json!({k: nv.max(0.0)}));
+            }
+        });
+    }
+    ui.horizontal(|ui| {
+        ui.label_cell(FIELD_W, tl(ui, "Columns"));
+        for n in 1..=3 {
+            if ui.selectable_label(b.columns.unwrap_or(1) == n, n.to_string()).clicked() {
+                run(app, "format.columns", json!({"count": n, "spacing": 18}));
+            }
+        }
+        if ui.small_button(tl(ui, "Columns…")).clicked() {
+            run(app, "format.columns", json!({}));
+        }
+    });
+}
+
+fn picture_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
+    let adj = if let ShapeKind::Picture { fill } = &sh.kind { fill.adjust.clone() } else { Default::default() };
+    let mut b = adj.brightness as f32;
+    if ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut b, -1.0..=1.0).text(tl(ui, "Brightness")))).drag_stopped() {
+        run(app, "picture.adjust", json!({"brightness": b}));
+    }
+    let mut c = adj.contrast as f32;
+    if ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut c, -1.0..=1.0).text(tl(ui, "Contrast")))).drag_stopped() {
+        run(app, "picture.adjust", json!({"contrast": c}));
+    }
+    let mut s = adj.saturation.unwrap_or(1.0) as f32;
+    if ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut s, 0.0..=4.0).text(tl(ui, "Saturation")))).drag_stopped() {
+        run(app, "picture.adjust", json!({"saturation": s}));
+    }
+    let alpha = if let ShapeKind::Picture { fill } = &sh.kind { fill.alpha.unwrap_or(1.0) } else { 1.0 };
+    let mut tr = (1.0 - alpha) as f32;
+    if ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut tr, 0.0..=1.0).text(tl(ui, "Transparency")))).drag_stopped() {
+        run(app, "picture.adjust", json!({"transparency": tr}));
+    }
+    if ui.button(tl(ui, "Reset Picture")).clicked() {
+        run(app, "picture.reset", json!({}));
+    }
+}
+
+fn fill_rows(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, now: &Shown) {
+    ui.label(egui::RichText::new(tl(ui, "Fill")).font(theme::bold(13.0)));
+    let members_background = members_have_background_fill(sh);
+    let kind = match &sh.fill {
+        _ if members_background => "background",
+        None => "auto",
+        Some(Fill::None) => "none",
+        Some(Fill::Solid { .. }) => "solid",
+        Some(Fill::Gradient(_)) => "gradient",
+        Some(Fill::Picture(_)) => "picture",
+        Some(Fill::Pattern(_)) => "pattern",
+        Some(Fill::Background) => "background",
+        _ => "auto",
+    };
+    let background_ok = selection_takes_background_fill(app);
+    for (l, k) in [
+        ("No fill", "none"),
+        ("Solid fill", "solid"),
+        ("Gradient fill", "gradient"),
+        ("Picture or texture fill", "picture"),
+        ("Pattern fill", "pattern"),
+        ("Slide background fill", "background"),
+        ("Automatic", "auto"),
+    ] {
+        if k == "background" && !background_ok {
+            continue;
+        }
+        if ui.radio_button(kind == k, tl(ui, l)).clicked() {
+            match k {
+                "none" => run(app, "shape.fill", json!({"none": true})),
+                "solid" => run(app, "shape.fill", json!({"color": "accent1"})),
+                "gradient" => {
+                    run(app, "shape.fill", json!({"gradient": {"stops": [[0, "accent1"], [1, {"scheme": "accent1", "lumMod": 50000}]], "angle": 90}}))
+                }
+                "pattern" => run(app, "shape.fill", json!({"pattern": {"preset": "pct25", "fg": "accent1", "bg": "bg1"}})),
+                "picture" => pick_fill_picture(app),
+                "background" => run(app, "shape.fill", json!({"background": true})),
+                _ => run(app, "shape.fill", json!({"reset": true})),
+            }
+        }
+    }
+    // The Color button sets a solid fill, so it shows only for a solid or automatic fill. A
+    // gradient takes its colors from its stops, and a pattern takes them from its Foreground
+    // and Background menus below.
+    if matches!(kind, "solid" | "auto") {
+        color_button(app, ui, "Color", now.fill, Some("No Fill"), |c| match c {
+            Some(c) => ("shape.fill".into(), json!({"color": cref_param(&c)})),
+            None => ("shape.fill".into(), json!({"none": true})),
+        });
+    }
+    // `shape.fill {transparency}` changes a solid fill (an automatic one through its
+    // effective color) and a picture fill; a gradient has a transparency per stop.
+    let transparency = !members_background && matches!(sh.fill, None | Some(Fill::Solid { .. } | Fill::Picture(_)));
+    if transparency {
+        let seed = match &sh.fill {
+            Some(Fill::Picture(pf)) => ((1.0 - pf.alpha.unwrap_or(1.0)) * 100.0) as f32,
+            fill => solid_fill_transparency_percent(fill.as_ref()),
+        };
+        transparency_row(app, ui, ("ftr", sh.id.0), seed, "shape.fill", None);
+    }
+    // A group that keeps a fill for its pictures shows no editor for that fill while its
+    // shapes have the slide background fill.
+    let shown_fill = sh.fill.as_ref().filter(|_| !members_background);
+    if let Some(Fill::Picture(pf)) = shown_fill {
+        picture_fill_options(app, ui, sh.id.0, pf);
+    }
+    if let Some(Fill::Gradient(g)) = shown_fill {
+        let sc = scheme(app);
+        if let Some(ng) = crate::fillui::gradient_editor(ui, "shape-grad", g, &sc) {
+            run(app, "shape.fill", json!({"gradient": crate::fillui::gradient_json(&ng)}));
+        }
+        let mut rot = g.rotate_with_shape;
+        if ui.check_box(&mut rot, tl(ui, "Rotate with shape")).changed() {
+            let ng = deckcraft_model::style::Gradient { rotate_with_shape: rot, ..g.clone() };
+            run(app, "shape.fill", json!({"gradient": crate::fillui::gradient_json(&ng)}));
+        }
+    }
+    if let Some(Fill::Pattern(pt)) = shown_fill
+        && let Some(np) = crate::fillui::pattern_editor(ui, pt, &scheme(app))
+    {
+        run(app, "shape.fill", json!({"pattern": crate::fillui::pattern_json(&np)}));
+    }
+}
+
+fn line_rows(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, now: &Shown) {
+    ui.label(egui::RichText::new(tl(ui, "Line")).font(theme::bold(13.0)));
+    let none = matches!(sh.line.as_ref().and_then(|l| l.fill.as_ref()), Some(Fill::None));
+    if ui.radio_button(none, tl(ui, "No line")).clicked() {
+        run(app, "shape.line", json!({"none": true}));
+    }
+    if ui.radio_button(!none && sh.line.is_some(), tl(ui, "Solid line")).clicked() {
+        run(app, "shape.line", json!({"color": "tx1", "width": 1}));
+    }
+    if ui.radio_button(sh.line.is_none(), tl(ui, "Automatic")).clicked() {
+        run(app, "shape.line", json!({"reset": true}));
+    }
+    color_button(app, ui, "Color", now.line, Some("No Outline"), |c| match c {
+        Some(c) => ("shape.line".into(), json!({"color": cref_param(&c)})),
+        None => ("shape.line".into(), json!({"none": true})),
+    });
+    // Only an outline of one color has a transparency to set.
+    if now.line.is_some() {
+        let name = tl(ui, "Transparency of the line").into_owned();
+        transparency_row(app, ui, ("ltr", sh.id.0), now.line_transparency, "shape.line", Some(name));
+    }
+    ui.horizontal(|ui| {
+        ui.label_cell(FIELD_W, tl_in(ui, "line", "width", "Width"));
+        let w = now.line_props.width.unwrap_or(0.75);
+        if let Some(v) = widgets::spinner(ui, "lw", "Width", w, 0.25, " pt", 60.0) {
+            run(app, "shape.line", json!({"width": v.max(0.0)}));
+        }
+    });
+    let dashes = [
+        ("Solid", "solid"),
+        ("Round Dot", "sysDot"),
+        ("Square Dot", "sysDash"),
+        ("Dash", "dash"),
+        ("Dash Dot", "dashDot"),
+        ("Long Dash", "lgDash"),
+        ("Long Dash Dot", "lgDashDot"),
+        ("Long Dash Dot Dot", "lgDashDotDot"),
+    ];
+    // A pattern of the file's own, or a preset the menu leaves out, reads "Custom".
+    let dash = match &now.line_props.dash {
+        None => "solid",
+        Some(Dash::Preset { name }) => dashes.iter().find(|(_, v)| v == name).map_or("Custom", |(_, v)| *v),
+        Some(Dash::Custom { .. }) => "Custom",
+    };
+    line_choice(app, ui, "Dash type", "dash", dash, &dashes);
+    line_details(app, ui, sh);
 }
 
 /// A labelled drop-down on the Format Shape pane: picks one of `items` (label, value) and runs
