@@ -939,6 +939,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Nexus Slide prints through a PDF: it opens in your PDF viewer, where you choose the printer.",
         "Nexus Slide in qua PDF: tệp mở trong trình xem PDF, nơi bạn chọn máy in.",
     ),
+    ("Choose the printer and the number of copies after you press Print.", "Bấm In rồi chọn máy in và số bản."),
     (
         "Nexus Slide prints through a PDF: it downloads, ready to print from your browser or PDF viewer.",
         "Nexus Slide in qua PDF: tệp được tải xuống, sẵn sàng in từ trình duyệt hoặc trình xem PDF.",

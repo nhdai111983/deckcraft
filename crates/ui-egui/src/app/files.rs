@@ -272,7 +272,8 @@ impl SlideApp {
 
     /// File › Print: DeckCraft prints through a PDF. On the desktop the PDF (with the Print page's
     /// layout, slides and options) is written to the temporary folder and opened in the system's
-    /// PDF viewer, which has the printers; on the web it downloads.
+    /// PDF viewer, which has the printers; on the web it downloads. NexusOffice: a host with
+    /// [`Services::print_pdf`](crate::Services) gets the PDF instead and asks for the printer.
     pub fn print_pdf(&mut self, params: Value) -> bool {
         let Some((title, doc)) = self.session.active().map(|d| (d.title(), d.doc.clone())) else { return false };
         let mut params = if params.is_object() { params } else { json!({}) };
@@ -295,6 +296,10 @@ impl SlideApp {
         }
         match self.run("file.export", params) {
             Ok(_) => {
+                if let Some(print) = self.services.print_pdf.as_mut() {
+                    print(preview_path, title);
+                    return true;
+                }
                 self.open_url(&format!("file:///{}", path.replace('\\', "/").trim_start_matches('/')));
                 self.set_status("Opened the presentation as a PDF to print");
                 true
