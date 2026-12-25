@@ -48,6 +48,36 @@ pub fn big_button(ui: &mut Ui, icon: Icon, label: &str, enabled: bool) -> Respon
     big_button_ex(ui, icon, label, enabled, false, false).0
 }
 
+/// NexusOffice: a group of the WPS strip folded into one button ([`crate::nexus_wps`]): its icon
+/// over its name and a chevron, one target that opens the group's panel (`open` while it is).
+pub fn folded_button(ui: &mut Ui, id: egui::Id, icon: Icon, name: &str, open: bool) -> Response {
+    let t = Tokens::get(ui.ctx());
+    let w = folded_button_width(ui, name);
+    let name = crate::i18n::tr(ui.ctx(), name).into_owned();
+    let (rect, _) = ui.allocate_exact_size(vec2(w, COMPACT_H), Sense::hover());
+    let resp = ui.interact(rect, id, Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+    let painter = ui.painter_at(rect.expand(1.0));
+    if let Some(c) = bg(ui, &resp, open, &t) {
+        painter.rect_filled(rect, CornerRadius::same(4), c);
+    }
+    if resp.has_focus() {
+        painter.rect_stroke(rect, CornerRadius::same(4), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+    }
+    let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.min.y + COMPACT_ICON_Y), Vec2::splat(COMPACT_ICON));
+    icons::paint(&painter, icon_rect, icon, t.text, false);
+    painter.text(pos2(rect.min.x + 5.0, rect.min.y + COMPACT_LABEL_Y), Align2::LEFT_TOP, &name, theme::font(COMPACT_LABEL_SIZE), t.text);
+    chevron(&painter, pos2(rect.max.x - 8.0, rect.min.y + COMPACT_LABEL_Y + 8.0), 2.8, t.text_dim);
+    resp.on_hover_text(name)
+}
+
+/// The width [`folded_button`] takes for a group named `name`.
+pub fn folded_button_width(ui: &Ui, name: &str) -> f32 {
+    let name = crate::i18n::tr(ui.ctx(), name).into_owned();
+    let text = ui.fonts_mut(|f| f.layout_no_wrap(name, theme::font(COMPACT_LABEL_SIZE), Color32::BLACK).size().x);
+    big_button_width(text, true)
+}
+
 /// Width of the dropdown target at the right of a large split button. It is reserved outside the
 /// whole label area, so no visible line of a one- or two-line label can open the menu.
 const SPLIT_ARROW_W: f32 = 14.0;

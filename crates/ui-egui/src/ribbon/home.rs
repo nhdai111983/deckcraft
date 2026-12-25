@@ -514,7 +514,9 @@ pub(super) fn home(app: &mut SlideApp, ui: &mut Ui) {
         rows(ui, |ui| {
             small(app, ui, Icon::Search, "Find", "app.find", json!({}));
             small(app, ui, Icon::Spelling, "Replace", "app.replace", json!({}));
-            if small_button(ui, Icon::Fonts, "Replace Fonts…", enabled(app, "font.replace"), false).clicked() {
+            // The label without its "…" in a translated interface; the accessible name keeps it.
+            let label = crate::i18n::face(ui.ctx(), "Replace Fonts…").into_owned();
+            if small_button_named(ui, Icon::Fonts, &label, "Replace Fonts…", enabled(app, "font.replace"), false, false).0.clicked() {
                 app.dialog = Some(crate::dialogs::Dialog::new("replaceFonts"));
             }
         });

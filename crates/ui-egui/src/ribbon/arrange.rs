@@ -153,7 +153,7 @@ pub(super) fn size_group(app: &mut SlideApp, ui: &mut Ui) {
                 }
             });
         });
-        if ui.add_enabled(bx.is_some(), egui::Button::new(crate::i18n::tr(ui.ctx(), "Size and Position…"))).clicked() {
+        if ui.add_enabled(bx.is_some(), egui::Button::new(crate::i18n::face(ui.ctx(), "Size and Position…"))).clicked() {
             run(app, "shape.sizePosition", json!({}));
         }
     });

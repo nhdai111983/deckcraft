@@ -2367,6 +2367,20 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("8 Spokes", "8 nan"),
     ("Increase", "Tăng"),
     ("Decrease", "Giảm"),
+    // The strip's folded groups (nexus_wps_groups.rs).
+    ("Draw Shapes", "Vẽ hình"),
+    ("Convert Ink", "Chuyển nét vẽ"),
+    ("Customize Theme", "Tùy chỉnh chủ đề"),
+    ("Start Show", "Bắt đầu chiếu"),
+    ("Set Up", "Thiết lập"),
+    ("Timings", "Thời gian chiếu"),
+    ("Help", "Trợ giúp"),
+    ("Views", "Dạng xem"),
+    ("Master Views", "Trang cái"),
+    ("Table Options", "Tùy chọn bảng"),
+    ("Rows and Columns", "Hàng và cột"),
+    ("Placeholders", "Chỗ dành sẵn"),
+    ("Page Setup", "Thiết lập trang"),
 ];
 
 /// NexusOffice: messages the engine, the operating system and the app raise in English, as

@@ -187,6 +187,10 @@ impl SlideApp {
                         self.anim_preview = None;
                         continue;
                     }
+                    // NexusOffice: Escape closes the strip's open panel; the slide keeps its selection.
+                    if key == egui::Key::Escape && crate::nexus_wps::panel_open(ctx) {
+                        continue;
+                    }
                     let mods = Mods { shift: modifiers.shift, alt: modifiers.alt, cmd: modifiers.command || modifiers.ctrl };
                     if !self.session.tool.drawing_freeform() && menus::ui_shortcut(self, key, mods) {
                         continue;

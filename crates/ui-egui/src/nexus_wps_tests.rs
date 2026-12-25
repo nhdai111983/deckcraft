@@ -236,22 +236,131 @@ fn every_tab_fits_the_strip_at_both_sizes() {
     }
 }
 
-/// At 1024 pt Home's last groups fold into "…": its panel shows them and their commands run.
+/// Home at 1600 pt: every group is on the strip, none in "…". The ones without room are a button
+/// with the group's name, which opens the group's commands by mouse or keyboard; Escape closes it
+/// and leaves the slide's selection alone.
+#[test]
+fn groups_without_room_fold_into_a_button_that_opens_them() {
+    let mut h = harness((1600.0, 900.0), Language::Vi, true, |a| {
+        a.run("shape.insert", json!({"preset": "rect", "rect": [100, 100, 300, 200]})).unwrap();
+    });
+    let strip = h.get_by_label("Dán").rect();
+    assert!(h.ctx.read_response(overflow_button_id()).is_none(), "nothing is left for the … panel");
+    assert!(h.query_by_label("Sắp xếp").is_none(), "Drawing has no room for all its commands");
+    let button = h.get_by_label("Vẽ hình").rect();
+    assert!((button.center().y - strip.center().y).abs() < strip.height() / 2.0, "its button is on the strip: {button:?} {strip:?}");
+    h.get_by_label("Vẽ hình").click();
+    h.run_steps(6);
+    assert!(h.get_by_label("Sắp xếp").rect().min.y > button.max.y, "the group opened under its button");
+    // Its own menus open over it, and Escape closes only the menu.
+    h.get_by_label("Sắp xếp").click();
+    h.run_steps(4);
+    assert!(egui::Popup::is_any_open(&h.ctx));
+    h.key_press(egui::Key::Escape);
+    h.run_steps(4);
+    assert!(!egui::Popup::is_any_open(&h.ctx) && panel_open(&h.ctx));
+    h.key_press(egui::Key::Escape);
+    h.run_steps(4);
+    assert!(h.query_by_label("Sắp xếp").is_none(), "Escape closes the group");
+    assert!(!h.state().session.active().unwrap().selection.shapes.is_empty(), "the shape stays selected");
+    // From the keyboard: Enter opens it, Tab goes into it, Escape comes back to the button.
+    let id = folded_button_id("Home", 5);
+    h.ctx.memory_mut(|m| m.request_focus(id));
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert!(h.query_by_label("Sắp xếp").is_some(), "Enter opens the group");
+    h.key_press(egui::Key::Tab);
+    h.run_steps(3);
+    let inside = h.ctx.memory(|m| m.focused()).and_then(|f| h.ctx.read_response(f)).map(|r| r.rect);
+    assert!(inside.is_some_and(|r| r.min.y > button.max.y), "Tab moves into the open group: {inside:?}");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert!(!panel_open(&h.ctx));
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(id), "the button has the focus again");
+    // A command that opens a dialog doesn't leave the group's panel over it.
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert!(panel_open(&h.ctx));
+    h.state_mut().dialog = Some(crate::dialogs::Dialog::new("slideSize"));
+    h.run_steps(3);
+    assert!(!panel_open(&h.ctx));
+}
+
+/// Whatever the window's width, every group of every tab is on the strip (in full or as a button)
+/// or in "…", in order; the strip has no gap a waiting group could take.
+#[test]
+fn no_group_is_lost_and_no_room_is_wasted_at_any_width() {
+    let mut h = harness((4000.0, 900.0), Language::Vi, true, |a| {
+        a.run("shape.insert", json!({"preset": "rect", "rect": [100, 100, 300, 200]})).unwrap();
+    });
+    for tab in shown_tabs(h.state()) {
+        h.state_mut().ui.tab = tab.to_string();
+        h.set_size(egui::vec2(4000.0, 900.0));
+        h.run_steps(30);
+        let look = |h: &mut H| {
+            h.run_steps(4);
+            DRAWN.with(|g| g.borrow_mut().clear());
+            h.run_steps(1);
+            DRAWN.with(|g| g.take())
+        };
+        let full: Vec<f32> = look(&mut h).iter().map(|(_, l, r, _)| r - l).collect();
+        assert_eq!(full.len(), groups::faces(tab).len(), "{tab}: every group has a name");
+        for width in (1000..=1900).step_by(100).chain([600, 400]) {
+            h.set_size(egui::vec2(width as f32, 900.0));
+            let drawn = look(&mut h);
+            let at = format!("{tab} at {width}: {drawn:?}");
+            assert!(drawn.iter().enumerate().all(|(i, g)| g.0 == i), "in order, none skipped: {at}");
+            let end = width as f32 - 8.0 - OVERFLOW_W;
+            let right = drawn.last().map_or(0.0, |g| g.2);
+            assert!(right <= end + 1.0, "inside the strip: {at}");
+            let more = h.ctx.read_response(overflow_button_id()).is_some();
+            assert_eq!(more, drawn.len() < full.len(), "the rest is in …: {at}");
+            let blank = end - right;
+            if let Some((_, name)) = groups::faces(tab).get(drawn.len()) {
+                let next = Language::Vi.tr(name);
+                let text = h.ctx.fonts_mut(|f| f.layout_no_wrap(next.to_string(), theme::font(widgets::COMPACT_LABEL_SIZE), Color32::BLACK).size().x);
+                assert!(blank < text + 40.0, "{next} would fit in {blank}: {at}");
+                assert!(drawn.iter().all(|g| g.3 || full[g.0] < 130.0), "… is the last resort: {at}");
+            }
+            for g in drawn.iter().filter(|g| g.3 && !more) {
+                assert!(blank < full[g.0] - (g.2 - g.1) + 1.0, "group {} would fit unfolded in {blank}: {at}", g.0);
+            }
+        }
+    }
+}
+
+/// In a window too narrow even for the buttons, the last groups go to "…": its panel shows them
+/// and their commands run.
 #[test]
 fn narrow_windows_fold_groups_into_the_overflow_panel() {
     let wide = harness((2400.0, 900.0), Language::En, false, |_| {});
     assert!(wide.ctx.read_response(overflow_button_id()).is_none(), "everything fits a wide window");
 
-    let mut h = harness((1024.0, 700.0), Language::En, false, |_| {});
+    let mut h = harness((480.0, 700.0), Language::En, false, |_| {});
     assert!(h.query_by_label("Design Ideas").is_none(), "Designer folded away");
     click_id(&mut h, overflow_button_id());
-    assert!(overflow_open(&h.ctx));
+    assert!(panel_open(&h.ctx));
     h.get_by_label("Design Ideas").click();
     h.run_steps(4);
     assert_eq!(h.state().ui.pane.as_deref(), Some("designer"), "the folded group's command ran");
     h.key_press(egui::Key::Escape);
     h.run_steps(4);
-    assert!(!overflow_open(&h.ctx), "Escape closes the panel");
+    assert!(!panel_open(&h.ctx), "Escape closes the panel");
+}
+
+#[test]
+fn groups_fold_from_the_last_and_open_again_where_there_is_room() {
+    use Place::{Folded, Full, Overflow};
+    assert_eq!(fit_strip(&[100.0, 100.0], &[50.0, 50.0], 200.0), [Full, Full]);
+    assert_eq!(fit_strip(&[100.0, 100.0], &[50.0, 50.0], 160.0), [Full, Folded]);
+    assert_eq!(fit_strip(&[100.0, 30.0], &[50.0, 50.0], 90.0), [Folded, Full], "a button wider than its group doesn't help");
+    // Folding the big first group leaves room for the small last one.
+    assert_eq!(fit_strip(&[300.0, 80.0], &[50.0, 50.0], 200.0), [Folded, Full]);
+    assert_eq!(fit_strip(&[100.0, 100.0, 100.0], &[50.0, 50.0, 50.0], 120.0), [Folded, Folded, Overflow]);
+    assert_eq!(fit_strip(&[100.0, 100.0], &[], 120.0), [Full, Overflow], "groups without a name don't fold");
+    assert_eq!(fit_strip(&[0.0, 100.0], &[50.0, 50.0], 110.0), [Full, Full], "0 = not measured yet");
+    assert_eq!(fit_strip(&[f32::NAN, 100.0], &[f32::INFINITY, f32::NAN], 50.0), [Full, Overflow]);
 }
 
 /// Search, Comments and Share stay in the top row; tabs switch, and the » holds the rest.
