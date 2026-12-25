@@ -313,7 +313,7 @@ fn size_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, x: dec
     let mut fields = |ui: &mut Ui, label: &str, id: &str, v: f64, key: &str, cmd: &str, angle: bool| {
         let (unit, suffix) = if angle { (1.0, "°") } else { (len.points_per_unit(), len.suffix()) };
         ui.horizontal(|ui| {
-            ui.label_cell(90.0, tl(ui, label));
+            ui.label_cell(FIELD_W, tl(ui, label));
             if let Some(nv) = widgets::spinner(ui, id, label, v / unit, 0.1, suffix, 70.0) {
                 let mut p = json!({key: nv * unit});
                 if cmd == "shape.resize" && locked {
@@ -330,7 +330,7 @@ fn size_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, x: dec
     for (label, id, cur, base, key) in [("Scale Height", "fsh", x.h, base_h, "h"), ("Scale Width", "fsw", x.w, base_w, "w")] {
         ui.add_enabled_ui(single, |ui| {
             ui.horizontal(|ui| {
-                ui.label_cell(90.0, tl(ui, label));
+                ui.label_cell(FIELD_W, tl(ui, label));
                 let pct = if base > 0.0 { cur / base * 100.0 } else { 100.0 };
                 if let Some(nv) = widgets::spinner(ui, id, label, pct, 1.0, "%", 70.0)
                     && nv > 0.0
@@ -352,7 +352,7 @@ fn size_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, x: dec
     ui.add_enabled_ui(single, |ui| {
         ui.horizontal(|ui| {
             let from = tl(ui, "From").into_owned();
-            ui.label_cell(90.0, from.as_str());
+            ui.label_cell(FIELD_W, from.as_str());
             let (corner, middle) = (tl(ui, "Top Left Corner").into_owned(), tl_in(ui, "origin", "center", "Center"));
             let combo = craft_ui::ComboBox::from_id_salt("fmt-origin").selected_text(if center { middle.as_str() } else { corner.as_str() }).show_ui(
                 ui,
@@ -373,7 +373,7 @@ fn size_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, x: dec
     let (px, py) = (x.x + dx, x.y + dy);
     let mut pos = |ui: &mut Ui, label: &str, id: &str, v: f64, off: f64, key: &str| {
         ui.horizontal(|ui| {
-            ui.label_cell(90.0, tl(ui, label));
+            ui.label_cell(FIELD_W, tl(ui, label));
             if let Some(nv) = widgets::spinner(ui, id, label, v / len.points_per_unit(), 0.1, len.suffix(), 70.0) {
                 run(app, "shape.move", json!({key: nv * len.points_per_unit() - off}));
             }
@@ -646,7 +646,7 @@ fn line_rows(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, now: 
 /// `shape.line` with `{key: value}`.
 fn line_choice(app: &mut SlideApp, ui: &mut Ui, label: &str, key: &str, current: &str, items: &[(&str, &str)]) {
     ui.horizontal(|ui| {
-        let field = ui.label_cell(90.0, tl(ui, label));
+        let field = ui.label_cell(FIELD_W, tl(ui, label));
         let shown = items.iter().find(|(_, v)| *v == current).map_or(current, |(l, _)| *l);
         let names: Vec<_> = items.iter().map(|(l, _)| tl(ui, l)).collect();
         let combo = craft_ui::ComboBox::from_id_salt(("fmt-line", key)).selected_text(tl(ui, shown)).width(120.0).show_ui(ui, |ui| {
@@ -720,7 +720,7 @@ fn fx_slider(
     scale: f64,
 ) {
     ui.horizontal(|ui| {
-        let label = ui.label_cell(90.0, tl(ui, label));
+        let label = ui.label_cell(FIELD_W, tl(ui, label));
         // Hold the value while dragging; otherwise follow the shape.
         let sid = ui.scope_id().with(id);
         let mut v: f64 = ui.data_mut(|d| d.get_temp(sid)).unwrap_or(value);
@@ -765,7 +765,7 @@ fn pick_fill_picture(app: &mut SlideApp) {
 /// when it changes.
 fn pic_drag(app: &mut SlideApp, ui: &mut Ui, label: &str, value: f64, suffix: &str, key: &str, scale: f64) {
     ui.horizontal(|ui| {
-        let field = ui.label_cell(90.0, tl(ui, label));
+        let field = ui.label_cell(FIELD_W, tl(ui, label));
         let mut v = value;
         let r = ui.add(crate::i18n::units::drag(ui, egui::DragValue::new(&mut v).suffix(suffix).max_decimals(1))).labelled_by(field.id);
         if r.drag_stopped() || r.lost_focus() || (r.changed() && !r.dragged()) {
@@ -807,7 +807,7 @@ fn picture_fill_options(app: &mut SlideApp, ui: &mut Ui, id: u32, pf: &deckcraft
             let mirrors = [("none", "None"), ("x", "Horizontal"), ("y", "Vertical"), ("xy", "Both")];
             for (label, key, opts, cur) in [("Alignment", "align", &aligns[..], align), ("Mirror type", "mirror", &mirrors[..], flip)] {
                 ui.horizontal(|ui| {
-                    let field = ui.label_cell(90.0, tl(ui, label));
+                    let field = ui.label_cell(FIELD_W, tl(ui, label));
                     let shown = opts.iter().find(|(k, _)| k == cur).map_or(opts[0].1, |(_, l)| *l);
                     let names: Vec<_> = opts.iter().map(|(_, l)| tl(ui, l)).collect();
                     let combo = craft_ui::ComboBox::from_id_salt(("picfill", id, key)).selected_text(tl(ui, shown)).show_ui(ui, |ui| {
@@ -824,7 +824,7 @@ fn picture_fill_options(app: &mut SlideApp, ui: &mut Ui, id: u32, pf: &deckcraft
         PictureMode::Stretch { fill_rect } => {
             for (i, label) in ["Offset left", "Offset top", "Offset right", "Offset bottom"].into_iter().enumerate() {
                 ui.horizontal(|ui| {
-                    let field = ui.label_cell(90.0, tl(ui, label));
+                    let field = ui.label_cell(FIELD_W, tl(ui, label));
                     let mut v = fill_rect[i] * 100.0;
                     let r = ui.add(crate::i18n::units::drag(ui, egui::DragValue::new(&mut v).suffix("%").max_decimals(0))).labelled_by(field.id);
                     if r.drag_stopped() || r.lost_focus() || (r.changed() && !r.dragged()) {
@@ -861,7 +861,7 @@ fn preset_label(name: &str) -> String {
 /// A drop-down of `options`; picking one runs `shape.effects` with `{threeD: {key: option}}`.
 fn three_d_combo(app: &mut SlideApp, ui: &mut Ui, id: u32, label: &str, key: &str, cur: &str, options: &[&str]) {
     ui.horizontal(|ui| {
-        let field = ui.label_cell(90.0, tl(ui, label));
+        let field = ui.label_cell(FIELD_W, tl(ui, label));
         // NexusOffice: a preset is translated by its file-format name ("clear" the material is not
         // "Clear" the button); one the catalogue lacks shows upstream's label.
         let name = |o: &str| match tl(ui, o) {
@@ -869,7 +869,7 @@ fn three_d_combo(app: &mut SlideApp, ui: &mut Ui, id: u32, label: &str, key: &st
             t => t.into_owned(),
         };
         let names: Vec<String> = options.iter().map(|o| name(o)).collect();
-        let combo = craft_ui::ComboBox::from_id_salt(("3d", id, key)).selected_text(name(cur)).width(170.0).show_ui(ui, |ui| {
+        let combo = craft_ui::ComboBox::from_id_salt(("3d", id, key)).selected_text(name(cur)).width(150.0).show_ui(ui, |ui| {
             for (o, name) in options.iter().zip(names) {
                 if ui.selectable_label(*o == cur, name).clicked() {
                     run(app, "shape.effects", json!({"threeD": {key: o}}));
@@ -886,7 +886,7 @@ fn three_d_drag(app: &mut SlideApp, ui: &mut Ui, label: &str, value: f64, suffix
         // An indented label ("   Width" under a bevel) keeps its indent in every language.
         let name = label.trim_start();
         let pad = label.get(..label.len().saturating_sub(name.len())).unwrap_or_default();
-        let field = ui.label_cell(90.0, format!("{pad}{}", tl(ui, name)));
+        let field = ui.label_cell(FIELD_W, format!("{pad}{}", tl(ui, name)));
         let mut v = value;
         let r = ui.add(crate::i18n::units::drag(ui, egui::DragValue::new(&mut v).suffix(suffix).max_decimals(1))).labelled_by(field.id);
         if r.drag_stopped() || r.lost_focus() || (r.changed() && !r.dragged()) {

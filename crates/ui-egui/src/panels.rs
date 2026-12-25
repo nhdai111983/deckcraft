@@ -92,7 +92,7 @@ fn scheme(app: &SlideApp) -> deckcraft_color::ColorScheme {
 }
 
 /// The width of the label column of the Format pane's rows.
-const FIELD_W: f32 = 90.0;
+const FIELD_W: f32 = 112.0;
 
 /// A row with a color menu. `now` is the color in use, shown in the chip before the button.
 fn color_button(
