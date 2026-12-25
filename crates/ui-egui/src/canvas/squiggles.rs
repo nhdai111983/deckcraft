@@ -209,6 +209,8 @@ pub struct MenuWord {
 
 /// Proofing languages offered by Review › Language: (name, tag).
 pub const LANGS: &[(&str, &str)] = &[
+    // NexusOffice: Vietnamese first, the language of decks started in the Vietnamese interface.
+    ("Tiếng Việt", "vi-VN"),
     ("English (United States)", "en-US"),
     ("English (United Kingdom)", "en-GB"),
     ("English (Australia)", "en-AU"),
@@ -239,8 +241,6 @@ pub const LANGS: &[(&str, &str)] = &[
     ("日本語", "ja-JP"),
     ("中文(中国)", "zh-CN"),
     ("한국어", "ko-KR"),
-    // NexusOffice: Vietnamese, the language of decks started in the Vietnamese interface.
-    ("Tiếng Việt", "vi-VN"),
     ("العربية", "ar-SA"),
     ("עברית", "he-IL"),
 ];

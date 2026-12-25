@@ -11,7 +11,8 @@ pub(super) fn view(app: &mut SlideApp, ui: &mut Ui) {
             (Icon::ViewNotesPage, "Notes\nPage", "view.notesPage", Some(ViewMode::NotesPage)),
             (Icon::ViewReading, "Reading\nView", "view.reading", None),
         ] {
-            let sel = mode.is_some_and(|m| app.ui.view == m);
+            let on_slides = app.session.active().is_none_or(|d| d.selection.target == Target::Slides);
+            let sel = on_slides && mode.is_some_and(|m| app.ui.view == m);
             if big_toggle(ui, icon, label, true, sel).clicked() {
                 let _ = app.run(id, json!({}));
             }

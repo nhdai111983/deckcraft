@@ -277,7 +277,8 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
         Some((Target::Master { master }, d)) => master_tex(ui.ctx(), &d.doc, master, None, px, visible, typing_into),
         Some((Target::Layout { master, layout }, d)) => master_tex(ui.ctx(), &d.doc, master, Some(layout), px, visible, typing_into),
         Some((t @ (Target::Handout | Target::NotesMaster), d)) => {
-            deckcraft_engine::master_page(&d.doc, t).and_then(|p| master_tex(ui.ctx(), &p, 0, None, px, visible, typing_into))
+            // A page made for this frame: nothing to keep its picture by.
+            deckcraft_engine::master_page(&d.doc, t).and_then(|p| master_tex(ui.ctx(), &std::sync::Arc::new(p), 0, None, px, visible, typing_into))
         }
         None => None,
     };
@@ -374,7 +375,7 @@ fn screen_rect(xf: Xf, x: &Xfrm) -> Rect {
 
 fn master_tex(
     ctx: &egui::Context,
-    doc: &deckcraft_model::Presentation,
+    doc: &std::sync::Arc<deckcraft_model::Presentation>,
     master: usize,
     layout: Option<usize>,
     px: (u32, u32),
@@ -387,13 +388,20 @@ fn master_tex(
         visible,
         crate::textures::max_side(ctx),
     );
-    let img = deckcraft_render::render_layout(
-        doc,
-        master,
-        layout,
-        &deckcraft_render::RenderOpts { scale, edit: true, editing_text, offset: region.offset(), size: Some(region.size()), ..Default::default() },
-    );
-    Some((crate::textures::upload_editor(ctx, "master-canvas", crate::textures::to_color_image(&img, false)), region))
+    let lang = crate::i18n::current(ctx);
+    let tex = crate::textures::kept(ctx, "master-canvas", doc, (master, layout, px, region, editing_text, lang.code()), || {
+        let opts = deckcraft_render::RenderOpts {
+            scale,
+            edit: true,
+            editing_text,
+            offset: region.offset(),
+            size: Some(region.size()),
+            prompt: crate::i18n::layout_prompt_fn(lang),
+            ..Default::default()
+        };
+        crate::textures::to_color_image(&deckcraft_render::render_layout(doc, master, layout, &opts), false)
+    });
+    Some((tex, region))
 }
 
 pub(super) mod preview;

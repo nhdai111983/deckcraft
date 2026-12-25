@@ -103,7 +103,15 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
                     if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "After:")).changed() {
                         run(app, "transition.timing", json!({"after": if on { json!(after.unwrap_or(0)) } else { Value::Null }}));
                     }
-                    if let Some(v) = widgets::spinner(ui, "tafter", "After", after.unwrap_or(0) as f64 / 1000.0, 1.0, "", 46.0) {
+                    if let Some(v) = widgets::spinner(
+                        ui,
+                        "tafter",
+                        crate::i18n::tr(ui.ctx(), "After:").trim_end_matches(':'),
+                        after.unwrap_or(0) as f64 / 1000.0,
+                        1.0,
+                        "",
+                        46.0,
+                    ) {
                         run(app, "transition.timing", json!({"after": (v.max(0.0) * 1000.0).round() as u64}));
                     }
                 });

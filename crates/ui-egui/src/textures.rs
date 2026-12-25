@@ -249,6 +249,29 @@ pub fn replace_editor(ctx: &egui::Context, tex: &mut TextureHandle, img: ColorIm
     tex.set(shrink_to(img, max_side(ctx)), editor_texture_options());
 }
 
+/// NexusOffice: the picture `draw` makes, kept under `name` while the deck and `key` stay the same.
+/// The master view drew every layout again in every frame.
+pub fn kept<K: PartialEq + Clone + Send + Sync + 'static>(
+    ctx: &egui::Context,
+    name: impl Into<String>,
+    doc: &Arc<Presentation>,
+    key: K,
+    draw: impl FnOnce() -> ColorImage,
+) -> TextureHandle {
+    let name = name.into();
+    let id = egui::Id::unique(("kept picture", name.as_str()));
+    // Holding the deck gives an edited one another address.
+    if let Some((of, with, tex)) = ctx.data(|d| d.get_temp::<(Arc<Presentation>, K, TextureHandle)>(id))
+        && Arc::ptr_eq(&of, doc)
+        && with == key
+    {
+        return tex;
+    }
+    let tex = upload_editor(ctx, name, draw());
+    ctx.data_mut(|d| d.insert_temp(id, (doc.clone(), key, tex.clone())));
+    tex
+}
+
 fn master_of(p: &Presentation, slide: &Slide) -> Option<Arc<Master>> {
     p.masters.iter().find(|m| m.layout(slide.layout).is_some()).cloned()
 }

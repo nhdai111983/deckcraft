@@ -110,8 +110,12 @@ fn every_listed_save_type_exports() {
 }
 
 fn title_text(app: &SlideApp) -> String {
+    shape_text(app, 0)
+}
+
+fn shape_text(app: &SlideApp, i: usize) -> String {
     let d = app.session.active().unwrap();
-    let sh = &d.doc.slides[0].shapes[0];
+    let sh = &d.doc.slides[0].shapes[i];
     sh.text.as_ref().map(|t| t.paragraphs.iter().map(|p| p.text()).collect::<Vec<_>>().join("\n")).unwrap_or_default()
 }
 
@@ -527,18 +531,18 @@ fn typing_goes_on_after_tab_in_a_text_box() {
         },
     );
     harness.run_steps(2);
-    let title = harness.state().session.active().unwrap().doc.slides[0].shapes[0].id.0;
-    harness.state_mut().session.execute("text.edit", &json!({"id": title})).unwrap();
+    let body = harness.state().session.active().unwrap().doc.slides[0].shapes[1].id.0;
+    harness.state_mut().session.execute("text.edit", &json!({"id": body})).unwrap();
     harness.event(egui::Event::Text("ab".into()));
     harness.run_steps(2);
     harness.key_press(egui::Key::Tab);
     harness.run_steps(2);
     harness.event(egui::Event::Text("c".into()));
     harness.run_steps(2);
-    assert_eq!(title_text(harness.state()), "ab\tc");
+    assert_eq!(shape_text(harness.state(), 1), "ab\tc");
     harness.key_press(egui::Key::Backspace);
     harness.run_steps(2);
-    assert_eq!(title_text(harness.state()), "ab\t");
+    assert_eq!(shape_text(harness.state(), 1), "ab\t");
     assert!(harness.state().session.active().unwrap().selection.text.is_some(), "still editing");
     // Tab at the start of a paragraph indents it, and typing goes on there too (#93).
     harness.key_press(egui::Key::Enter);
@@ -547,9 +551,9 @@ fn typing_goes_on_after_tab_in_a_text_box() {
     harness.run_steps(2);
     harness.event(egui::Event::Text("d".into()));
     harness.run_steps(2);
-    assert_eq!(title_text(harness.state()), "ab\t\nd");
+    assert_eq!(shape_text(harness.state(), 1), "ab\t\nd");
     let level =
-        |h: &egui_kittest::Harness<SlideApp>| h.state().session.active().unwrap().doc.slides[0].shapes[0].text.as_ref().unwrap().paragraphs[1].level;
+        |h: &egui_kittest::Harness<SlideApp>| h.state().session.active().unwrap().doc.slides[0].shapes[1].text.as_ref().unwrap().paragraphs[1].level;
     assert_eq!(level(&harness), 1);
 }
 
@@ -566,8 +570,8 @@ fn tab_in_an_edited_list_keeps_the_keyboard() {
         SlideApp::new(Session::with_new(), Services::default()),
     );
     harness.run_steps(2);
-    let title = harness.state().session.active().unwrap().doc.slides[0].shapes[0].id.0;
-    harness.state_mut().session.execute("text.edit", &json!({"id": title})).unwrap();
+    let body = harness.state().session.active().unwrap().doc.slides[0].shapes[1].id.0;
+    harness.state_mut().session.execute("text.edit", &json!({"id": body})).unwrap();
     harness.event(egui::Event::Text("one".into()));
     harness.run_steps(2);
     harness.key_press(egui::Key::Enter);
@@ -580,8 +584,8 @@ fn tab_in_an_edited_list_keeps_the_keyboard() {
     harness.run_steps(2);
     harness.event(egui::Event::Text("two".into()));
     harness.run_steps(2);
-    assert_eq!(title_text(harness.state()), "one\nsub\ntwo", "typing after Tab must reach the text");
-    let body = harness.state().session.active().unwrap().doc.slides[0].shapes[0].text.clone().unwrap();
+    assert_eq!(shape_text(harness.state(), 1), "one\nsub\ntwo", "typing after Tab must reach the text");
+    let body = harness.state().session.active().unwrap().doc.slides[0].shapes[1].text.clone().unwrap();
     let levels: Vec<u8> = body.paragraphs.iter().map(|p| p.level).collect();
     assert_eq!(levels, vec![0, 1, 1], "Tab indents one level; Enter keeps the level");
 }
@@ -761,9 +765,9 @@ fn preferences_cancel_restores_the_settings_done_keeps_them() {
     assert_ne!(s.session.prefs.snap_to_grid, before.snap_to_grid, "Done keeps snap to grid");
 }
 
-/// About dialog: Close and Cancel each close the dialog.
+/// About dialog: Escape and its one button, Close, each close the dialog.
 #[test]
-fn about_dialog_close_and_cancel_close_it() {
+fn about_dialog_close_and_escape_close_it() {
     use egui_kittest::kittest::Queryable;
     let mut harness = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
         |ui, app: &mut SlideApp| {
@@ -776,13 +780,10 @@ fn about_dialog_close_and_cancel_close_it() {
     harness.state_mut().run("app.about", json!({})).unwrap();
     harness.run_steps(2);
     assert!(harness.state().dialog.is_some());
-    harness
-        .query_all_by_role_and_label(egui::accesskit::Role::Button, "Cancel")
-        .next()
-        .unwrap_or_else(|| panic!("no Cancel button in About dialog"))
-        .click_accesskit();
+    assert!(harness.query_by_role_and_label(egui::accesskit::Role::Button, "Cancel").is_none(), "nothing to cancel");
+    harness.key_press(egui::Key::Escape);
     harness.run_steps(2);
-    assert!(harness.state().dialog.is_none(), "Cancel closes About dialog");
+    assert!(harness.state().dialog.is_none(), "Escape closes About dialog");
 
     harness.state_mut().run("app.about", json!({})).unwrap();
     harness.run_steps(2);

@@ -133,6 +133,9 @@ fn palette_items_in(session: &deckcraft_engine::Session, q: &str, language: crat
         .map(|c| (c.id.to_string(), c.label.to_string(), deckcraft_engine::keys::shown_shortcut(c.id, c.shortcut, cfg!(target_os = "macos"))))
         .chain(crate::UI_COMMANDS.iter().filter(|c| !deckcraft_engine::cmd::needs_arguments(c.3)).map(|c| (c.0.to_string(), c.1.to_string(), c.2)))
         .filter(|(id, label, _)| rank(id, label).is_some())
+        // NexusOffice: what has no name in the interface's language only answers programs
+        // (List Commands, Inspect Slide).
+        .filter(|(_, label, _)| language == crate::i18n::Language::En || language.lookup(label).is_some())
         .collect();
     if !q.trim().is_empty() {
         items.sort_by_cached_key(|(id, label, _)| rank(id, label));

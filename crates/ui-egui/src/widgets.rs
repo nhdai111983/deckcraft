@@ -627,7 +627,7 @@ pub fn color_grid(ui: &mut Ui, scheme: &ColorScheme, none_label: Option<&str>) -
     let mut hex: String = ui.data_mut(|d| d.get_temp::<String>(id).unwrap_or_default());
     ui.horizontal(|ui| {
         ui.label(crate::i18n::tl(ui, "More Colors… #"));
-        let r = ui.framed(|ui| ui.add(egui::TextEdit::singleline(&mut hex).desired_width(70.0).hint_text("RRGGBB")));
+        let r = ui.framed(|ui| ui.add(egui::TextEdit::singleline(&mut hex).desired_width(70.0).align(egui::Align2::LEFT_CENTER).hint_text("RRGGBB")));
         if r.lost_focus()
             && ui.input(|i| i.key_pressed(egui::Key::Enter))
             && let Some(c) = Rgba::from_hex(&hex)

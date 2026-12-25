@@ -5,6 +5,53 @@ use super::{
 
 // ---------- Animations ----------
 
+/// NexusOffice: the effects as pictures, by kind, under `button`: More Effects changes the selected
+/// object's effect, Add Animation (`add`) gives it one more. Add Animation listed every effect as a
+/// line of text ("Xuất hiện — Xuất hiện"); More Effects grew over the title bar.
+fn effects_popup(app: &mut SlideApp, button: &egui::Response, add: bool) {
+    // All the kinds together are taller than most screens, so cap the height and scroll (#1370).
+    // The menu opens under the title bar and the ribbon; keep that chrome out of the cap.
+    let max_h = (button.ctx.viewport_rect().height() - 160.0).max(120.0);
+    // Six tiles to a row, and the scroll bar.
+    let menu_w = 6.0 * MENU_TILE.x + 5.0 * button.ctx.global_style().spacing.item_spacing.x + 14.0;
+    egui::Popup::menu(button).width(menu_w).show(|ui| {
+        // A popup starts 400 points high, which cut the list in half on a tall window.
+        ui.set_max_height(max_h);
+        egui::ScrollArea::vertical().id_salt(("effects", add)).max_height(max_h).show(ui, |ui| {
+            for (cls, label, one) in [
+                (AnimClass::Entrance, "Entrance", "Entrance"),
+                (AnimClass::Emphasis, "Emphasis", "Emphasis"),
+                (AnimClass::Exit, "Exit", "Exit"),
+                (AnimClass::Path, "Motion Paths", "Motion"),
+            ] {
+                ui.label(egui::RichText::new(crate::i18n::tr(ui.ctx(), label)).font(theme::bold(12.0)));
+                ui.horizontal_wrapped(|ui| {
+                    for a in deckcraft_model::anim::ANIMATIONS.iter().filter(|a| a.2 == cls) {
+                        let (r, resp) = ui.allocate_exact_size(MENU_TILE, Sense::click());
+                        if resp.hovered() {
+                            ui.painter().rect_filled(r, CornerRadius::same(4), Tokens::get(ui.ctx()).hover);
+                        }
+                        paint_anim_tile(ui.painter(), r.shrink(2.0), a.1, a.2, true);
+                        // A name cut short in its tile is whole in the tooltip and to a screen reader.
+                        let name = crate::i18n::tr(ui.ctx(), a.1).into_owned();
+                        let spoken = if add { format!("{name} — {}", crate::i18n::tr(ui.ctx(), one)) } else { name.clone() };
+                        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, spoken.as_str()));
+                        if resp.on_hover_text(name.as_str()).clicked() {
+                            match (a.0 == "customPath", add) {
+                                (true, true) => draw_path(app, ui, deckcraft_engine::tools::MOTION_PATH),
+                                (true, false) => draw_path(app, ui, deckcraft_engine::tools::MOTION_PATH_REPLACE),
+                                (false, true) => run(app, "animation.add", json!({"effect": a.0, "class": a.2.xml()})),
+                                (false, false) => run(app, "animation.set", json!({"effect": a.0, "class": a.2.xml()})),
+                            }
+                            ui.close();
+                        }
+                    }
+                });
+            }
+        });
+    });
+}
+
 /// Render animation preview, gallery, add/effect options, trigger, timing, and playback controls.
 pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
     let has_sel = app.session.active().is_some_and(|d| !d.selection.shapes.is_empty());
@@ -53,35 +100,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
         // The arrow has no words on it: its name is for screen readers.
         let more_name = crate::i18n::tr(ui.ctx(), "More Effects").into_owned();
         more.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, has_sel, more_name.as_str()));
-        // Six tiles to a row.
-        let menu_w = 6.0 * MENU_TILE.x + 5.0 * ui.spacing().item_spacing.x;
-        egui::Popup::menu(&more).width(menu_w).show(|ui| {
-            for (cls, label) in
-                [(AnimClass::Entrance, "Entrance"), (AnimClass::Emphasis, "Emphasis"), (AnimClass::Exit, "Exit"), (AnimClass::Path, "Motion Paths")]
-            {
-                ui.label(egui::RichText::new(crate::i18n::tr(ui.ctx(), label)).font(theme::bold(12.0)));
-                ui.horizontal_wrapped(|ui| {
-                    for a in deckcraft_model::anim::ANIMATIONS.iter().filter(|a| a.2 == cls) {
-                        let (r, resp) = ui.allocate_exact_size(MENU_TILE, Sense::click());
-                        if resp.hovered() {
-                            ui.painter().rect_filled(r, CornerRadius::same(4), Tokens::get(ui.ctx()).hover);
-                        }
-                        paint_anim_tile(ui.painter(), r.shrink(2.0), a.1, a.2, true);
-                        // A name cut short in its tile is whole in the tooltip and to a screen reader.
-                        let name = crate::i18n::tr(ui.ctx(), a.1).into_owned();
-                        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
-                        if resp.on_hover_text(name.as_str()).clicked() {
-                            if a.0 == "customPath" {
-                                draw_path(app, ui, deckcraft_engine::tools::MOTION_PATH_REPLACE);
-                            } else {
-                                run(app, "animation.set", json!({"effect": a.0, "class": a.2.xml()}));
-                            }
-                            ui.close();
-                        }
-                    }
-                });
-            }
-        });
+        effects_popup(app, &more, false);
         let effect_rows = cur.as_ref().map(|c| animation_effect_rows(&c.effect, c.class, Some(c.option.as_str()))).unwrap_or_default();
         let effect = cur.as_ref().map(|c| c.effect.as_str()).unwrap_or_default();
         let build = cur.as_ref().map(|c| text_build_id(c.text_build));
@@ -106,37 +125,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
     });
     group(ui, |ui| {
         let r = big_button(ui, Icon::AddAnimation, "Add\nAnimation", has_sel);
-        // Every effect in one column is taller than a 1440p screen, so cap the height and scroll (#1370).
-        // The menu opens under the title bar and the ribbon; keep that chrome out of the cap.
-        let max_h = (r.ctx.viewport_rect().height() - 160.0).max(120.0);
-        egui::Popup::menu(&r).width(260.0).show(|ui| {
-            egui::ScrollArea::vertical().id_salt("add_animation").max_height(max_h).show(ui, |ui| {
-                for a in deckcraft_model::anim::ANIMATIONS.iter().filter(|a| a.2 != AnimClass::Media) {
-                    if ui
-                        .button(format!(
-                            "{} — {}",
-                            crate::i18n::tr(ui.ctx(), a.1),
-                            crate::i18n::tr(
-                                ui.ctx(),
-                                match a.2 {
-                                    AnimClass::Entrance => "Entrance",
-                                    AnimClass::Emphasis => "Emphasis",
-                                    AnimClass::Exit => "Exit",
-                                    _ => "Motion",
-                                }
-                            )
-                        ))
-                        .clicked()
-                    {
-                        if a.0 == "customPath" {
-                            draw_path(app, ui, deckcraft_engine::tools::MOTION_PATH);
-                        } else {
-                            run(app, "animation.add", json!({"effect": a.0, "class": a.2.xml()}));
-                        }
-                    }
-                }
-            });
-        });
+        effects_popup(app, &r, true);
         big(app, ui, Icon::AnimationPane, "Animation\nPane", "view.pane", json!({"pane": "animation"}));
         let r = big_button(ui, Icon::Trigger, "Trigger", cur.is_some());
         egui::Popup::menu(&r).show(|ui| {

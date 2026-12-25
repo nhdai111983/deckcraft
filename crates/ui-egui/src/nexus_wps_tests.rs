@@ -2157,7 +2157,7 @@ fn transition_timing_is_two_rows_of_two() {
     let sound = h.get_by_role(egui::accesskit::Role::ComboBox).rect();
     let at = |name: &str| h.get_by_label(name).rect();
     let (duration, seconds) = (at("Thời lượng:"), at("Duration value"));
-    let (click, after, wait) = (at("Khi bấm chuột"), at("Sau:"), at("After value"));
+    let (click, after, wait) = (at("Khi bấm chuột"), at("Sau:"), at("Sau value"));
     let level = |a: Rect, b: Rect| (a.center().y - b.center().y).abs() < 3.0;
     assert!(level(sound, duration) && level(sound, seconds), "{sound:?} {duration:?} {seconds:?}");
     assert!(level(click, after) && level(after, wait), "{click:?} {after:?} {wait:?}");

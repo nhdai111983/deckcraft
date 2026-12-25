@@ -100,7 +100,21 @@ pub(super) fn numbering(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
+/// Whether all that is selected, or the text being edited, is a slide's title.
+fn only_titles(st: &crate::DocState) -> bool {
+    let title = |id| st.shape(id).and_then(|sh| sh.ph_type()).is_some_and(deckcraft_model::PhType::is_title);
+    match &st.selection.text {
+        Some(t) => !t.notes && title(t.shape),
+        None => !st.selection.shapes.is_empty() && st.selection.shapes.iter().all(|id| title(*id)),
+    }
+}
+
 pub(super) fn level(s: &mut Session, d: i32) -> Result<Value> {
+    // NexusOffice: a title has one level. A second one took the font size of nothing in
+    // particular, and the title shrank to a line of small print.
+    if d > 0 && only_titles(s.doc()?) {
+        return crate::cmd::ok();
+    }
     format_para(s, &move |p| {
         let l = (p.level as i32 + d).clamp(0, 8) as u8;
         // Explicit indents shift with the level.
@@ -419,4 +433,24 @@ pub(super) fn margins(s: &mut Session, p: &Value) -> Result<Value> {
             bp.inset_b = b.map(|v| v.max(0.0));
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Session;
+    use serde_json::json;
+
+    #[test]
+    fn a_title_stays_at_its_one_level_and_a_list_goes_deeper() {
+        let mut s = Session::with_new();
+        s.execute("slide.new", &json!({"layout": "titleAndContent"})).unwrap();
+        let shapes: Vec<_> = s.doc().unwrap().current_slide().unwrap().shapes.iter().map(|sh| (sh.id, sh.ph_type())).collect();
+        for (id, kind) in shapes {
+            s.execute("text.set", &json!({"id": id.0, "text": "Kế hoạch"})).unwrap();
+            s.execute("edit.select", &json!({"ids": [id.0]})).unwrap();
+            s.execute("format.indent", &json!({})).unwrap();
+            let level = s.doc().unwrap().shape(id).unwrap().text.as_ref().unwrap().paragraphs[0].level;
+            assert_eq!(level == 0, kind.is_some_and(deckcraft_model::PhType::is_title), "{kind:?}");
+        }
+    }
 }

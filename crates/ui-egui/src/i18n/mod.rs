@@ -169,6 +169,11 @@ pub fn prompt_fn(language: Language) -> Option<fn(deckcraft_model::PhType) -> &'
     }
 }
 
+/// [`prompt_fn`] for a layout or a master, which shows no prompt unless one is given.
+pub fn layout_prompt_fn(language: Language) -> Option<fn(deckcraft_model::PhType) -> &'static str> {
+    prompt_fn(language).or(Some(deckcraft_model::PhType::prompt))
+}
+
 /// A reason a presentation didn't open, for the user, in `language`. The engine's message names
 /// the file (`path`), which is taken out before the reason is told apart, so a file called
 /// "password.pptx" or "not a draft.pptx" can't change it.

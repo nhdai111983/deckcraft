@@ -1,5 +1,5 @@
 use super::arrange::arrange_group;
-use super::insert::chart_menu_types;
+use super::insert::{chart_menu_types, chart_name};
 use super::{Icon, SlideApp, Ui, big, big_button, group, json};
 
 pub(super) fn chart_design(app: &mut SlideApp, ui: &mut Ui) {
@@ -11,7 +11,7 @@ pub(super) fn chart_design(app: &mut SlideApp, ui: &mut Ui) {
                     ui.separator();
                     continue;
                 };
-                if ui.button(crate::i18n::tl(ui, k.label())).clicked() {
+                if ui.button(chart_name(ui, k)).clicked() {
                     // Replace the chart's type keeping its data.
                     if let Some(id) = app.session.active().and_then(|d| d.selection.shapes.first().copied()) {
                         let _ = app.run("chart.type", json!({"id": id.0, "type": format!("{k:?}")}));
