@@ -121,10 +121,13 @@ fn the_strips_effect_names_stay_whole_in_their_tiles() {
 #[test]
 fn the_menus_effect_names_stay_in_their_tiles() {
     let mut h = harness();
+    // Tall enough for every kind: on a shorter window the menu scrolls (#1370).
+    h.set_size(egui::vec2(1600.0, 1500.0));
+    h.run_steps(2);
     h.get_by_label(vi("More Effects").as_str()).click();
     h.run_steps(4);
     let names: Vec<String> = deckcraft_model::anim::ANIMATIONS.iter().map(|a| vi(a.1)).collect();
-    let below = Rect::from_min_max(egui::pos2(0.0, crate::nexus_wps::BAR_H + crate::nexus_wps::STRIP_H), egui::pos2(1600.0, 900.0));
+    let below = Rect::from_min_max(egui::pos2(0.0, crate::nexus_wps::BAR_H + crate::nexus_wps::STRIP_H), egui::pos2(1600.0, 1500.0));
     let tiles = tiles(&h, &names, below);
     assert!(tiles.len() > 30, "the menu shows {} effects", tiles.len());
     assert_apart(&tiles);

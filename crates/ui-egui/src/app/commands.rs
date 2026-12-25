@@ -102,7 +102,14 @@ impl SlideApp {
 
     fn run_ui(&mut self, id: &str, p: &Value) -> Result<Value, String> {
         match id {
-            "view.normal" => self.ui.view = ViewMode::Normal,
+            "view.normal" => {
+                self.ui.view = ViewMode::Normal;
+                // NexusOffice: Normal in a master view goes back to the slides. The button looked
+                // pressed there and did nothing.
+                if self.session.active().is_some_and(|d| d.selection.target != crate::Target::Slides) {
+                    self.session.execute("view.closeMaster", &json!({})).map_err(|e| e.to_string())?;
+                }
+            }
             "view.outline" => self.ui.view = ViewMode::Outline,
             "view.sorter" => self.ui.view = ViewMode::Sorter,
             "view.notesPage" => self.ui.view = ViewMode::NotesPage,

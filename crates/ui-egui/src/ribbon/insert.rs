@@ -86,7 +86,7 @@ pub(super) fn insert(app: &mut SlideApp, ui: &mut Ui) {
                     ui.separator();
                 }
                 if let Some(k) = k
-                    && ui.button(crate::i18n::tl(ui, k.label())).clicked()
+                    && ui.button(chart_name(ui, k)).clicked()
                 {
                     run(app, "insert.chart", json!({"type": format!("{k:?}")}));
                 }
@@ -294,6 +294,13 @@ fn paint_icon(p: &egui::Painter, r: Rect, icon: &deckcraft_engine::icons::Icon, 
 
 /// The chart types in the Insert Chart and Change Chart Type menus: the main ones, a separator
 /// (`None`), then the Office 2016 types not already listed.
+/// NexusOffice: a chart type's name as the menus show it. "Line" alone is also a shape's outline,
+/// "Đường viền" in Vietnamese; the chart is "Đường".
+pub(super) fn chart_name(ui: &Ui, kind: deckcraft_model::chart::ChartType) -> std::borrow::Cow<'static, str> {
+    let label = kind.label();
+    crate::i18n::current(ui.ctx()).lookup(&format!("Chart|{label}")).map_or_else(|| crate::i18n::tl(ui, label), std::borrow::Cow::Borrowed)
+}
+
 pub(super) fn chart_menu_types() -> Vec<Option<deckcraft_model::chart::ChartType>> {
     use deckcraft_model::chart::ChartType;
     let mut v: Vec<Option<ChartType>> = ChartType::MAIN.iter().copied().map(Some).collect();

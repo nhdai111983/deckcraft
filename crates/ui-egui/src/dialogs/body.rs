@@ -164,7 +164,7 @@ fn dlg_header_footer(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let fmt_now = if hf.date_format.is_empty() { "datetime1".to_string() } else { hf.date_format.clone() };
     // Not `d.get`: that stores the default as if the user had picked it.
     let fmt = d.fields.get("dateFormat").cloned().unwrap_or_else(|| fmt_now.clone());
-    let rows = date_rows("en-US");
+    let rows = date_rows(super::date_time::date_default_lang(lang_of(d)));
     let label = rows.iter().find(|(k, _)| *k == fmt).map(|(_, s)| s.clone()).unwrap_or_else(|| fmt.clone());
     ui.add_enabled_ui(date && automatic, |ui| {
         // NexusOffice: the label in the interface's language, naming the list.
@@ -200,6 +200,7 @@ fn dlg_header_footer(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         if d.fields.contains_key("dateFormat") {
             params.insert("dateFormat".into(), json!(d.get("dateFormat", &fmt_now)));
         }
+        params.insert("language".into(), json!(super::date_time::date_default_lang(lang_of(d))));
         params.insert("slideNumber".into(), json!(num_on));
         params.insert("footer".into(), json!(foot));
         params.insert("footerText".into(), json!(ft));

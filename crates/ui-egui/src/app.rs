@@ -367,8 +367,17 @@ impl SlideApp {
         let key = self.docs_key();
         match &mut self.backstage {
             Some(b) => b.go(page),
-            None => self.backstage = Some(backstage::Backstage::new(page, key)),
+            None => self.backstage = Some(self.new_backstage(page, key)),
         }
+    }
+
+    /// NexusOffice: a new File view; it prints on A4 in the Vietnamese interface, the paper there.
+    fn new_backstage(&self, page: backstage::Page, key: (usize, Option<u64>)) -> backstage::Backstage {
+        let mut view = backstage::Backstage::new(page, key);
+        if self.ui.language == crate::i18n::Language::Vi {
+            view.print_paper = "a4";
+        }
+        view
     }
 
     /// Back to the presentation (no effect on the start screen, where nothing is open).
@@ -387,7 +396,7 @@ impl SlideApp {
         if has_doc && stale {
             self.backstage = None;
         } else if !has_doc && (stale || self.backstage.is_none()) {
-            self.backstage = Some(backstage::Backstage::new(backstage::Page::Home, key));
+            self.backstage = Some(self.new_backstage(backstage::Page::Home, key));
         }
     }
 

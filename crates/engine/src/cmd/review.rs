@@ -382,6 +382,10 @@ fn spelling(s: &mut Session, p: &Value) -> Result<Value> {
     let mut out = vec![];
     // Each misspelt word of `para`, reported with `at` (where the paragraph is) merged in.
     let mut check = |para: &deckcraft_model::Paragraph, at: Value, out: &mut Vec<Value>| {
+        // NexusOffice: as under the text (`spell::misspelt`).
+        if crate::spell::reads_vietnamese_though_marked(para, &default) {
+            return;
+        }
         for w in crate::spell::repeated(para, &default) {
             let mut v = json!({"start": w.start, "end": w.end, "word": w.text, "lang": w.lang, "repeated": true, "deleteFrom": w.repeated, "suggestions": []});
             if let (Some(o), Some(a)) = (v.as_object_mut(), at.as_object()) {

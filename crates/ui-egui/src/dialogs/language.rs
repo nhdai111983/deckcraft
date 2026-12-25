@@ -26,5 +26,6 @@ pub fn selected_language(app: &SlideApp) -> (String, bool) {
     let props = props.unwrap_or_default();
     // NexusOffice: text that doesn't say is in the deck's default language, if it has one.
     let lang = props.lang.or_else(|| st.doc.default_lang().map(str::to_string)).unwrap_or_else(|| "en-US".into());
+    let lang = if deckcraft_engine::spell::selection_reads_vietnamese(st, &lang) { "vi-VN".into() } else { lang };
     (lang, props.no_proof == Some(true))
 }

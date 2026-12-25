@@ -385,18 +385,22 @@ fn master_list(app: &mut SlideApp, ui: &mut Ui) {
                     (wpx, (wpx as f64 * doc.slide_size.height / doc.slide_size.width.max(1.0)).clamp(1.0, 1e9) as u32),
                     crate::textures::max_side(ui.ctx()),
                 );
-                let pic = deckcraft_render::render_layout(
-                    &doc,
-                    mi,
-                    li,
-                    &deckcraft_render::RenderOpts {
-                        scale: px.0 as f64 / doc.slide_size.width.max(1.0),
-                        edit: true,
-                        size: Some(px),
-                        ..Default::default()
-                    },
-                );
-                let tex = crate::textures::upload_editor(ui.ctx(), format!("ml-{mi}-{li:?}"), crate::textures::to_color_image(&pic, false));
+                let lang = crate::i18n::current(ui.ctx());
+                let tex = crate::textures::kept(ui.ctx(), format!("ml-{mi}-{li:?}"), &doc, (px, lang.code()), || {
+                    let pic = deckcraft_render::render_layout(
+                        &doc,
+                        mi,
+                        li,
+                        &deckcraft_render::RenderOpts {
+                            scale: px.0 as f64 / doc.slide_size.width.max(1.0),
+                            edit: true,
+                            size: Some(px),
+                            prompt: crate::i18n::layout_prompt_fn(lang),
+                            ..Default::default()
+                        },
+                    );
+                    crate::textures::to_color_image(&pic, false)
+                });
                 ui.painter().image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
                 let selected = match (target, li) {
                     (Target::Master { master }, None) => master == mi,
@@ -410,7 +414,6 @@ fn master_list(app: &mut SlideApp, ui: &mut Ui) {
                     egui::StrokeKind::Outside,
                 );
                 // NexusOffice: layout and master names in the interface language (QC #202).
-                let lang = crate::i18n::current(ui.ctx());
                 let name = match li {
                     Some(l) => m.layouts.get(l).map(|x| lang.tr(&x.name).into_owned()).unwrap_or_default(),
                     None => lang.fill("{name} Slide Master", &[("name", &m.name)]),

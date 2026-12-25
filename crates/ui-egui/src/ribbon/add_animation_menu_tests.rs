@@ -59,3 +59,16 @@ fn the_last_effect_is_reachable_by_scrolling() {
     h.run_steps(3);
     assert_eq!(added_effect(&h), Some(("neutron".into(), deckcraft_model::anim::AnimClass::Path)));
 }
+
+/// Normal, in a master view, goes back to the slides.
+#[test]
+fn normal_leaves_the_master_view() {
+    let mut h = harness(egui::vec2(1400.0, 800.0));
+    let target = |h: &Harness<'static, SlideApp>| h.state().session.active().unwrap().selection.target;
+    h.state_mut().run("view.slideMaster", json!({})).unwrap();
+    h.run_steps(2);
+    assert_ne!(target(&h), crate::Target::Slides);
+    h.state_mut().run("view.normal", json!({})).unwrap();
+    h.run_steps(2);
+    assert_eq!(target(&h), crate::Target::Slides);
+}

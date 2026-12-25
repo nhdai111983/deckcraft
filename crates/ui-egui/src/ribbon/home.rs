@@ -84,6 +84,42 @@ pub(crate) fn localized_layouts(
     out
 }
 
+/// NexusOffice: a picture of each layout of the first master, kept while the deck and the language
+/// stay the same. They were drawn again in every frame the menu was open, which held up the pointer.
+fn layout_pictures(app: &SlideApp, ctx: &egui::Context, lang: crate::i18n::Language) -> std::sync::Arc<Vec<egui::TextureHandle>> {
+    type Kept = ((u64, u64, &'static str), std::sync::Arc<Vec<egui::TextureHandle>>);
+    let Some(d) = app.session.active() else { return Default::default() };
+    let key = (d.uid, d.revision, lang.code());
+    let id = egui::Id::unique("layout_pictures");
+    if let Some((kept, pictures)) = ctx.data(|data| data.get_temp::<Kept>(id))
+        && kept == key
+    {
+        return pictures;
+    }
+    let doc = localized_layouts(&d.doc, lang);
+    let count = doc.masters.first().map_or(0, |m| m.layouts.len());
+    let pictures: Vec<_> = (0..count)
+        .map(|li| {
+            let img = deckcraft_render::render_layout(
+                &doc,
+                0,
+                Some(li),
+                &deckcraft_render::RenderOpts {
+                    scale: 192.0 / doc.slide_size.width.max(1.0),
+                    edit: true,
+                    size: Some((192, 108)),
+                    prompt: crate::i18n::layout_prompt_fn(lang),
+                    ..Default::default()
+                },
+            );
+            crate::textures::upload_editor(ctx, format!("layout-{li}"), crate::textures::to_color_image(&img, false))
+        })
+        .collect();
+    let pictures = std::sync::Arc::new(pictures);
+    ctx.data_mut(|data| data.insert_temp(id, (key, pictures.clone())));
+    pictures
+}
+
 pub(crate) fn layout_menu(app: &mut SlideApp, ui: &mut Ui, cmd: &str) {
     let layouts: Vec<(String, deckcraft_model::LayoutId)> = app
         .session
@@ -92,25 +128,13 @@ pub(crate) fn layout_menu(app: &mut SlideApp, ui: &mut Ui, cmd: &str) {
         .unwrap_or_default();
     // NexusOffice: the pictures' sample text in the interface's language.
     let lang = app.ui.language;
-    let doc = app.session.active().map(|d| localized_layouts(&d.doc, lang));
+    let pictures = layout_pictures(app, ui.ctx(), lang);
     egui::Grid::new(("layouts", cmd)).spacing(vec2(6.0, 6.0)).show(ui, |ui| {
         for (k, (name, id)) in layouts.iter().enumerate() {
             let idx = app.session.active().and_then(|d| d.doc.masters.first().and_then(|m| m.layouts.iter().position(|l| l.id == *id)));
             let resp = ui.vertical(|ui| {
                 let (rect, resp) = ui.allocate_exact_size(vec2(96.0, 54.0), Sense::click());
-                if let (Some(doc), Some(li)) = (&doc, idx) {
-                    let img = deckcraft_render::render_layout(
-                        doc,
-                        0,
-                        Some(li),
-                        &deckcraft_render::RenderOpts {
-                            scale: 192.0 / doc.slide_size.width.max(1.0),
-                            edit: true,
-                            size: Some((192, 108)),
-                            ..Default::default()
-                        },
-                    );
-                    let tex = crate::textures::upload_editor(ui.ctx(), format!("layout-{li}"), crate::textures::to_color_image(&img, false));
+                if let Some(tex) = idx.and_then(|li| pictures.get(li)) {
                     let at = crate::textures::device_pixel_rect(rect, ui.ctx().pixels_per_point());
                     ui.painter().image(tex.id(), at, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
                 }
@@ -375,7 +399,9 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 let r = icon_toggle(ui, Icon::LineSpacing, "Line Spacing", en, false);
                 egui::Popup::menu(&r).show(|ui| {
                     for v in [1.0, 1.5, 2.0, 2.5, 3.0] {
-                        if ui.button(format!("{v:.1}")).clicked() {
+                        // NexusOffice: with the interface's decimal mark.
+                        let shown = format!("{v:.1}").replace('.', &crate::i18n::units::decimal_separator(app.ui.language).to_string());
+                        if ui.button(shown).clicked() {
                             run(app, "format.lineSpacing", json!({"lines": v}));
                         }
                     }

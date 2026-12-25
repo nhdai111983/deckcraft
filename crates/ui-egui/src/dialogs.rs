@@ -209,6 +209,10 @@ fn embedded_save_prompt(app: &mut SlideApp, ctx: &egui::Context, d: &Dialog) -> 
 
 /// NexusOffice: the shared footer (the primary button, then Hủy, in the middle; Enter is OK).
 fn buttons(ui: &mut Ui, ok_label: &str) -> (bool, bool) {
+    if ok_label == "Close" {
+        // Only shows something: closing it is all there is to do.
+        return (crate::nexus_dialog::footer_with(ui, &[], ok_label, true).primary, false);
+    }
     crate::nexus_dialog::footer(ui, ok_label, true)
 }
 

@@ -103,6 +103,8 @@ pub(super) fn header_footer(s: &mut Session, p: &Value) -> Result<Value> {
             hf.hide_on_title = v;
         }
         let hf = hf.clone();
+        // NexusOffice: the language a new date is written in ("26/12/2026", not "12/26/2026").
+        let date_lang = str_param(p, "language").filter(|l| l.len() <= 35);
         let date_given = str_param(p, "dateText").is_some();
         let format_given = str_param(p, "dateFormat").is_some();
         let all = bool_or(p, "all", true);
@@ -150,8 +152,8 @@ pub(super) fn header_footer(s: &mut Session, p: &Value) -> Result<Value> {
                             PhType::Date if hf.date_text.is_empty() => TextBody {
                                 paragraphs: vec![deckcraft_model::Paragraph {
                                     runs: vec![Run {
-                                        text: date_now(&hf.date_format),
-                                        props: Default::default(),
+                                        text: date_now(&hf.date_format, date_lang),
+                                        props: deckcraft_model::RunProps { lang: date_lang.map(str::to_string), ..Default::default() },
                                         kind: RunKind::Field { field: date_kind(&hf.date_format).into() },
                                     }],
                                     ..Default::default()
@@ -197,9 +199,9 @@ fn date_kind(format: &str) -> &str {
 }
 
 /// The saved text of a date field of `format`, as it shows now.
-fn date_now(format: &str) -> String {
+fn date_now(format: &str, lang: Option<&str>) -> String {
     let kind = date_kind(format);
-    deckcraft_text::datetime::DateTime::now_local().and_then(|now| deckcraft_text::datetime::field_text(kind, None, now)).unwrap_or_else(today)
+    deckcraft_text::datetime::DateTime::now_local().and_then(|now| deckcraft_text::datetime::field_text(kind, lang, now)).unwrap_or_else(today)
 }
 
 /// Point a slide's date placeholder at a fixed date (its own plain text) or, for an empty
@@ -229,7 +231,7 @@ fn set_date(sh: &mut Shape, fixed: &str, format: &str, format_given: bool) {
         // Automatic: keep the field, but follow a format that has changed.
         "" if field_now.as_deref() == Some(want) => return,
         "" if has_field && format.is_empty() => return,
-        "" => (date_now(format), RunKind::Field { field: want.into() }),
+        "" => (date_now(format, props.lang.as_deref()), RunKind::Field { field: want.into() }),
         _ if !has_field && sh.text.as_ref().is_some_and(|t| t.text() == fixed) => return,
         _ => (fixed.to_string(), RunKind::Text),
     };

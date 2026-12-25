@@ -12,7 +12,9 @@ pub(crate) fn prompt_body(rctx: &Ctx, s: &Shape, kind: PhType, prompt: Option<fn
     if let Some(t) = custom {
         return t.clone();
     }
-    if matches!(rctx.owner, resolve::Owner::Layout | resolve::Owner::Master) {
+    // NexusOffice: a master view that gives its own words shows them, so an empty title and an
+    // empty text box can be told apart; without them a layout stays empty.
+    if prompt.is_none() && matches!(rctx.owner, resolve::Owner::Layout | resolve::Owner::Master) {
         return TextBody::default();
     }
     let txt = prompt.map_or_else(|| kind.prompt(), |p| p(kind));

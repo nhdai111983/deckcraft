@@ -889,9 +889,37 @@ pub fn repeated(p: &deckcraft_model::Paragraph, default: &str) -> Vec<Word> {
     out
 }
 
+/// NexusOffice: whether `p` reads as Vietnamese though its text is marked as another language, as
+/// slides typed in a PowerPoint set to English are.
+pub fn reads_vietnamese_though_marked(p: &deckcraft_model::Paragraph, default: &str) -> bool {
+    let vi = |lang: &str| lang.get(..2).is_some_and(|l| l.eq_ignore_ascii_case("vi"));
+    !p.runs.iter().any(|r| vi(r.props.lang.as_deref().unwrap_or(default))) && crate::nexus_vi_text::reads_vietnamese(&p.text())
+}
+
+/// NexusOffice: whether the text at the caret, else in the first selected shape, else on the slide
+/// shown, reads as Vietnamese though it is marked `lang`.
+pub fn selection_reads_vietnamese(st: &crate::DocState, lang: &str) -> bool {
+    let reads = |p: &deckcraft_model::Paragraph| reads_vietnamese_though_marked(p, lang);
+    let in_shape = |sh: &deckcraft_model::Shape| sh.text.as_ref().is_some_and(|t| t.paragraphs.iter().any(reads));
+    if let Some(t) = &st.selection.text {
+        // A table's cell and the notes keep what they say of themselves.
+        return !t.notes
+            && t.cell.is_none()
+            && st.shape(t.shape).and_then(|sh| sh.text.as_ref()).and_then(|b| b.paragraphs.get(t.caret.0)).is_some_and(reads);
+    }
+    match st.selection.shapes.first() {
+        Some(id) => st.shape(*id).is_some_and(in_shape),
+        None => st.current_slide().is_some_and(|sl| sl.shapes.iter().any(in_shape)),
+    }
+}
+
 /// The misspelt and repeated words of `p`, each checked in its own language (languages with no dictionary
 /// installed are skipped), leaving out `ignore` (lower-case).
 pub fn misspelt(p: &deckcraft_model::Paragraph, default: &str, ignore: &[String]) -> Vec<Word> {
+    // NexusOffice: Vietnamese typed in an English deck is not English full of mistakes.
+    if reads_vietnamese_though_marked(p, default) {
+        return Vec::new();
+    }
     let mut dicts: HashMap<String, Option<Arc<Dictionary>>> = HashMap::new();
     paragraph_words(p, default)
         .into_iter()
@@ -1116,6 +1144,14 @@ SFX D Y 1\nSFX D 0 ed/S .\n";
         assert_eq!(bad.len(), 99_999);
         assert!(bad.iter().all(|w| w.repeated.is_some()));
         assert!(paragraph_words(&Paragraph::new("word"), &"y".repeat(100)).iter().all(|w| w.lang.is_empty()));
+    }
+
+    #[test]
+    fn vietnamese_marked_english_is_not_misspelt_and_english_still_is() {
+        use deckcraft_model::Paragraph;
+        install("en-NX", Dictionary::parse(AFF.as_bytes(), b"1\nplan\n"));
+        assert!(misspelt(&Paragraph::new("Kế hoạch kinh doanh quý 4/2026"), "en-NX", &[]).is_empty());
+        assert!(!misspelt(&Paragraph::new("plan plann"), "en-NX", &[]).is_empty());
     }
 
     #[test]
