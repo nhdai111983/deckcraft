@@ -100,7 +100,9 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
                 pos2(x_of(b.start + b.span).max(x_of(b.start) + 4.0), r.center().y + 5.0),
             );
             let edge = Rect::from_min_max(pos2(bar.max.x - 3.0, bar.min.y - 3.0), pos2(bar.max.x + 4.0, bar.max.y + 3.0));
-            let body_resp = ui.interact(bar, ui.scope_id().with(("anim_bar", i)), Sense::drag()).on_hover_text(animtimeline::label(b));
+            let body_resp = ui
+                .interact(bar, ui.scope_id().with(("anim_bar", i)), Sense::drag())
+                .on_hover_text(animtimeline::label(crate::i18n::current(ui.ctx()), b));
             body_resp.widget_info({
                 let said = crate::i18n::current(ui.ctx()).fill("Timing bar {n}", &[("n", &(i + 1).to_string())]);
                 move || egui::WidgetInfo::labeled(egui::Role::Unknown, true, said.as_str())

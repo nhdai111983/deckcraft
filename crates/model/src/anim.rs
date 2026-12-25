@@ -54,7 +54,7 @@ pub static TRANSITIONS: &[(&str, &str, &str, u32, &[&str])] = &[
     ("morph", "Morph", "Subtle", 2000, &["objects", "words", "characters"]),
     ("fade", "Fade", "Subtle", 700, &["smoothly", "throughBlack"]),
     ("push", "Push", "Subtle", 1000, &["u", "d", "l", "r"]),
-    ("wipe", "Wipe", "Subtle", 1000, &["r", "l", "u", "d", "ru", "lu", "rd", "ld"]),
+    ("wipe", "Wipe", "Subtle", 1000, &["l", "r", "u", "d", "ru", "lu", "rd", "ld"]),
     ("split", "Split", "Subtle", 1500, &["vertOut", "vertIn", "horzOut", "horzIn"]),
     ("reveal", "Reveal", "Subtle", 2000, &["smoothlyLeft", "smoothlyRight", "blackLeft", "blackRight"]),
     ("cut", "Cut", "Subtle", 0, &["", "throughBlack"]),
@@ -144,6 +144,9 @@ pub fn transition_option_label(kind: &str, option: &str) -> String {
     );
     match (kind, option) {
         (_, "horz") => "Horizontal".into(),
+        ("shape", "circle") => "Circle".into(),
+        ("shape", "diamond") => "Diamond".into(),
+        ("shape", "plus") => "Plus".into(),
         (_, "vert") => "Vertical".into(),
         ("split", o) => format!("{} {}", if o.starts_with("horz") { "Horizontal" } else { "Vertical" }, if o.ends_with("In") { "In" } else { "Out" }),
         ("fade" | "cut", "throughBlack") => "Through Black".into(),

@@ -513,7 +513,8 @@ pub fn pattern_editor(ui: &mut Ui, pt: &PatternFill, sc: &ColorScheme) -> Option
             paint_pattern(ui.painter(), r.shrink(2.0), name, fg, bg);
             let stroke = if on || resp.hovered() || resp.has_focus() { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, t.border) };
             ui.painter().rect_stroke(r.shrink(1.0), CornerRadius::same(2), stroke, egui::StrokeKind::Inside);
-            let label = pattern_label(name);
+            let label = tl(ui, pattern_label(name)).into_owned();
+            let label = label.as_str();
             resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, label));
             if resp.on_hover_text(label).clicked() && !on {
                 out = Some(PatternFill { preset: name.to_string(), ..pt.clone() });
@@ -527,7 +528,7 @@ pub fn pattern_editor(ui: &mut Ui, pt: &PatternFill, sc: &ColorScheme) -> Option
             let (sw, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
             ui.painter().rect(sw, CornerRadius::same(3), c32(cur, sc), Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
             let r = widgets::drop_button(ui, "", vec2(24.0, 20.0), true);
-            let name = format!("{label} color");
+            let name = tl(ui, if foreground { "Foreground color" } else { "Background color" }).into_owned();
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
             widgets::color_popup(&r).show(|ui| {
                 if let Some(Some(c)) = widgets::color_grid(ui, sc, None) {
