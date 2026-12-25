@@ -1,5 +1,4 @@
-use super::{Icon, SlideApp, Ui, big, big_button, big_toggle, group, json, rows, run};
-use crate::nexus_dialog::Inputs as _;
+use super::{Icon, SlideApp, Ui, big, big_button, big_toggle, check_boxes, group, json, run};
 
 // ---------- Slide Show / Record / Review / View ----------
 
@@ -36,20 +35,18 @@ pub(super) fn slide_show(app: &mut SlideApp, ui: &mut Ui) {
         let _ = r.on_hover_text(crate::i18n::tl(ui, "Recording narration needs audio capture (coming soon)"));
     });
     group(ui, |ui| {
-        rows(ui, |ui| {
-            let mut use_t = app.session.active().is_none_or(|d| d.doc.show.use_timings);
-            if ui.check_box(&mut use_t, crate::i18n::tr(ui.ctx(), "Use Timings")).changed() {
-                run(app, "show.setup", json!({"useTimings": use_t}));
-            }
-            let mut narr = app.session.active().is_none_or(|d| !d.doc.show.without_narration);
-            if ui.check_box(&mut narr, crate::i18n::tr(ui.ctx(), "Play Narrations")).changed() {
-                run(app, "show.setup", json!({"noNarration": !narr}));
-            }
-            let mut mc = app.session.active().is_none_or(|d| d.doc.show.show_media_controls);
-            if ui.check_box(&mut mc, crate::i18n::tr(ui.ctx(), "Show Media Controls")).changed() {
-                run(app, "show.setup", json!({"showMediaControls": mc}));
-            }
-        });
+        let show = app.session.active().map(|d| &d.doc.show);
+        let options = [
+            ("Use Timings", show.is_none_or(|s| s.use_timings)),
+            ("Play Narrations", show.is_none_or(|s| !s.without_narration)),
+            ("Show Media Controls", show.is_none_or(|s| s.show_media_controls)),
+        ];
+        match check_boxes(ui, "slideShow", 3, &options) {
+            Some((0, on)) => run(app, "show.setup", json!({"useTimings": on})),
+            Some((1, on)) => run(app, "show.setup", json!({"noNarration": !on})),
+            Some((_, on)) => run(app, "show.setup", json!({"showMediaControls": on})),
+            None => {}
+        }
     });
 }
 

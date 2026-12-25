@@ -1,8 +1,8 @@
 use super::arrange::arrange_group;
 use super::galleries::cref_param;
 use super::{
-    Color32, CornerRadius, Icon, Rect, Sense, ShapeKind, SlideApp, Stroke, Ui, Value, big, big_button, big_toggle, color_split, group, json,
-    menu_item, pos2, rows, run, scheme, small, theme, toggle, vec2, widgets,
+    Color32, CornerRadius, Icon, Rect, Sense, ShapeKind, SlideApp, Stroke, Ui, Value, big, big_button, big_toggle, check_boxes, color_split, group,
+    json, menu_item, pos2, rows, run, scheme, small, theme, toggle, vec2, widgets,
 };
 use crate::nexus_dialog::Inputs as _;
 
@@ -12,6 +12,22 @@ pub(super) fn table_design(app: &mut SlideApp, ui: &mut Ui) {
         .active()
         .and_then(|d| d.selected_shapes().into_iter().find_map(|s| if let ShapeKind::Table(t) = &s.kind { Some(t.clone()) } else { None }));
     group(ui, |ui| {
+        if crate::nexus_wps::compact(ui) {
+            let on = |f: fn(&deckcraft_model::table::Table) -> bool| tbl.as_ref().is_some_and(f);
+            let options = [
+                ("Header Row", "headerRow", on(|t| t.first_row)),
+                ("First Column", "firstColumn", on(|t| t.first_col)),
+                ("Banded Rows", "bandedRows", on(|t| t.band_row)),
+                ("Total Row", "totalRow", on(|t| t.last_row)),
+                ("Last Column", "lastColumn", on(|t| t.last_col)),
+                ("Banded Columns", "bandedColumns", on(|t| t.band_col)),
+            ];
+            let clicked = check_boxes(ui, "table", 3, &options.map(|(label, _, on)| (label, on)));
+            if let Some((key, on)) = clicked.and_then(|(i, on)| options.get(i).map(|o| (o.1, on))) {
+                run(app, "table.options", json!({ key: on }));
+            }
+            return;
+        }
         rows(ui, |ui| {
             let flags = tbl.as_ref().map(|t| (t.first_row, t.last_row, t.band_row, t.first_col, t.last_col, t.band_col)).unwrap_or_default();
             ui.horizontal(|ui| {
