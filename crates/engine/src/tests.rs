@@ -4012,6 +4012,81 @@ fn motion_path_presets_have_paths_ids_and_round_trip() {
     assert!(b.path.as_deref().is_some_and(|p| p.contains('L')));
 }
 
+/// Where the first animation's path starts and ends, in slide points from where its shape sits.
+fn path_ends(s: &Session) -> ((f64, f64), (f64, f64)) {
+    let st = s.doc().unwrap();
+    let path = deckcraft_anim::MotionPath::parse(st.current_slide().unwrap().animations[0].path.as_deref().unwrap());
+    let size = st.doc.slide_size;
+    let at = |p: (f64, f64)| (p.0 * size.width, p.1 * size.height);
+    (at(path.points[0]), at(*path.points.last().unwrap()))
+}
+
+#[test]
+fn a_motion_paths_end_moves_and_the_other_stays() {
+    let near = |a: (f64, f64), b: (f64, f64)| assert!((a.0 - b.0).hypot(a.1 - b.1) < 0.01, "{a:?} is not {b:?}");
+    let mut s = session();
+    let id = s.execute("shape.insert", &json!({"preset": "rect", "rect": [100, 100, 50, 50]})).unwrap()["id"].clone();
+    for effect in ["lines", "arcs", "sCurve1"] {
+        s.execute("animation.set", &json!({"ids": [id], "effect": effect, "class": "path"})).unwrap();
+        let (start, end) = path_ends(&s);
+        s.execute("animation.pathEnds", &json!({"index": 0, "end": [200, -60]})).unwrap();
+        near(path_ends(&s).0, start);
+        near(path_ends(&s).1, (200.0, -60.0));
+        s.execute("animation.pathEnds", &json!({"index": 0, "start": [-30, 40]})).unwrap();
+        near(path_ends(&s).0, (-30.0, 40.0));
+        near(path_ends(&s).1, (200.0, -60.0));
+        // One spot for both leaves nothing to follow.
+        assert!(s.execute("animation.pathEnds", &json!({"index": 0, "end": [-30, 40]})).is_err());
+        s.execute("edit.undo", &json!({})).unwrap();
+        s.execute("edit.undo", &json!({})).unwrap();
+        near(path_ends(&s).1, end);
+    }
+    // A closed path moves whole.
+    s.execute("animation.set", &json!({"ids": [id], "effect": "heart", "class": "path"})).unwrap();
+    s.execute("animation.pathEnds", &json!({"index": 0, "start": [10, 20]})).unwrap();
+    near(path_ends(&s).0, (10.0, 20.0));
+    near(path_ends(&s).1, (10.0, 20.0));
+    // Kept through a file.
+    let p = s.doc().unwrap().doc.as_ref().clone();
+    let back = deckcraft_pptx::import(&deckcraft_pptx::export(&p).unwrap()).unwrap();
+    let kept = back.slides.iter().flat_map(|sl| &sl.animations).next().and_then(|a| a.path.clone()).unwrap();
+    let (x, y) = deckcraft_anim::MotionPath::parse(&kept).points[0];
+    near((x * p.slide_size.width, y * p.slide_size.height), (10.0, 20.0));
+    // Other effects have no path.
+    s.execute("animation.set", &json!({"ids": [id], "effect": "fade"})).unwrap();
+    assert!(s.execute("animation.pathEnds", &json!({"index": 0, "end": [10, 20]})).is_err());
+}
+
+#[test]
+fn a_motion_path_is_drawn_where_the_pointer_goes() {
+    let mut s = session();
+    let shapes = s.doc().unwrap().shapes().len();
+    let id = s.execute("shape.insert", &json!({"preset": "rect", "rect": [100, 100, 50, 50]})).unwrap()["id"].clone();
+    s.execute("edit.select", &json!({"ids": [id]})).unwrap();
+    s.execute("animation.set", &json!({"effect": "fade"})).unwrap();
+    let ev = |kind, x: f64, y: f64| tools::PointerEvent { kind, x, y, mods: Default::default(), tol: 3.0, pressure: None };
+    let draw = |s: &mut Session, tool: &str| {
+        s.set_tool(tools::ToolKind::Shape { preset: tool.into() });
+        for (x, y) in [(125.0, 125.0), (300.0, 125.0), (300.0, 250.0)] {
+            s.pointer(ev(tools::PointerKind::Down, x, y)).unwrap();
+            s.pointer(ev(tools::PointerKind::Up, x, y)).unwrap();
+        }
+        s.key("Enter", Default::default()).unwrap();
+        assert!(!s.tool.drawing_freeform());
+    };
+    draw(&mut s, tools::MOTION_PATH);
+    let classes = |s: &Session| -> Vec<bool> {
+        s.doc().unwrap().current_slide().unwrap().animations.iter().map(|a| a.class == deckcraft_model::AnimClass::Path).collect()
+    };
+    assert_eq!(classes(&s), [false, true], "added after the shape's other effect");
+    draw(&mut s, tools::MOTION_PATH_REPLACE);
+    assert_eq!(classes(&s), [true]);
+    let (start, end) = path_ends(&s);
+    assert!(start.0.abs() < 0.01 && start.1.abs() < 0.01, "from the shape's middle: {start:?}");
+    assert!((end.0 - 175.0).abs() < 0.01 && (end.1 - 125.0).abs() < 0.01, "to where it was drawn: {end:?}");
+    assert_eq!(s.doc().unwrap().shapes().len(), shapes + 1, "no shape is drawn");
+}
+
 /// Bullets and Numbering dialog: numbering takes a colour and a size like bullets do, and sizes
 /// stay within PowerPoint's 25–400 %.
 #[test]

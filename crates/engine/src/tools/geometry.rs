@@ -13,6 +13,21 @@ impl Session {
         if points.len() < 2 {
             return Ok(Value::Null);
         }
+        if super::is_motion_path_tool(&mode) {
+            // A motion path is written from the middle of the shape it moves.
+            let middle = self.active().and_then(|st| {
+                let x = xfrm_of(&st.doc, &st.selection, st.selected_shapes().first()?);
+                Some(Point::new(x.x + x.w / 2.0, x.y + x.h / 2.0))
+            });
+            let Some(c) = middle else { return Err(cmd::bad("animation", "select the shape to animate first")) };
+            // A long scribble has more samples than a path keeps: every so many of them, and the last.
+            let every = points.len().div_ceil(cmd::animation::MAX_PATH_POINTS - 1).max(1);
+            let last = points.len() - 1;
+            let kept = points.iter().enumerate().filter(|(i, _)| i % every == 0 || *i == last);
+            let path: Vec<[f64; 2]> = kept.map(|(_, q)| [q.x - c.x, q.y - c.y]).collect();
+            let command = if mode == super::MOTION_PATH { "animation.add" } else { "animation.set" };
+            return self.execute(command, &json!({"effect": "customPath", "class": "path", "path": path, "closed": closed}));
+        }
         let pts: Vec<[f64; 2]> = points.iter().map(|q| [q.x, q.y]).collect();
         self.execute("shape.freeform", &json!({"points": pts, "closed": closed, "smooth": mode == "curve"}))
     }

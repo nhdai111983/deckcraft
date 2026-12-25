@@ -71,7 +71,11 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
                         let name = crate::i18n::tr(ui.ctx(), a.1).into_owned();
                         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
                         if resp.on_hover_text(name.as_str()).clicked() {
-                            run(app, "animation.set", json!({"effect": a.0, "class": a.2.xml()}));
+                            if a.0 == "customPath" {
+                                draw_path(app, ui, deckcraft_engine::tools::MOTION_PATH_REPLACE);
+                            } else {
+                                run(app, "animation.set", json!({"effect": a.0, "class": a.2.xml()}));
+                            }
                             ui.close();
                         }
                     }
@@ -121,7 +125,11 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
                         ))
                         .clicked()
                     {
-                        run(app, "animation.add", json!({"effect": a.0, "class": a.2.xml()}));
+                        if a.0 == "customPath" {
+                            draw_path(app, ui, deckcraft_engine::tools::MOTION_PATH);
+                        } else {
+                            run(app, "animation.add", json!({"effect": a.0, "class": a.2.xml()}));
+                        }
                     }
                 }
             });
@@ -190,6 +198,12 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
             });
         });
     });
+}
+
+/// Custom Path: the next clicks on the slide place the path's points.
+fn draw_path(app: &mut SlideApp, ui: &Ui, tool: &str) {
+    app.session.set_tool(deckcraft_engine::ToolKind::Shape { preset: tool.into() });
+    app.set_status(crate::i18n::tl(ui, "Click to place the points of the path, or drag to draw it. Press Enter or double-click to finish."));
 }
 
 pub fn paint_anim_tile(p: &egui::Painter, r: Rect, label: &str, class: AnimClass, enabled: bool) {

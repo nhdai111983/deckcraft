@@ -50,6 +50,15 @@ pub fn specs() -> Vec<CommandSpec> {
             has_slide,
             options
         ),
+        cmd!(
+            "animation.pathEnds",
+            "Move Path Ends",
+            ["Animation Pane"],
+            None,
+            "{index, start?: [x,y], end?: [x,y]} — moves an end of a motion path; the other end stays and the path between turns and scales with it (a closed path moves whole). Slide points, as offsets from where the shape sits. → {path}",
+            has_slide,
+            path_ends
+        ),
         cmd!("animation.clear", "Remove All Animations", [], None, "{index?: slide}", has_slide, clear),
         cmd!(
             noundo "animation.painter",
@@ -169,7 +178,7 @@ fn build(p: &Value, slide: (f64, f64)) -> Result<Animation> {
 }
 
 /// Most points of a motion path given as an array, and longest path string given as text.
-const MAX_PATH_POINTS: usize = 1_000;
+pub(crate) const MAX_PATH_POINTS: usize = 1_000;
 const MAX_PATH_TEXT: usize = 16 * 1024;
 /// Largest offset of a point, in slide points; anything beyond is not a place on any slide.
 const MAX_PATH_OFFSET: f64 = 1.0e6;
@@ -442,6 +451,38 @@ fn options(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(b) = build_mode {
             a.text_build = b;
         }
+    })
+}
+
+fn path_ends(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "animation.pathEnds";
+    let index = opt_usize_param(p, "index", CMD)?.ok_or_else(|| bad(CMD, "missing `index`"))?;
+    let (w, h) = slide_extent(s)?;
+    if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
+        return Err(bad(CMD, "the slide has no size"));
+    }
+    let place = |key: &str| -> Result<Option<(f64, f64)>> {
+        let Some(v) = p.get(key).filter(|v| !v.is_null()) else { return Ok(None) };
+        let xy = v.as_array().filter(|a| a.len() == 2).and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?)));
+        match xy.filter(|(x, y)| x.abs() <= MAX_PATH_OFFSET && y.abs() <= MAX_PATH_OFFSET) {
+            Some((x, y)) => Ok(Some((x / w, y / h))),
+            None => Err(bad(CMD, format!("`{key}` must be [x, y], two finite numbers within ±{MAX_PATH_OFFSET} points"))),
+        }
+    };
+    let (start, end) = (place("start")?, place("end")?);
+    if start.is_none() && end.is_none() {
+        return Err(bad(CMD, "give `start` or `end`"));
+    }
+    s.edit(|doc, sel| {
+        let sl = Arc::make_mut(doc.slides.get_mut(sel.slide).ok_or_else(|| bad(CMD, "no slide"))?);
+        let a = sl.animations.get_mut(index).ok_or_else(|| bad(CMD, "no such animation"))?;
+        if a.class != AnimClass::Path {
+            return Err(bad(CMD, "only a motion path has ends to move"));
+        }
+        let own = a.path.clone().filter(|t| !t.trim().is_empty()).unwrap_or_else(|| deckcraft_anim::default_path(&a.effect, &a.option));
+        let moved = deckcraft_anim::move_ends(&own, w / h, start, end).ok_or_else(|| bad(CMD, "a path's two ends can't be on one spot"))?;
+        a.path = Some(moved.clone());
+        Ok(json!({"path": moved}))
     })
 }
 

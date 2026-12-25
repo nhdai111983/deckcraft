@@ -3,6 +3,8 @@ use super::{
     pos2, run, theme, vec2,
 };
 
+use crate::nexus_dialog::Inputs as _;
+
 /// Render the animation pane and route its controls through the engine's animation commands.
 pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
@@ -22,6 +24,10 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
     // A triggered effect is not on the click sequence, so it can't be played from.
     let eligible = |i: usize| anims.get(i).is_some_and(|a| selected.contains(&a.shape.0)) && tl.start_of(i).is_some();
     let from = pick.filter(|&i| eligible(i)).or_else(|| (0..anims.len()).find(|&i| eligible(i)));
+    // The effect the buttons and the rows under the list change: the one clicked, else the first of
+    // the selected shape. A triggered effect can be changed like any other.
+    let own = |i: usize| anims.get(i).is_some_and(|a| selected.contains(&a.shape.0));
+    let cur = pick.filter(|&i| own(i)).or_else(|| (0..anims.len()).find(|&i| own(i)));
     ui.horizontal(|ui| {
         let playing = app.anim_preview_active();
         let label = match (playing, from) {
@@ -36,6 +42,27 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
             };
             run(app, "animation.preview", p);
         }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let last = anims.len().saturating_sub(1);
+            // From the right: Remove, Move Down, Move Up.
+            for (glyph, name, on) in
+                [("✕", "Remove", cur.is_some()), ("▼", "Move Down", cur.is_some_and(|i| i < last)), ("▲", "Move Up", cur.is_some_and(|i| i > 0))]
+            {
+                let said = crate::i18n::tl(ui, name).into_owned();
+                let r = ui.add_enabled(on, egui::Button::new(glyph).min_size(vec2(24.0, 22.0)));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, said.as_str()));
+                if let Some(i) = cur.filter(|_| r.on_hover_text(said.as_str()).clicked()) {
+                    match name {
+                        "Remove" => {
+                            ui.data_mut(|m| m.remove::<usize>(pick_id));
+                            run(app, "animation.remove", json!({"index": i}));
+                        }
+                        "Move Down" => reorder(app, ui, pick_id, i, i + 1),
+                        _ => reorder(app, ui, pick_id, i, i.saturating_sub(1)),
+                    }
+                }
+            }
+        });
     });
     ui.separator();
     if anims.is_empty() {
@@ -49,6 +76,8 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
     let track_w = (ui.available_width() * 0.45).max(60.0);
     let pps = animtimeline::pixels_per_second(track_w, seconds);
     let mut click = 0;
+    let mut rows: Vec<Rect> = Vec::with_capacity(anims.len());
+    let mut dropped = None;
     for (i, a) in anims.iter().enumerate() {
         if a.start == AnimStart::OnClick {
             click += 1;
@@ -58,12 +87,21 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
             .find(|(id, _)| *id == a.shape.0)
             .map(|(_, n)| n.clone())
             .unwrap_or_else(|| crate::i18n::current(ui.ctx()).fill("Shape {n}", &[("n", &a.shape.to_string())]));
-        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
+        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
+        rows.push(r);
         let sel = selected.contains(&a.shape.0);
+        let effect = deckcraft_model::anim::animation_info(&a.effect, a.class).map_or(a.effect.as_str(), |i| i.1);
+        let said = format!("{name}: {}", crate::i18n::tl(ui, effect));
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, cur == Some(i), said.as_str()));
+        if resp.dragged_by(egui::PointerButton::Primary) || resp.drag_stopped_by(egui::PointerButton::Primary) {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            dropped = Some((i, resp.drag_stopped()));
+        }
+        let resp = resp.on_hover_text(said.as_str());
         if sel || resp.hovered() {
             ui.painter().rect_filled(r, CornerRadius::same(4), if sel { t.selected } else { t.hover });
         }
-        if from == Some(i) {
+        if cur == Some(i) {
             ui.painter().rect_stroke(r, CornerRadius::same(4), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
         }
         let p = ui.painter();
@@ -165,13 +203,11 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
             }
             ui.separator();
             if ui.button(crate::i18n::tl(ui, "Move Up")).clicked() {
-                ui.data_mut(|m| m.remove::<usize>(pick_id));
-                run(app, "animation.move", json!({"index": i, "to": i.saturating_sub(1)}));
+                reorder(app, ui, pick_id, i, i.saturating_sub(1));
                 ui.close();
             }
             if ui.button(crate::i18n::tl(ui, "Move Down")).clicked() {
-                ui.data_mut(|m| m.remove::<usize>(pick_id));
-                run(app, "animation.move", json!({"index": i, "to": i + 1}));
+                reorder(app, ui, pick_id, i, i + 1);
                 ui.close();
             }
             if ui.button(crate::i18n::tl(ui, "Remove")).clicked() {
@@ -195,5 +231,63 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
         p.line_segment([pos2(x, r.min.y), pos2(x, r.min.y + 5.0)], Stroke::new(1.0, t.text_faint));
         p.text(pos2(x, r.min.y + 6.0), Align2::CENTER_TOP, format!("{s}s"), theme::font(10.0), t.text_dim);
     }
+    // A row dragged up or down: a line where it would go, and the move on release.
+    if let Some((i, released)) = dropped
+        && let Some(at) = ui.input(|inp| inp.pointer.latest_pos())
+    {
+        let slot = rows.iter().filter(|r| r.center().y < at.y).count();
+        let to = if slot > i { slot - 1 } else { slot };
+        if released {
+            if to != i {
+                reorder(app, ui, pick_id, i, to);
+            }
+        } else if to != i
+            && let Some(y) = rows.get(slot).map(|r| r.min.y).or_else(|| rows.last().map(|r| r.max.y))
+        {
+            ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(2.0, t.accent));
+        }
+    }
+    if let Some((i, a)) = cur.and_then(|i| Some((i, anims.get(i)?))) {
+        ui.separator();
+        timing_rows(app, ui, i, a);
+    }
     let _ = paint_anim_tile;
+}
+
+/// Moves effect `i` to place `to` and keeps it the one the pane works on.
+fn reorder(app: &mut SlideApp, ui: &Ui, pick_id: egui::Id, i: usize, to: usize) {
+    if app.run("animation.move", json!({"index": i, "to": to})).is_ok() {
+        ui.data_mut(|m| m.insert_temp(pick_id, to));
+    }
+}
+
+/// When the effect starts, how long it takes and how long it waits.
+fn timing_rows(app: &mut SlideApp, ui: &mut Ui, index: usize, a: &deckcraft_model::Animation) {
+    const LABEL_W: f32 = 90.0;
+    let starts = [
+        (AnimStart::OnClick, "On Click", "onClick"),
+        (AnimStart::WithPrevious, "With Previous", "withPrevious"),
+        (AnimStart::AfterPrevious, "After Previous", "afterPrevious"),
+    ];
+    ui.horizontal(|ui| {
+        let label = ui.label_cell(LABEL_W, crate::i18n::tl(ui, "Start"));
+        let now = starts.iter().find(|s| s.0 == a.start).map_or("", |s| s.1);
+        let names = starts.map(|s| crate::i18n::tl(ui, s.1).into_owned());
+        let combo = craft_ui::ComboBox::from_id_salt("anim-pane-start").selected_text(crate::i18n::tl(ui, now)).width(150.0).show_ui(ui, |ui| {
+            for ((start, _, value), name) in starts.iter().zip(&names) {
+                if ui.selectable_label(*start == a.start, name.as_str()).clicked() {
+                    run(app, "animation.timing", json!({"index": index, "start": value}));
+                }
+            }
+        });
+        let _ = combo.response.labelled_by(label.id);
+    });
+    for (label, id, key, ms) in [("Duration", "anim-pane-duration", "duration", a.duration_ms), ("Delay", "anim-pane-delay", "delay", a.delay_ms)] {
+        ui.horizontal(|ui| {
+            ui.label_cell(LABEL_W, crate::i18n::tl(ui, label));
+            if let Some(v) = crate::widgets::spinner(ui, id, label, f64::from(ms) / 1000.0, 0.25, " s", 60.0) {
+                run(app, "animation.timing", json!({"index": index, key: (v.max(0.0) * 1000.0).round() as u64}));
+            }
+        });
+    }
 }
