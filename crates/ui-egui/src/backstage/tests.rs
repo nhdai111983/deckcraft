@@ -792,6 +792,31 @@ fn print_previews_pages_and_prints_a_pdf() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A host that prints gets the PDF itself, once, and no viewer opens.
+#[test]
+fn a_host_that_prints_gets_the_pdf() {
+    let dir = temp_dir("print-host");
+    let (mut services, _) = saving_into(&dir);
+    let handed = Rc::new(RefCell::new(Vec::new()));
+    let sink = handed.clone();
+    services.print_pdf = Some(Box::new(move |path, name| sink.borrow_mut().push((path, name))));
+    let mut h = harness(SlideApp::new(Session::with_new(), services));
+    h.key_press_modifiers(Modifiers::COMMAND, Key::P);
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Choose the printer").is_some(), "the page says where the printer is chosen");
+    assert!(h.query_by_label_contains("PDF viewer").is_none());
+    click_on_page(&h, "Print");
+    h.step();
+    let opened = h.output().platform_output.commands.iter().any(|c| matches!(c, egui::OutputCommand::OpenUrl(_)));
+    assert!(!opened, "no viewer opens beside the host's own printing");
+    h.run_steps(3);
+    let handed = handed.borrow();
+    let [(path, name)] = handed.as_slice() else { panic!("one file is handed over: {handed:?}") };
+    assert!(std::fs::read(path).unwrap().starts_with(b"%PDF"), "the file is still there for the host to read");
+    assert!(!name.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn print_slides_follow_the_settings() {
     let mut s = Session::with_new();
