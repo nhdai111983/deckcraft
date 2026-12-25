@@ -338,6 +338,9 @@ icons! {
     // NexusOffice
     /// Opens a dialog with every option of the commands beside it.
     OpenDialog => "open-dialog",
+    /// Draw's pens show the ink they write with ([`Icon::Pen`] is the blue one).
+    PenBlack => "pen-black",
+    PenRed => "pen-red",
 }
 
 /// Stroke width (in points) for an icon drawn at `size` points: ≈ size/16 at 16 pt, size/20 at

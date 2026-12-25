@@ -1,5 +1,5 @@
 use super::geometry::{B, C, D, G, Glyph, K, N, O, P2, PU, Pen, R, W, Y, arc_pts, cubic_pts, quad_pts, rad, round_pts, rrect_pts, t, tf};
-use super::{Icon, PI};
+use super::{Color32, Icon, PI};
 
 // ---------------------------------------------------------------------------------------------
 // The icons
@@ -433,7 +433,12 @@ fn draw_insert_to_design(p: &Pen<'_>, icon: Icon) -> bool {
 
         // ----- Draw tab -----
         I::Pen => {
-            p.tool(((3.5, 20.5), -45.0), (23.0, 2.2, 5.0), B, K, (3.5, K));
+            p.tool(((3.5, 20.5), -45.0), (23.0, 2.2, 5.0), B, B, (3.5, K));
+        }
+        I::PenBlack | I::PenRed => {
+            let ink = if matches!(icon, I::PenRed) { Color32::from_rgb(0xD8, 0x3F, 0x3F) } else { Color32::from_rgb(20, 20, 20) };
+            let ink = C::Acc(ink, 1.0);
+            p.tool(((3.5, 20.5), -45.0), (23.0, 2.2, 5.0), ink, ink, (3.5, K));
         }
         I::Pencil => {
             p.tool(((3.5, 20.5), -45.0), (22.0, 2.6, 5.0), Y, K, (3.5, R));

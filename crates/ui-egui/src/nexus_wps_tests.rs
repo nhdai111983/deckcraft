@@ -2208,3 +2208,23 @@ fn a_hundred_percent_is_actual_size() {
     h.run_steps(4);
     assert!(fits(&h) && (width(&h) - fit).abs() < 1.0, "Fit is what it was");
 }
+
+/// Draw's pens show the ink each writes with.
+#[test]
+fn each_pen_is_drawn_in_its_own_ink() {
+    let mut h = harness((1600.0, 900.0), Language::En, false, |a| a.ui.tab = "Draw".into());
+    h.run_steps(30);
+    for name in ["Black Pen", "Red Pen", "Blue Pen"] {
+        let at = h.get_by_label(name).rect();
+        h.get_by_label(name).click();
+        h.run_steps(3);
+        let deckcraft_engine::ToolKind::Ink { color, .. } = h.state().session.tool.kind.clone() else { panic!("{name} is a pen") };
+        let ink = theme::to_color32(color);
+        let drawn = shapes_in(&h, at).iter().any(|(_, s)| match s {
+            egui::Shape::Path(p) => p.fill == ink,
+            egui::Shape::Mesh(m) => m.vertices.iter().any(|v| v.color == ink),
+            _ => false,
+        });
+        assert!(drawn, "{name}'s picture has its ink {ink:?}");
+    }
+}
