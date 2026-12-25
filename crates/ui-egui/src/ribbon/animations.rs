@@ -352,6 +352,7 @@ mod animation_option_label_tests {
                 let label = animation_option_label(effect, option);
                 assert!(!label.is_empty(), "{effect}/{option}");
                 assert_ne!(label, option, "raw option shown for {effect}/{option}");
+                assert!(crate::i18n::Language::Vi.lookup(&label).is_some(), "no Vietnamese for {label:?}");
             }
         }
         assert_eq!(animation_option_label("fly", "lb"), "From Bottom-Left");

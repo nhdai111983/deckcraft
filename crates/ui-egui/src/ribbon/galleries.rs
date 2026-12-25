@@ -320,22 +320,8 @@ pub fn effects_menu(app: &mut SlideApp, ui: &mut Ui) {
         }
     });
     ui.menu_button(crate::i18n::tr(ui.ctx(), "Bevel"), |ui| {
-        for b in [
-            "none",
-            "circle",
-            "relaxedInset",
-            "cross",
-            "coolSlant",
-            "angle",
-            "softRound",
-            "convex",
-            "slope",
-            "divot",
-            "riblet",
-            "hardEdge",
-            "artDeco",
-        ] {
-            if ui.button(crate::i18n::tr(ui.ctx(), bevel_name(b))).clicked() {
+        for (b, name) in BEVELS {
+            if ui.button(crate::i18n::tr(ui.ctx(), name)).clicked() {
                 run(app, "shape.effects", json!({"bevel": b}));
             }
         }
@@ -396,22 +382,19 @@ fn paint_freeform_icon(p: &egui::Painter, r: Rect, name: &str, ink: Color32) {
     p.add(egui::Shape::line(pts, egui::Stroke::new(1.3, ink)));
 }
 
-/// The name a bevel preset is listed under (`softRound` is "Soft Round").
-fn bevel_name(preset: &str) -> &str {
-    match preset {
-        "none" => "No Bevel",
-        "circle" => "Round",
-        "relaxedInset" => "Relaxed Inset",
-        "cross" => "Cross",
-        "coolSlant" => "Cool Slant",
-        "angle" => "Angle",
-        "softRound" => "Soft Round",
-        "convex" => "Convex",
-        "slope" => "Slope",
-        "divot" => "Divot",
-        "riblet" => "Riblet",
-        "hardEdge" => "Hard Edge",
-        "artDeco" => "Art Deco",
-        other => other,
-    }
-}
+/// The Bevel menu: each preset and the name it is listed under.
+pub(crate) const BEVELS: [(&str, &str); 13] = [
+    ("none", "No Bevel"),
+    ("circle", "Round"),
+    ("relaxedInset", "Relaxed Inset"),
+    ("cross", "Cross"),
+    ("coolSlant", "Cool Slant"),
+    ("angle", "Angle"),
+    ("softRound", "Soft Round"),
+    ("convex", "Convex"),
+    ("slope", "Slope"),
+    ("divot", "Divot"),
+    ("riblet", "Riblet"),
+    ("hardEdge", "Hard Edge"),
+    ("artDeco", "Art Deco"),
+];

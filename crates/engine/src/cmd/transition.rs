@@ -222,6 +222,16 @@ mod tests {
 
     use crate::Session;
 
+    /// The gallery's Wipe is the file format's own default, `<p:wipe/>`: it comes from the right.
+    #[test]
+    fn a_new_wipe_comes_from_the_right() {
+        let mut s = Session::with_new();
+        s.execute("transition.set", &json!({"kind": "wipe"})).expect("wipe");
+        let doc = &s.doc().expect("doc").doc;
+        let option = doc.slides[0].transition.as_ref().map(|t| t.option.clone()).expect("a transition");
+        assert_eq!(deckcraft_model::anim::transition_option_label("wipe", &option), "From Right");
+    }
+
     #[test]
     fn invalid_index_params_are_rejected_not_defaulted_to_selection() {
         let mut s = Session::with_new();

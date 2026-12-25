@@ -18,7 +18,7 @@ mod arrange;
 mod chart;
 mod design;
 mod draw;
-mod galleries;
+pub(crate) mod galleries;
 mod home;
 mod insert;
 mod masters;

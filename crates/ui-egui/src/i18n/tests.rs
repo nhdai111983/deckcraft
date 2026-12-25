@@ -158,6 +158,18 @@ fn gallery_names_from_the_engine_are_translated() {
     names.extend(deckcraft_model::table::table_styles().into_iter().map(|(_, name)| name));
     names.extend(deckcraft_geom::warp::CATALOG.iter().map(|w| w.label.to_string()));
     names.extend(deckcraft_model::anim::ANIMATIONS.iter().map(|a| a.1.to_string()));
+    for (kind, name, category, _, options) in deckcraft_model::anim::TRANSITIONS {
+        names.extend([name.to_string(), category.to_string()]);
+        names.extend(options.iter().filter(|o| !o.is_empty()).map(|o| deckcraft_model::anim::transition_option_label(kind, o).to_string()));
+    }
+    names.extend(["Entrance", "Emphasis", "Exit", "Motion Paths"].map(String::from));
+    // "5%" reads the same in both languages.
+    names.extend(crate::fillui::pattern_gallery().map(crate::fillui::pattern_label).filter(|l| l.contains(char::is_alphabetic)).map(String::from));
+    let bevels = crate::ribbon::galleries::BEVELS;
+    for preset in deckcraft_engine::cmd::three_d::BEVELS {
+        assert!(bevels.iter().any(|(id, _)| id == preset), "the Bevel menu lists {preset}");
+    }
+    names.extend(bevels.iter().map(|(_, name)| name.to_string()));
     let missing: Vec<&String> = names.iter().filter(|n| Language::Vi.lookup(n).is_none()).collect();
     assert!(missing.is_empty(), "no Vietnamese for {missing:?}");
 }
