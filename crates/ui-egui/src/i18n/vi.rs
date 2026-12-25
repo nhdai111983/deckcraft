@@ -1766,6 +1766,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Trapezoid: Uneven Sides", "Hình thang: hai cạnh bên không đều"),
     ("Regular Pentagon", "Ngũ giác đều"),
     ("Hexagon", "Lục giác"),
+    ("Pentagon", "Ngũ giác"),
     ("Heptagon", "Thất giác"),
     ("Octagon", "Bát giác"),
     ("Decagon", "Thập giác"),
