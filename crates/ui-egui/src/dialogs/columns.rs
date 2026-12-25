@@ -1,9 +1,12 @@
+use super::find::typed_inches;
+use super::lang_of;
 use super::{Color32, Dialog, SlideApp, Ui, Value, buttons, field, field_of, json, num_text};
+use crate::i18n::{Language, units};
 
 /// The Columns dialog's changed fields as `format.columns` params: Number and Spacing (inches,
 /// sent in points). A field left as the dialog showed it is left out, so each selected text box
 /// keeps its own value; `None` when neither field changed.
-fn columns_value(d: &Dialog, shown_count: &str, shown_spacing: &str) -> Result<Option<Value>, String> {
+fn columns_value(d: &mut Dialog, shown_count: &str, shown_spacing: &str) -> Result<Option<Value>, String> {
     let mut p = serde_json::Map::new();
     let count = field_of(d, "count");
     if count != shown_count {
@@ -12,15 +15,13 @@ fn columns_value(d: &Dialog, shown_count: &str, shown_spacing: &str) -> Result<O
     }
     let spacing = field_of(d, "spacing");
     if spacing != shown_spacing {
-        let inches = spacing
-            .trim()
-            .trim_end_matches("in")
-            .trim_end_matches('"')
-            .trim()
-            .parse::<f64>()
-            .ok()
-            .filter(|v| v.is_finite() && (0.0..=22.0).contains(v))
-            .ok_or("Spacing must be from 0 to 22 inches")?;
+        // NexusOffice: centimetres where the interface shows them.
+        let inches = match lang_of(d) {
+            Language::En => spacing.trim().trim_end_matches("in").trim_end_matches('"').trim().parse::<f64>().ok(),
+            _ => typed_inches(d, "spacing"),
+        }
+        .filter(|v| v.is_finite() && (0.0..=22.0).contains(v))
+        .ok_or("Spacing must be from 0 to 22 inches")?;
         p.insert("spacing".into(), json!(inches * 72.0));
     }
     Ok((!p.is_empty()).then_some(Value::Object(p)))
@@ -31,7 +32,11 @@ fn columns_value(d: &Dialog, shown_count: &str, shown_spacing: &str) -> Result<O
 /// the text box as it was.
 pub(super) fn columns_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let count = d.params.get("count").and_then(Value::as_u64).unwrap_or(1).to_string();
-    let spacing = num_text(d.params.get("spacing").and_then(Value::as_f64).unwrap_or(0.0) / 72.0);
+    let points = d.params.get("spacing").and_then(Value::as_f64).unwrap_or(0.0);
+    let spacing = match lang_of(d) {
+        Language::En => num_text(points / 72.0),
+        lang => units::format_length(lang, points),
+    };
     field(ui, d, "Number:", "count", &count);
     field(ui, d, "Spacing (in):", "spacing", &spacing);
     if let Some(err) = d.fields.get("error").cloned().filter(|s| !s.is_empty()) {

@@ -112,26 +112,21 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
     d.fields.insert(LANG_FIELD.into(), lang.code().into());
     // NexusOffice: the shared dialog look (sized to the content, 16 px padding).
     let mut window = crate::nexus_dialog::window(ctx, shown, egui::Id::unique(("dialog", d.id.clone()))).open(&mut open);
-    // Two columns of colour rows plus Save must fit the first frame (Theme Colors), as must Save
-    // in Theme Fonts. A later resize clips the buttons (the window size sticks) and clicks miss them.
+    // Two columns of colour rows must fit the first frame (Theme Colors); the height is the contents'.
     if d.id == "themeColors" {
-        window = window.default_size(vec2(760.0, 420.0)).min_width(720.0).min_height(420.0);
+        window = window.default_width(760.0).min_width(720.0);
     } else if d.id == "themeFonts" {
-        window = window.default_size(vec2(460.0, 320.0)).min_width(420.0).min_height(300.0);
+        window = window.default_width(460.0).min_width(420.0);
     }
     window.show(ctx, |ui| {
-        crate::nexus_dialog::dialog_style(ui);
-        ui.set_min_width(match d.id.as_str() {
-            "themeColors" => 700.0,
-            "themeFonts" => 400.0,
-            _ => crate::nexus_dialog::MIN_WIDTH,
-        });
-        if d.id == "themeColors" {
-            ui.set_min_height(360.0);
-        } else if d.id == "themeFonts" {
-            ui.set_min_height(280.0);
-        }
-        close = body(app, ui, &mut d);
+        crate::nexus_dialog::body(ui, |ui| {
+            ui.set_min_width(match d.id.as_str() {
+                "themeColors" => 700.0,
+                "themeFonts" => 400.0,
+                _ => crate::nexus_dialog::MIN_WIDTH,
+            });
+            close = body(app, ui, &mut d);
+        })
     });
     let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     if open && !close && !escape {
@@ -212,7 +207,7 @@ fn embedded_save_prompt(app: &mut SlideApp, ctx: &egui::Context, d: &Dialog) -> 
     Some(false)
 }
 
-/// NexusOffice: the shared footer (Hủy, then the primary button, right-aligned; Enter is OK).
+/// NexusOffice: the shared footer (the primary button, then Hủy, in the middle; Enter is OK).
 fn buttons(ui: &mut Ui, ok_label: &str) -> (bool, bool) {
     crate::nexus_dialog::footer(ui, ok_label, true)
 }

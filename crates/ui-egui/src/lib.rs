@@ -28,6 +28,7 @@ pub mod icons;
 pub mod media;
 pub mod menus;
 pub mod nexus;
+mod nexus_button_row;
 pub mod nexus_dialog;
 pub mod nexus_save_prompt;
 #[cfg(test)]

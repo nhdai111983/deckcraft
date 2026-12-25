@@ -43,7 +43,7 @@ pub(super) fn find_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
         ui.label(status);
     }
     let has = !text.is_empty();
-    // NexusOffice: the shared footer, Find Next (Enter) at the right edge.
+    // NexusOffice: the shared footer, Find Next (Enter) first.
     let secondary: &[(&str, bool)] =
         if replace_mode { &[("Close", true), ("Replace All", has), ("Replace", has)] } else { &[("Close", true), ("Replace…", true)] };
     let f = crate::nexus_dialog::footer_of(ui, secondary, "Find Next", has);

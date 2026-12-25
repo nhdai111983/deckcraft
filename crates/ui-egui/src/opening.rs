@@ -129,9 +129,7 @@ impl SlideApp {
             ui.add_space(6.0);
             ui.weak(self.ui.language.fill("Reading the file: {secs} s", &[("secs", &format!("{secs:.0}"))]));
             ui.add_space(6.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                cancel = ui.button(self.ui.language.tr("Cancel")).clicked();
-            });
+            crate::nexus_button_row::show(ui, false, |ui| cancel = ui.button(self.ui.language.tr("Cancel")).clicked());
         });
         if cancel || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
             self.cancel_opening();

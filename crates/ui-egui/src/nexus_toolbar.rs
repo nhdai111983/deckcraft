@@ -532,23 +532,9 @@ pub fn args_window(app: &mut SlideApp, ctx: &egui::Context) {
             if let Some(e) = &form.error {
                 ui.label(egui::RichText::new(e).color(Color32::from_rgb(0xBE, 0x12, 0x3C)));
             }
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if ui
-                    .add(
-                        egui::Button::new(egui::RichText::new(crate::i18n::tl(ui, "Run")).color(t.accent_text))
-                            .fill(t.accent)
-                            .min_size(vec2(72.0, 24.0)),
-                    )
-                    .clicked()
-                    || ui.input(|i| i.key_pressed(egui::Key::Enter))
-                {
-                    run = true;
-                }
-                if ui.button(crate::i18n::tl(ui, "Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                    done = true;
-                }
-            });
+            let (ok, cancel) = crate::nexus_dialog::footer(ui, "Run", true);
+            run |= ok;
+            done |= cancel || ui.input(|i| i.key_pressed(egui::Key::Escape));
         });
     if run {
         let mut p = Map::new();
