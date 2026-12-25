@@ -17,8 +17,8 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
     let names: Vec<(u32, String)> = st.shapes().iter().map(|s| (s.id.0, s.name.clone())).collect();
     let selected: Vec<u32> = st.selection.shapes.iter().map(|i| i.0).collect();
     // Play From starts at the effect last clicked here, or else the first effect of the selected
-    // shape; with nothing selected it is Play All. Reordering or removing forgets the click: the
-    // index would point at another effect.
+    // shape; with nothing selected it is Play All. Removing forgets the click: the index would point
+    // at another effect.
     let pick_id = egui::Id::unique(("anim_pane_pick", st.uid, st.selection.slide));
     let pick = ui.data(|m| m.get_temp::<usize>(pick_id));
     // A triggered effect is not on the click sequence, so it can't be played from.
@@ -28,42 +28,7 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
     // the selected shape. A triggered effect can be changed like any other.
     let own = |i: usize| anims.get(i).is_some_and(|a| selected.contains(&a.shape.0));
     let cur = pick.filter(|&i| own(i)).or_else(|| (0..anims.len()).find(|&i| own(i)));
-    ui.horizontal(|ui| {
-        let playing = app.anim_preview_active();
-        let label = match (playing, from) {
-            (true, _) => "■ Stop",
-            (false, Some(_)) => "▶ Play From",
-            (false, None) => "▶ Play All",
-        };
-        if ui.button(crate::i18n::tr(ui.ctx(), label)).clicked() {
-            let p = match (playing, from) {
-                (false, Some(i)) => json!({"on": true, "from": i}),
-                _ => json!({"on": !playing}),
-            };
-            run(app, "animation.preview", p);
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let last = anims.len().saturating_sub(1);
-            // From the right: Remove, Move Down, Move Up.
-            for (glyph, name, on) in
-                [("✕", "Remove", cur.is_some()), ("▼", "Move Down", cur.is_some_and(|i| i < last)), ("▲", "Move Up", cur.is_some_and(|i| i > 0))]
-            {
-                let said = crate::i18n::tl(ui, name).into_owned();
-                let r = ui.add_enabled(on, egui::Button::new(glyph).min_size(vec2(24.0, 22.0)));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, said.as_str()));
-                if let Some(i) = cur.filter(|_| r.on_hover_text(said.as_str()).clicked()) {
-                    match name {
-                        "Remove" => {
-                            ui.data_mut(|m| m.remove::<usize>(pick_id));
-                            run(app, "animation.remove", json!({"index": i}));
-                        }
-                        "Move Down" => reorder(app, ui, pick_id, i, i + 1),
-                        _ => reorder(app, ui, pick_id, i, i.saturating_sub(1)),
-                    }
-                }
-            }
-        });
-    });
+    toolbar(app, ui, pick_id, anims.len(), cur, from);
     ui.separator();
     if anims.is_empty() {
         ui.label(
@@ -231,27 +196,70 @@ pub(super) fn animation(app: &mut SlideApp, ui: &mut Ui) {
         p.line_segment([pos2(x, r.min.y), pos2(x, r.min.y + 5.0)], Stroke::new(1.0, t.text_faint));
         p.text(pos2(x, r.min.y + 6.0), Align2::CENTER_TOP, format!("{s}s"), theme::font(10.0), t.text_dim);
     }
-    // A row dragged up or down: a line where it would go, and the move on release.
-    if let Some((i, released)) = dropped
-        && let Some(at) = ui.input(|inp| inp.pointer.latest_pos())
-    {
-        let slot = rows.iter().filter(|r| r.center().y < at.y).count();
-        let to = if slot > i { slot - 1 } else { slot };
-        if released {
-            if to != i {
-                reorder(app, ui, pick_id, i, to);
-            }
-        } else if to != i
-            && let Some(y) = rows.get(slot).map(|r| r.min.y).or_else(|| rows.last().map(|r| r.max.y))
-        {
-            ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(2.0, t.accent));
-        }
+    if let Some((i, released)) = dropped {
+        drag_row(app, ui, pick_id, &rows, i, released);
     }
     if let Some((i, a)) = cur.and_then(|i| Some((i, anims.get(i)?))) {
         ui.separator();
         timing_rows(app, ui, i, a);
     }
     let _ = paint_anim_tile;
+}
+
+/// Play, and the buttons that move or remove effect `cur` of `count`.
+fn toolbar(app: &mut SlideApp, ui: &mut Ui, pick_id: egui::Id, count: usize, cur: Option<usize>, from: Option<usize>) {
+    ui.horizontal(|ui| {
+        let playing = app.anim_preview_active();
+        let label = match (playing, from) {
+            (true, _) => "■ Stop",
+            (false, Some(_)) => "▶ Play From",
+            (false, None) => "▶ Play All",
+        };
+        if ui.button(crate::i18n::tr(ui.ctx(), label)).clicked() {
+            let p = match (playing, from) {
+                (false, Some(i)) => json!({"on": true, "from": i}),
+                _ => json!({"on": !playing}),
+            };
+            run(app, "animation.preview", p);
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let last = count.saturating_sub(1);
+            // From the right: Remove, Move Down, Move Up.
+            for (glyph, name, on) in
+                [("✕", "Remove", cur.is_some()), ("▼", "Move Down", cur.is_some_and(|i| i < last)), ("▲", "Move Up", cur.is_some_and(|i| i > 0))]
+            {
+                let said = crate::i18n::tl(ui, name).into_owned();
+                let r = ui.add_enabled(on, egui::Button::new(glyph).min_size(vec2(24.0, 22.0)));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, said.as_str()));
+                if let Some(i) = cur.filter(|_| r.on_hover_text(said.as_str()).clicked()) {
+                    match name {
+                        "Remove" => {
+                            ui.data_mut(|m| m.remove::<usize>(pick_id));
+                            run(app, "animation.remove", json!({"index": i}));
+                        }
+                        "Move Down" => reorder(app, ui, pick_id, i, i + 1),
+                        _ => reorder(app, ui, pick_id, i, i.saturating_sub(1)),
+                    }
+                }
+            }
+        });
+    });
+}
+
+/// The row of effect `i` dragged up or down: a line where it would go, and the move on release.
+fn drag_row(app: &mut SlideApp, ui: &Ui, pick_id: egui::Id, rows: &[Rect], i: usize, released: bool) {
+    let Some(at) = ui.input(|inp| inp.pointer.latest_pos()) else { return };
+    let slot = rows.iter().filter(|r| r.center().y < at.y).count();
+    let to = if slot > i { slot - 1 } else { slot };
+    if released {
+        if to != i {
+            reorder(app, ui, pick_id, i, to);
+        }
+    } else if to != i
+        && let Some(y) = rows.get(slot).map(|r| r.min.y).or_else(|| rows.last().map(|r| r.max.y))
+    {
+        ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(2.0, Tokens::get(ui.ctx()).accent));
+    }
 }
 
 /// Moves effect `i` to place `to` and keeps it the one the pane works on.
