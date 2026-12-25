@@ -81,10 +81,12 @@ pub(super) fn smartart_gallery(
             if kinds.is_empty() {
                 continue;
             }
-            ui.label(egui::RichText::new(title).strong());
+            ui.label(egui::RichText::new(crate::i18n::tr(ui.ctx(), title)).strong());
             egui::Grid::new(("smartart_gallery", cat)).num_columns(4).spacing([6.0, 6.0]).show(ui, |ui| {
                 for (i, (k, label)) in kinds.iter().enumerate() {
                     let ctx = ui.ctx().clone();
+                    let label = crate::i18n::tr(&ctx, label).into_owned();
+                    let label = label.as_str();
                     let thumb = app.session.active().and_then(|d| app.textures.smartart(&ctx, &d.doc, slide, (k, style, colors), None, 192));
                     let r = ui
                         .vertical_centered(|ui| {
@@ -95,9 +97,9 @@ pub(super) fn smartart_gallery(
                                 }
                                 None => ui.add_sized([96.0, 60.0], egui::Button::new("").selected(*k == current)),
                             };
-                            ui.add(egui::Label::new(egui::RichText::new(*label).small()).truncate().selectable(false));
-                            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, *label));
-                            r.on_hover_text(*label)
+                            ui.add(egui::Label::new(egui::RichText::new(label).small()).truncate().selectable(false));
+                            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+                            r.on_hover_text(label)
                         })
                         .inner;
                     if r.hovered() {
@@ -318,22 +320,8 @@ pub fn effects_menu(app: &mut SlideApp, ui: &mut Ui) {
         }
     });
     ui.menu_button(crate::i18n::tr(ui.ctx(), "Bevel"), |ui| {
-        for b in [
-            "none",
-            "circle",
-            "relaxedInset",
-            "cross",
-            "coolSlant",
-            "angle",
-            "softRound",
-            "convex",
-            "slope",
-            "divot",
-            "riblet",
-            "hardEdge",
-            "artDeco",
-        ] {
-            if ui.button(b).clicked() {
+        for (b, name) in BEVELS {
+            if ui.button(crate::i18n::tr(ui.ctx(), name)).clicked() {
                 run(app, "shape.effects", json!({"bevel": b}));
             }
         }
@@ -393,3 +381,20 @@ fn paint_freeform_icon(p: &egui::Painter, r: Rect, name: &str, ink: Color32) {
     };
     p.add(egui::Shape::line(pts, egui::Stroke::new(1.3, ink)));
 }
+
+/// The Bevel menu: each preset and the name it is listed under.
+pub(crate) const BEVELS: [(&str, &str); 13] = [
+    ("none", "No Bevel"),
+    ("circle", "Round"),
+    ("relaxedInset", "Relaxed Inset"),
+    ("cross", "Cross"),
+    ("coolSlant", "Cool Slant"),
+    ("angle", "Angle"),
+    ("softRound", "Soft Round"),
+    ("convex", "Convex"),
+    ("slope", "Slope"),
+    ("divot", "Divot"),
+    ("riblet", "Riblet"),
+    ("hardEdge", "Hard Edge"),
+    ("artDeco", "Art Deco"),
+];

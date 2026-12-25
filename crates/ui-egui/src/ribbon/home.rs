@@ -172,7 +172,7 @@ fn new_slide_menu(app: &mut SlideApp, ui: &mut Ui) {
     }
     let desktop = app.services.pick_open.is_some();
     for (label, keep) in [("Reuse Slides…", false), ("Reuse Slides (Keep Source Formatting)…", true)] {
-        let r = ui.add_enabled(desktop, egui::Button::new(label));
+        let r = ui.add_enabled(desktop, egui::Button::new(crate::i18n::tr(ui.ctx(), label)));
         if r.clicked() {
             run(app, "app.reuseSlidesDialog", json!({"keepFormatting": keep}));
         }
@@ -212,11 +212,12 @@ fn font_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 let fams = font_families(app);
                 let theme_fonts: Vec<String> = fams.iter().take(2).cloned().collect();
                 dropdown(ui, "Font", &font, 150.0, en, |ui| {
+                    let lang = crate::i18n::current(ui.ctx());
                     for (k, f) in fams.iter().enumerate() {
                         let label = if k == 0 && theme_fonts.len() == 2 {
-                            format!("{f} (Headings)")
+                            lang.fill("{font} (Headings)", &[("font", f)])
                         } else if k == 1 && theme_fonts.len() == 2 {
-                            format!("{f} (Body)")
+                            lang.fill("{font} (Body)", &[("font", f)])
                         } else {
                             f.clone()
                         };

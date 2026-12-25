@@ -59,7 +59,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
             for (cls, label) in
                 [(AnimClass::Entrance, "Entrance"), (AnimClass::Emphasis, "Emphasis"), (AnimClass::Exit, "Exit"), (AnimClass::Path, "Motion Paths")]
             {
-                ui.label(egui::RichText::new(label).font(theme::bold(12.0)));
+                ui.label(egui::RichText::new(crate::i18n::tr(ui.ctx(), label)).font(theme::bold(12.0)));
                 ui.horizontal_wrapped(|ui| {
                     for a in deckcraft_model::anim::ANIMATIONS.iter().filter(|a| a.2 == cls) {
                         let (r, resp) = ui.allocate_exact_size(MENU_TILE, Sense::click());
@@ -93,7 +93,7 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
             ui.separator();
             for &(id, on) in &build_rows {
                 let label = if id == "byParagraph" { "By Paragraph" } else { "As One Object" };
-                if ui.selectable_label(on, label).clicked() {
+                if ui.selectable_label(on, crate::i18n::tr(ui.ctx(), label)).clicked() {
                     run(app, "animation.options", json!({"textBuild": id}));
                     ui.close();
                 }
@@ -111,13 +111,16 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
                     if ui
                         .button(format!(
                             "{} — {}",
-                            a.1,
-                            match a.2 {
-                                AnimClass::Entrance => "Entrance",
-                                AnimClass::Emphasis => "Emphasis",
-                                AnimClass::Exit => "Exit",
-                                _ => "Motion",
-                            }
+                            crate::i18n::tr(ui.ctx(), a.1),
+                            crate::i18n::tr(
+                                ui.ctx(),
+                                match a.2 {
+                                    AnimClass::Entrance => "Entrance",
+                                    AnimClass::Emphasis => "Emphasis",
+                                    AnimClass::Exit => "Exit",
+                                    _ => "Motion",
+                                }
+                            )
                         ))
                         .clicked()
                     {
@@ -349,6 +352,7 @@ mod animation_option_label_tests {
                 let label = animation_option_label(effect, option);
                 assert!(!label.is_empty(), "{effect}/{option}");
                 assert_ne!(label, option, "raw option shown for {effect}/{option}");
+                assert!(crate::i18n::Language::Vi.lookup(&label).is_some(), "no Vietnamese for {label:?}");
             }
         }
         assert_eq!(animation_option_label("fly", "lb"), "From Bottom-Left");
