@@ -80,7 +80,7 @@ pub(super) fn smartart_design(app: &mut SlideApp, ui: &mut Ui) {
                         ui.separator();
                     }
                     let on = colors == k || (colors.is_empty() && k == "colorful");
-                    if ui.selectable_label(on, label).clicked() {
+                    if ui.selectable_label(on, crate::i18n::tr(ui.ctx(), label)).clicked() {
                         run(app, "smartArt.colors", json!({"id": gid, "colors": k}));
                     }
                 }
@@ -95,7 +95,7 @@ pub(super) fn smartart_design(app: &mut SlideApp, ui: &mut Ui) {
                         ui.label(crate::i18n::tr(ui.ctx(), "3-D"));
                     }
                     let on = style == k || (style.is_empty() && k == "flat");
-                    if ui.selectable_label(on, label).clicked() {
+                    if ui.selectable_label(on, crate::i18n::tr(ui.ctx(), label)).clicked() {
                         run(app, "smartArt.style", json!({"id": gid, "style": k}));
                     }
                 }

@@ -86,8 +86,9 @@ pub fn dragged_duration(duration_ms: u32, dx: f32, pps: f32, factor: f64) -> u32
 }
 
 /// Tooltip text for a bar: `Start: 0.5s, End: 2.5s`.
-pub fn label(bar: &Bar) -> String {
-    format!("Start: {:.2}s, End: {:.2}s", bar.start, bar.start + bar.span)
+pub fn label(lang: crate::i18n::Language, bar: &Bar) -> String {
+    let (start, end) = (format!("{:.2}", bar.start), format!("{:.2}", bar.start + bar.span));
+    lang.fill("Start: {start}s, End: {end}s", &[("start", &start), ("end", &end)])
 }
 
 #[cfg(test)]
@@ -145,6 +146,6 @@ mod tests {
 
     #[test]
     fn label_text() {
-        assert_eq!(label(&Bar { anim: 0, step: None, start: 0.5, span: 2.0 }), "Start: 0.50s, End: 2.50s");
+        assert_eq!(label(crate::i18n::Language::En, &Bar { anim: 0, step: None, start: 0.5, span: 2.0 }), "Start: 0.50s, End: 2.50s");
     }
 }

@@ -680,7 +680,10 @@ pub fn gallery(
         if sel {
             painter.rect_stroke(frame, CornerRadius::same(4), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
         }
-        if resp.on_hover_text(tip(i)).clicked() {
+        // The tile's name, in the interface language, for its tooltip and for screen readers.
+        let name = crate::i18n::tr(ui.ctx(), &tip(i)).into_owned();
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, sel, name.as_str()));
+        if resp.on_hover_text(name.as_str()).clicked() {
             clicked = Some(i);
         }
     }
