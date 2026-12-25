@@ -335,6 +335,9 @@ icons! {
     Hamburger => "hamburger",
     /// NexusOffice WPS layout: the » that holds the ribbon tabs the top row has no room for.
     ChevronDoubleRight => "chevron-double-right",
+    // NexusOffice
+    /// Opens a dialog with every option of the commands beside it.
+    OpenDialog => "open-dialog",
 }
 
 /// Stroke width (in points) for an icon drawn at `size` points: ≈ size/16 at 16 pt, size/20 at

@@ -362,6 +362,20 @@ pub fn icon_toggle(ui: &mut Ui, icon: Icon, tip: &str, enabled: bool, on: bool) 
     resp.on_hover_text(tip)
 }
 
+/// NexusOffice: a small icon button at the end of a group's row that opens the dialog with all of
+/// its options. `label` is its command ("Font…"), `tip` its tooltip.
+pub fn dialog_button(ui: &mut Ui, label: &str, tip: &str, enabled: bool) -> Response {
+    let t = Tokens::get(ui.ctx());
+    let name = crate::i18n::face(ui.ctx(), label).into_owned();
+    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, 22.0), if enabled { Sense::click() } else { Sense::hover() });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
+    if let Some(c) = bg(ui, &resp, false, &t) {
+        ui.painter().rect_filled(rect, CornerRadius::same(4), c);
+    }
+    icons::paint(ui.painter(), rect.shrink(3.0), Icon::OpenDialog, t.text, !enabled);
+    resp.on_hover_text(crate::i18n::tl(ui, tip))
+}
+
 /// Icon with a colour bar under it and a dropdown arrow (Font Color, Highlight, Shape Fill…).
 pub fn color_split(ui: &mut Ui, icon: Icon, tip: &str, color: Color32, enabled: bool) -> (Response, Response) {
     let t = Tokens::get(ui.ctx());

@@ -1262,6 +1262,11 @@ fn draw_chrome_and_status(p: &Pen<'_>, icon: Icon) -> bool {
                 p.seg((4.0, y), (20.0, y), K);
             }
         }
+        I::OpenDialog => {
+            p.rect((3.0, 4.5, 21.0, 19.5), 1.8, N, K);
+            p.seg((3.0, 9.0), (21.0, 9.0), K);
+            p.rect((12.5, 13.0, 18.0, 16.5), 0.8, B, N);
+        }
         I::ChevronDoubleRight => {
             p.line(&[(5.5, 6.0), (11.5, 12.0), (5.5, 18.0)], K);
             p.line(&[(12.5, 6.0), (18.5, 12.0), (12.5, 18.0)], K);

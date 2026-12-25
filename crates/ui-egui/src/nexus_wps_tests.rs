@@ -2076,3 +2076,41 @@ fn the_draw_tab_puts_the_eraser_after_the_pens() {
     h.run_steps(2);
     assert!(matches!(&h.state().session.tool.kind, deckcraft_engine::ToolKind::Ink { mode, .. } if mode == "eraser"));
 }
+
+/// Every shape the last frame drew that has a part inside `area`, with its clip rectangle.
+fn shapes_in(h: &H, area: Rect) -> Vec<(Rect, egui::Shape)> {
+    fn flat(clip: Rect, shape: &egui::Shape, area: Rect, out: &mut Vec<(Rect, egui::Shape)>) {
+        match shape {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| flat(clip, s, area, out)),
+            s if area.intersects(s.visual_bounding_rect()) => out.push((clip, s.clone())),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for s in &h.output().shapes {
+        flat(s.clip_rect, &s.shape, area, &mut out);
+    }
+    out
+}
+
+/// The button (not the font list, which has the same name) that opens the Font dialog, and
+/// Paragraph's: an icon beside the others, not a word among them; the name stays for screen readers.
+#[test]
+fn font_and_paragraph_dialogs_open_from_an_icon_beside_the_others() {
+    use egui::accesskit::Role;
+    let mut h = harness((2400.0, 900.0), Language::Vi, true, |a| {
+        a.run("shape.insert", json!({"preset": "rect", "rect": [100, 100, 300, 200]})).unwrap();
+    });
+    let bold = h.get_all_by_label_contains("In đậm").next().unwrap().rect();
+    for (name, beside) in [("Phông chữ", "Màu chữ"), ("Đoạn", "Chuyển thành sơ đồ")] {
+        let r = h.get_by_role_and_label(Role::Button, name).rect();
+        assert!(r.width() < bold.width() * 1.5, "{name} is as small as the icons beside it: {r:?}");
+        let last = h.get_all_by_label_contains(beside).map(|n| n.rect().max.x).fold(f32::MIN, f32::max);
+        assert!((0.0..r.width()).contains(&(r.min.x - last)), "{name} follows {beside} ({last}): {r:?}");
+        let words = shapes_in(&h, r).into_iter().any(|(_, s)| matches!(s, egui::Shape::Text(_)));
+        assert!(!words, "{name} is drawn as an icon");
+    }
+    h.get_by_role_and_label(Role::Button, "Đoạn").click();
+    h.run_steps(4);
+    assert!(h.state().dialog.is_some(), "the paragraph dialog opened");
+}
