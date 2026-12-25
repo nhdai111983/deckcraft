@@ -112,7 +112,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Shape Outline",
             ["Shape Format", "Shape Styles"],
             None,
-            "{color?, none?, width?: pt, dash?: solid|dot|dash|lgDash|dashDot|sysDot|sysDash, cap?: flat|round|square, join?: round|bevel|miter, compound?: single|double|thickThin|thinThick|triple, head?: none|triangle|stealth|diamond|oval|arrow, tail?, headSize?: sm|med|lg, tailSize?, reset?, ids?}; a group also formats its members",
+            "{color?, none?, transparency?: 0–1, width?: pt, dash?: solid|dot|dash|lgDash|dashDot|sysDot|sysDash, cap?: flat|round|square, join?: round|bevel|miter, compound?: single|double|thickThin|thinThick|triple, head?: none|triangle|stealth|diamond|oval|arrow, tail?, headSize?: sm|med|lg, tailSize?, reset?, ids?}; a group also formats its members",
             has_selection,
             line
         ),
@@ -318,6 +318,32 @@ fn inherited_fills(s: &Session, p: &Value) -> Result<HashMap<ShapeId, Option<Fil
     Ok(fills)
 }
 
+/// The effective outline colour of each targeted shape, for a transparency change on an outline whose
+/// colour comes from the shape's style. A shape without an outline has none.
+fn inherited_line_fills(s: &Session, p: &Value) -> Result<HashMap<ShapeId, Fill>> {
+    let st = s.doc()?;
+    let mut fills = HashMap::new();
+    let Some(ctx) = super::text::ctx_for(&st.doc, &st.selection) else { return Ok(fills) };
+    for sh in targets(s, p)?.into_iter().filter_map(|id| st.shape(id)) {
+        deckcraft_model::walk(std::slice::from_ref(sh), &mut |sh, _| {
+            let (line, ph) = deckcraft_model::resolve::line(&ctx, sh);
+            if let Some(Fill::Solid { color }) = line.fill {
+                fills.insert(sh.id, Fill::solid(ColorRef::rgb(ctx.color(&color, ph))));
+            }
+        });
+    }
+    Ok(fills)
+}
+
+/// `color` at `transparency` (0 opaque, 1 clear), whatever its transparency was.
+fn at_transparency(mut color: ColorRef, transparency: f64) -> ColorRef {
+    color.mods.retain(|m| !matches!(m, ColorTransform::Alpha(_)));
+    if transparency > 0.0 {
+        color.mods.push(ColorTransform::Alpha(((1.0 - transparency.clamp(0.0, 1.0)) * 100_000.0).round() as i32));
+    }
+    color
+}
+
 /// Applies a `shape.fill` request to one shape: the fill, then its picture options, then transparency.
 fn apply_fill(
     sh: &mut deckcraft_model::Shape,
@@ -339,12 +365,8 @@ fn apply_fill(
     }
     if let Some(t) = transparency {
         let base = sh.fill.clone().or_else(|| inherited.get(&sh.id).cloned().flatten());
-        if let Some(Fill::Solid { mut color }) = base {
-            color.mods.retain(|m| !matches!(m, ColorTransform::Alpha(_)));
-            if t > 0.0 {
-                color.mods.push(ColorTransform::Alpha(((1.0 - t.clamp(0.0, 1.0)) * 100_000.0).round() as i32));
-            }
-            sh.fill = Some(Fill::Solid { color });
+        if let Some(Fill::Solid { color }) = base {
+            sh.fill = Some(Fill::Solid { color: at_transparency(color, t) });
         }
     }
     Ok(())
@@ -460,6 +482,36 @@ mod tests {
         let inner = group(&mut s, &ids[..2]);
         let outer = group(&mut s, &[inner, ids[2]]);
         (s, ids[..3].to_vec(), outer, ids[3])
+    }
+
+    /// An outline's transparency changes its colour's alpha and nothing else; an outline that takes its
+    /// colour from the shape's style gets it from there, and one with no line stays without.
+    #[test]
+    fn an_outlines_transparency_keeps_its_colour() {
+        let mut s = Session::with_new();
+        s.execute("slide.new", &json!({"layout": "blank"})).unwrap();
+        let id = s.execute("shape.insert", &json!({"preset": "rect", "rect": [40.0, 40.0, 120.0, 80.0]})).unwrap()["id"].as_u64().unwrap();
+        let shape = ShapeId(id as u32);
+        let shown = |s: &Session| {
+            let st = s.doc().unwrap();
+            let ctx = crate::cmd::text::ctx_for(&st.doc, &st.selection).unwrap();
+            let (line, ph) = deckcraft_model::resolve::line(&ctx, st.shape(shape).unwrap());
+            match line.fill {
+                Some(Fill::Solid { color }) => Some((color.alpha(), ctx.color(&color, ph))),
+                _ => None,
+            }
+        };
+        let (_, styled) = shown(&s).expect("the style's outline");
+        s.execute("shape.line", &json!({"ids": [id], "transparency": 0.4})).unwrap();
+        let (alpha, color) = shown(&s).expect("an outline");
+        assert!((alpha - 0.6).abs() < 0.001, "{alpha}");
+        assert_eq!([color.r, color.g, color.b], [styled.r, styled.g, styled.b], "the style's colour stays");
+        // Again: it replaces the first, and 0 is opaque.
+        s.execute("shape.line", &json!({"ids": [id], "transparency": 0.0})).unwrap();
+        assert_eq!(shown(&s).map(|(a, _)| a), Some(1.0));
+        s.execute("shape.line", &json!({"ids": [id], "none": true})).unwrap();
+        s.execute("shape.line", &json!({"ids": [id], "transparency": 0.5})).unwrap();
+        assert!(shown(&s).is_none(), "no outline stays no outline");
     }
 
     #[test]

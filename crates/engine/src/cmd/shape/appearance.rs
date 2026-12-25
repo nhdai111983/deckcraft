@@ -1,7 +1,7 @@
 use super::{
     ColorRef, ColorTransform, Dash, Effects, Fill, Geom, Glow, Gradient, GradientShape, GradientStop, Line, LineEnd, PictureFill, PictureMode,
-    Reflection, Result, Rgba, SchemeSlot, Session, Shadow, ShapeStyle, Value, apply_fill, bad, bool_or, color_param, color_value, edit_geometry,
-    edit_shapes, f64_param, inherited_fills, json, opt_usize_param, requested_fill, str_param, targets,
+    Reflection, Result, Rgba, SchemeSlot, Session, Shadow, ShapeStyle, Value, apply_fill, at_transparency, bad, bool_or, color_param, color_value,
+    edit_geometry, edit_shapes, f64_param, inherited_fills, inherited_line_fills, json, opt_usize_param, requested_fill, str_param, targets,
 };
 
 pub(super) fn adjust(s: &mut Session, p: &Value) -> Result<Value> {
@@ -241,6 +241,8 @@ pub(super) fn line(s: &mut Session, p: &Value) -> Result<Value> {
     let none = bool_or(p, "none", false);
     let color = color_param(p, "color");
     let width = f64_param(p, "width").map(|w| w.clamp(0.0, 1584.0));
+    let transparency = f64_param(p, "transparency").filter(|t| t.is_finite());
+    let inherited = if transparency.is_some() { inherited_line_fills(s, p)? } else { Default::default() };
     let dash = str_param(p, "dash").map(|d| Dash::Preset { name: d.to_string() });
     let head = str_param(p, "head").map(line_end);
     let tail = str_param(p, "tail").map(line_end);
@@ -280,6 +282,11 @@ pub(super) fn line(s: &mut Session, p: &Value) -> Result<Value> {
             if l.fill.is_none() || matches!(l.fill, Some(Fill::None)) && !none {
                 l.fill = Some(Fill::solid(ColorRef::scheme(SchemeSlot::Tx1)));
             }
+        }
+        if let Some(t) = transparency
+            && let Some(Fill::Solid { color }) = l.fill.clone().or_else(|| inherited.get(&sh.id).cloned())
+        {
+            l.fill = Some(Fill::Solid { color: at_transparency(color, t) });
         }
         if dash.is_some() {
             l.dash.clone_from(&dash);

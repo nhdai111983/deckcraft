@@ -1,7 +1,11 @@
 use super::effect_presets;
-use super::{Fill, Icon, ShapeKind, SlideApp, Tokens, Ui, color_button, cref_param, json, run, scheme, theme, widgets};
+use super::{Color32, FIELD_W, Fill, Icon, ShapeKind, SlideApp, Tokens, Ui, color_button, cref_param, json, run, scheme, theme, widgets};
 use crate::i18n::{tl, tl_in};
 use crate::nexus_dialog::Inputs as _;
+use deckcraft_color::{ColorScheme, Rgba};
+use deckcraft_model::resolve;
+use deckcraft_model::style::{Dash, Line};
+use deckcraft_model::text::{Anchor, AutoFit, BodyProps};
 
 /// Percent transparency (0 = opaque) of a solid fill, the same number `shape.fill`'s
 /// `transparency` parameter writes as an alpha transform. Anything else (no fill, a
@@ -24,6 +28,90 @@ pub(super) fn fill_transparency_to_apply(shown_percent: f32, seed_percent: f32) 
         return None;
     }
     Some(f64::from(shown) / 100.0)
+}
+
+/// The solid color of `fill` on screen, with its transparency; `None` for any other fill.
+fn solid_color(fill: Option<&Fill>, ph: Option<Rgba>, sc: &ColorScheme) -> Option<Color32> {
+    match fill {
+        Some(Fill::Solid { color }) => Some(theme::to_color32(color.resolve(sc, ph))),
+        _ => None,
+    }
+}
+
+/// What a shape shows when its own properties and those it takes from its style, its layout and its
+/// master are put together.
+#[derive(Default)]
+struct Shown {
+    fill: Option<Color32>,
+    line: Option<Color32>,
+    line_transparency: f32,
+    line_props: Line,
+    text: Option<Color32>,
+    body: BodyProps,
+}
+
+fn shown(app: &SlideApp, sh: &deckcraft_model::Shape) -> Shown {
+    let Some(st) = app.session.active() else { return Shown::default() };
+    let Some(ctx) = deckcraft_engine::cmd::text::ctx_for(&st.doc, &st.selection) else { return Shown::default() };
+    let sc = scheme(app);
+    let (fill, fill_ph) = resolve::fill(&ctx, sh);
+    let (line_props, line_ph) = resolve::line(&ctx, sh);
+    let first = sh.text.as_ref().and_then(|t| t.paragraphs.first());
+    let text = first.map(|p| {
+        let own = p.runs.first().map(|r| r.props.clone()).unwrap_or_default();
+        theme::to_color32(resolve::text_color(&ctx, &resolve::run(&ctx, sh, p, &own)))
+    });
+    Shown {
+        fill: solid_color(fill.as_ref(), fill_ph, &sc),
+        line: solid_color(line_props.fill.as_ref(), line_ph, &sc),
+        line_transparency: solid_fill_transparency_percent(line_props.fill.as_ref()),
+        line_props,
+        text,
+        body: resolve::body(&ctx, sh),
+    }
+}
+
+/// A row with a transparency slider that runs `cmd` with `{transparency: 0–1}` once the user is done
+/// with it. `seed` is the shape's own value in percent. `name`, in the interface language, is what a
+/// screen reader says instead of the label, for a pane with more than one of these.
+fn transparency_row(app: &mut SlideApp, ui: &mut Ui, salt: (&str, u32), seed: f32, cmd: &str, name: Option<String>) {
+    ui.horizontal(|ui| {
+        let label = ui.label_cell(FIELD_W, tl(ui, "Transparency"));
+        // Seed from this shape. A shared temp defaulted to 0, so a shape that was
+        // already 40% transparent showed as opaque, and leaving the slider wrote 0.
+        let id = ui.scope_id().with(salt);
+        let mut v: f32 = ui.data_mut(|d| d.get_temp(id).unwrap_or(seed));
+        let r = ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut v, 0.0..=100.0).suffix("%")));
+        let r = match name {
+            Some(name) => {
+                r.widget_info(|| egui::WidgetInfo::slider(true, f64::from(v), &name));
+                r
+            }
+            None => r.labelled_by(label.id),
+        };
+        if r.drag_stopped() || r.lost_focus() {
+            if let Some(t) = fill_transparency_to_apply(v, seed) {
+                run(app, cmd, json!({"transparency": t}));
+            }
+            ui.data_mut(|d| d.remove::<f32>(id));
+        } else if r.dragged() || r.changed() {
+            ui.data_mut(|d| d.insert_temp(id, v));
+        }
+    });
+}
+
+/// A row of choices with the one in use marked. Returns the one clicked.
+fn choice_row<'a>(ui: &mut Ui, label: &str, items: &[(String, &'a str)], current: Option<&str>) -> Option<&'a str> {
+    let mut picked = None;
+    ui.horizontal(|ui| {
+        ui.label_cell(FIELD_W, tl(ui, label));
+        for (text, value) in items {
+            if ui.selectable_label(current == Some(*value), text.as_str()).clicked() {
+                picked = Some(*value);
+            }
+        }
+    });
+    picked
 }
 
 fn format_tabs(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
@@ -97,7 +185,8 @@ fn effects_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
     }
     let shadow = fx.inner_shadow.as_ref().or(fx.outer_shadow.as_ref());
     if let Some(sw) = shadow {
-        color_button(app, ui, "Color", None, |c| ("shape.effects".into(), json!({"shadowProps": {"color": c.as_ref().map(cref_param)}})));
+        let now = theme::to_color32(sw.color.resolve(&scheme(app), None));
+        color_button(app, ui, "Color", Some(now), None, |c| ("shape.effects".into(), json!({"shadowProps": {"color": c.as_ref().map(cref_param)}})));
         fx_slider(
             app,
             ui,
@@ -117,9 +206,11 @@ fn effects_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
     }
     ui.add_space(6.0);
     ui.label(egui::RichText::new(tl(ui, "Reflection")).font(theme::bold(13.0)));
+    // The preset in use is the one with its size; a size set below is none of them.
+    let size = fx.reflection.as_ref().map(|r| (r.end_pos * 100.0).round() as i64);
     ui.horizontal_wrapped(|ui| {
-        for (l, v) in [("None", "none"), ("Tight", "tight"), ("Half", "half"), ("Full", "full")] {
-            if ui.button(tl_in(ui, "reflection", v, l)).clicked() {
+        for (l, v, of) in [("None", "none", None), ("Tight", "tight", Some(35)), ("Half", "half", Some(55)), ("Full", "full", Some(90))] {
+            if ui.selectable_label(size == of, tl_in(ui, "reflection", v, l)).clicked() {
                 run(app, "shape.effects", json!({"reflection": v}));
             }
         }
@@ -149,7 +240,8 @@ fn effects_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
     }
     fx_slider(app, ui, ("glow", sh.id.0, "r"), "Size", radius, 0.0..=150.0, " pt", "glowProps", "radius", 1.0);
     if let Some(g) = &fx.glow {
-        color_button(app, ui, "Color", None, |c| ("shape.effects".into(), json!({"glowProps": {"color": c.as_ref().map(cref_param)}})));
+        let now = theme::to_color32(g.color.resolve(&scheme(app), None));
+        color_button(app, ui, "Color", Some(now), None, |c| ("shape.effects".into(), json!({"glowProps": {"color": c.as_ref().map(cref_param)}})));
         fx_slider(
             app,
             ui,
@@ -321,35 +413,41 @@ pub(super) fn format_shape(app: &mut SlideApp, ui: &mut Ui) {
         "size" => size_tab(app, ui, &sh, x, single, uid),
         "text" => {
             ui.label(egui::RichText::new(tl(ui, "Text Fill")).font(theme::bold(13.0)));
-            color_button(app, ui, "Color", None, |c| match c {
+            let now = shown(app, &sh);
+            color_button(app, ui, "Color", now.text, None, |c| match c {
                 Some(c) => ("format.color".into(), json!({"color": cref_param(&c)})),
                 None => ("format.color".into(), json!({"color": "tx1"})),
             });
             text_transparency_slider(app, ui, &sh);
             ui.add_space(6.0);
             ui.label(egui::RichText::new(tl(ui, "Text Box")).font(theme::bold(13.0)));
-            ui.horizontal(|ui| {
-                ui.label(tl(ui, "Vertical alignment"));
-                for (l, a) in [("Top", "top"), ("Middle", "middle"), ("Bottom", "bottom")] {
-                    if ui.small_button(tl(ui, l)).clicked() {
-                        run(app, "format.anchor", json!({"anchor": a}));
-                    }
+            let anchors = [("Top", "top"), ("Middle", "middle"), ("Bottom", "bottom")].map(|(l, v)| (tl(ui, l).into_owned(), v));
+            let anchor = match now.body.anchor.unwrap_or(Anchor::Top) {
+                Anchor::Top => Some("top"),
+                Anchor::Middle => Some("middle"),
+                Anchor::Bottom => Some("bottom"),
+                Anchor::Justified | Anchor::Distributed => None,
+            };
+            if let Some(a) = choice_row(ui, "Vertical alignment", &anchors, anchor) {
+                run(app, "format.anchor", json!({"anchor": a}));
+            }
+            let fit = match now.body.autofit {
+                None | Some(AutoFit::None) => "none",
+                Some(AutoFit::Shrink { .. }) => "shrink",
+                Some(AutoFit::Shape) => "resize",
+            };
+            for (l, m) in [("Do not Autofit", "none"), ("Shrink text on overflow", "shrink"), ("Resize shape to fit text", "resize")] {
+                if ui.radio_button(fit == m, tl(ui, l)).clicked() {
+                    run(app, "format.autofit", json!({"mode": m}));
                 }
-            });
-            ui.horizontal_wrapped(|ui| {
-                for (l, m) in [("Do not Autofit", "none"), ("Shrink text on overflow", "shrink"), ("Resize shape to fit text", "resize")] {
-                    if ui.small_button(tl(ui, l)).clicked() {
-                        run(app, "format.autofit", json!({"mode": m}));
-                    }
-                }
-            });
-            let wrap = sh.text.as_ref().and_then(|t| t.body.wrap).unwrap_or(true);
+            }
+            let wrap = now.body.wrap.unwrap_or(true);
             let mut w = wrap;
             if ui.check_box(&mut w, tl(ui, "Wrap text in shape")).changed() {
                 run(app, "format.wrap", json!({"on": w}));
             }
             ui.label(tl(ui, "Margins (pt)"));
-            let b = sh.text.as_ref().map(|t| t.body.clone()).unwrap_or_default();
+            let b = &now.body;
             for (l, k, v) in [
                 ("Left", "left", b.inset_l.unwrap_or(7.2)),
                 ("Right", "right", b.inset_r.unwrap_or(7.2)),
@@ -357,16 +455,16 @@ pub(super) fn format_shape(app: &mut SlideApp, ui: &mut Ui) {
                 ("Bottom", "bottom", b.inset_b.unwrap_or(3.6)),
             ] {
                 ui.horizontal(|ui| {
-                    ui.label_cell(60.0, tl_in(ui, "margin", k, l));
+                    ui.label_cell(FIELD_W, tl_in(ui, "margin", k, l));
                     if let Some(nv) = widgets::spinner(ui, &format!("m{k}"), l, v, 1.0, " pt", 60.0) {
                         run(app, "format.margins", json!({k: nv.max(0.0)}));
                     }
                 });
             }
             ui.horizontal(|ui| {
-                ui.label(tl(ui, "Columns"));
+                ui.label_cell(FIELD_W, tl(ui, "Columns"));
                 for n in 1..=3 {
-                    if ui.small_button(n.to_string()).clicked() {
+                    if ui.selectable_label(b.columns.unwrap_or(1) == n, n.to_string()).clicked() {
                         run(app, "format.columns", json!({"count": n, "spacing": 18}));
                     }
                 }
@@ -400,6 +498,7 @@ pub(super) fn format_shape(app: &mut SlideApp, ui: &mut Ui) {
         }
         _ => {
             // Fill & Line.
+            let now = shown(app, &sh);
             ui.label(egui::RichText::new(tl(ui, "Fill")).font(theme::bold(13.0)));
             let members_background = members_have_background_fill(&sh);
             let kind = match &sh.fill {
@@ -446,7 +545,7 @@ pub(super) fn format_shape(app: &mut SlideApp, ui: &mut Ui) {
             // gradient takes its colors from its stops, and a pattern takes them from its Foreground
             // and Background menus below.
             if matches!(kind, "solid" | "auto") {
-                color_button(app, ui, "Color", Some("No Fill"), |c| match c {
+                color_button(app, ui, "Color", now.fill, Some("No Fill"), |c| match c {
                     Some(c) => ("shape.fill".into(), json!({"color": cref_param(&c)})),
                     None => ("shape.fill".into(), json!({"none": true})),
                 });
@@ -454,29 +553,13 @@ pub(super) fn format_shape(app: &mut SlideApp, ui: &mut Ui) {
             // `shape.fill {transparency}` changes a solid fill (an automatic one through its
             // effective color) and a picture fill; a gradient has a transparency per stop.
             let transparency = !members_background && matches!(sh.fill, None | Some(Fill::Solid { .. } | Fill::Picture(_)));
-            ui.horizontal(|ui| {
-                if !transparency {
-                    return;
-                }
-                let label = ui.label(tl(ui, "Transparency"));
-                // Seed from this shape. A shared temp defaulted to 0, so a shape that was
-                // already 40% transparent showed as opaque, and leaving the slider wrote 0.
+            if transparency {
                 let seed = match &sh.fill {
                     Some(Fill::Picture(pf)) => ((1.0 - pf.alpha.unwrap_or(1.0)) * 100.0) as f32,
                     fill => solid_fill_transparency_percent(fill.as_ref()),
                 };
-                let id = ui.scope_id().with(("ftr", sh.id.0));
-                let mut v: f32 = ui.data_mut(|d| d.get_temp(id).unwrap_or(seed));
-                let r = ui.add(crate::i18n::units::slider(ui, egui::Slider::new(&mut v, 0.0..=100.0).suffix("%"))).labelled_by(label.id);
-                if r.drag_stopped() || r.lost_focus() {
-                    if let Some(t) = fill_transparency_to_apply(v, seed) {
-                        let _ = app.run("shape.fill", json!({"transparency": t}));
-                    }
-                    ui.data_mut(|d| d.remove::<f32>(id));
-                } else if r.dragged() || r.changed() {
-                    ui.data_mut(|d| d.insert_temp(id, v));
-                }
-            });
+                transparency_row(app, ui, ("ftr", sh.id.0), seed, "shape.fill", None);
+            }
             // A group that keeps a fill for its pictures shows no editor for that fill while its
             // shapes have the slide background fill.
             let shown_fill = sh.fill.as_ref().filter(|_| !members_background);
@@ -511,25 +594,39 @@ pub(super) fn format_shape(app: &mut SlideApp, ui: &mut Ui) {
             if ui.radio_button(sh.line.is_none(), tl(ui, "Automatic")).clicked() {
                 run(app, "shape.line", json!({"reset": true}));
             }
-            color_button(app, ui, "Color", Some("No Outline"), |c| match c {
+            color_button(app, ui, "Color", now.line, Some("No Outline"), |c| match c {
                 Some(c) => ("shape.line".into(), json!({"color": cref_param(&c)})),
                 None => ("shape.line".into(), json!({"none": true})),
             });
+            // Only an outline of one color has a transparency to set.
+            if now.line.is_some() {
+                let name = tl(ui, "Transparency of the line").into_owned();
+                transparency_row(app, ui, ("ltr", sh.id.0), now.line_transparency, "shape.line", Some(name));
+            }
             ui.horizontal(|ui| {
-                ui.label(tl_in(ui, "line", "width", "Width"));
-                let w = sh.line.as_ref().and_then(|l| l.width).unwrap_or(0.75);
+                ui.label_cell(FIELD_W, tl_in(ui, "line", "width", "Width"));
+                let w = now.line_props.width.unwrap_or(0.75);
                 if let Some(v) = widgets::spinner(ui, "lw", "Width", w, 0.25, " pt", 60.0) {
                     run(app, "shape.line", json!({"width": v.max(0.0)}));
                 }
             });
-            ui.horizontal_wrapped(|ui| {
-                ui.label(tl_in(ui, "line", "dash", "Dash"));
-                for (l, d) in [("—", "solid"), ("···", "sysDot"), ("- -", "dash"), ("-·-", "dashDot"), ("— —", "lgDash")] {
-                    if ui.small_button(tl(ui, l)).clicked() {
-                        run(app, "shape.line", json!({"dash": d}));
-                    }
-                }
-            });
+            let dashes = [
+                ("Solid", "solid"),
+                ("Round Dot", "sysDot"),
+                ("Square Dot", "sysDash"),
+                ("Dash", "dash"),
+                ("Dash Dot", "dashDot"),
+                ("Long Dash", "lgDash"),
+                ("Long Dash Dot", "lgDashDot"),
+                ("Long Dash Dot Dot", "lgDashDotDot"),
+            ];
+            // A pattern of the file's own, or a preset the menu leaves out, reads "Custom".
+            let dash = match &now.line_props.dash {
+                None => "solid",
+                Some(Dash::Preset { name }) => dashes.iter().find(|(_, v)| v == name).map_or("Custom", |(_, v)| *v),
+                Some(Dash::Custom { .. }) => "Custom",
+            };
+            line_choice(app, ui, "Dash type", "dash", dash, &dashes);
             line_details(app, ui, &sh);
         }
     }
