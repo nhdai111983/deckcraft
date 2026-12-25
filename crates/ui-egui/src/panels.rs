@@ -7,6 +7,7 @@ use egui::{Align2, Color32, CornerRadius, Rect, Sense, Stroke, Ui, pos2, vec2};
 use serde_json::{Value, json};
 
 use crate::icons::{self, Icon};
+use crate::nexus_dialog::Inputs as _;
 use crate::ribbon::{cref_param, paint_anim_tile};
 use crate::theme::{self, Tokens};
 use crate::{SlideApp, widgets};
@@ -90,24 +91,33 @@ fn scheme(app: &SlideApp) -> deckcraft_color::ColorScheme {
     app.session.active().and_then(|d| d.doc.masters.first().map(|m| m.scheme())).unwrap_or_else(|| deckcraft_model::Theme::default().colors)
 }
 
+/// The width of the label column of the Format pane's rows.
+const FIELD_W: f32 = 112.0;
+
+/// A row with a color menu. `now` is the color in use, shown in the chip before the button.
 fn color_button(
     app: &mut SlideApp,
     ui: &mut Ui,
     label: &str,
+    now: Option<Color32>,
     none_label: Option<&str>,
     on_pick: impl Fn(Option<deckcraft_model::ColorRef>) -> (String, Value),
 ) {
     let sc = scheme(app);
+    let border = Tokens::get(ui.ctx()).border;
     ui.horizontal(|ui| {
-        ui.label(tl(ui, label));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let r = widgets::drop_button(ui, "Color", vec2(70.0, 22.0), true);
-            widgets::color_popup(&r).show(|ui| {
-                if let Some(c) = widgets::color_grid(ui, &sc, none_label) {
-                    let (id, p) = on_pick(c);
-                    run(app, &id, p);
-                }
-            });
+        ui.label_cell(FIELD_W, tl(ui, label));
+        let (chip, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+        match now {
+            Some(c) => ui.painter().rect(chip, CornerRadius::same(3), c, Stroke::new(1.0, border), egui::StrokeKind::Inside),
+            None => ui.painter().rect_stroke(chip, CornerRadius::same(3), Stroke::new(1.0, border), egui::StrokeKind::Inside),
+        };
+        let r = widgets::drop_button(ui, "Color", vec2(70.0, 22.0), true);
+        widgets::color_popup(&r).show(|ui| {
+            if let Some(c) = widgets::color_grid(ui, &sc, none_label) {
+                let (id, p) = on_pick(c);
+                run(app, &id, p);
+            }
         });
     });
 }
