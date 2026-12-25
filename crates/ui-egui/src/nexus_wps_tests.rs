@@ -2147,3 +2147,27 @@ fn the_chosen_gallery_tile_is_whole_inside_the_strip() {
         }
     }
 }
+
+/// Transitions' timing: Sound beside Duration, On Mouse Click beside After, in two rows; the
+/// sound list is boxed like the other lists.
+#[test]
+fn transition_timing_is_two_rows_of_two() {
+    let mut h = harness((2400.0, 900.0), Language::Vi, true, |a| a.ui.tab = "Transitions".into());
+    h.run_steps(30);
+    let sound = h.get_by_role(egui::accesskit::Role::ComboBox).rect();
+    let at = |name: &str| h.get_by_label(name).rect();
+    let (duration, seconds) = (at("Thời lượng:"), at("Duration value"));
+    let (click, after, wait) = (at("Khi bấm chuột"), at("Sau:"), at("After value"));
+    let level = |a: Rect, b: Rect| (a.center().y - b.center().y).abs() < 3.0;
+    assert!(level(sound, duration) && level(sound, seconds), "{sound:?} {duration:?} {seconds:?}");
+    assert!(level(click, after) && level(after, wait), "{click:?} {after:?} {wait:?}");
+    assert!(click.min.y >= sound.max.y - 1.0, "the second row is under the first: {click:?} {sound:?}");
+    for (left, right) in [(sound, duration), (duration, seconds), (click, after), (after, wait)] {
+        assert!(right.min.x - left.max.x >= 7.0, "{left:?} and {right:?} are apart");
+    }
+    let boxed = shapes_in(&h, sound).iter().any(|(_, s)| match s {
+        egui::Shape::Rect(r) => r.stroke.width > 0.0 && r.rect.width() <= sound.width() + 2.0 && r.rect.width() >= sound.width() - 2.0,
+        _ => false,
+    });
+    assert!(boxed, "the sound list has a frame");
+}

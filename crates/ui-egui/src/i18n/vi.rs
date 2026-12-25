@@ -2369,6 +2369,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Decrease", "Giảm"),
     // The strip's folded groups (nexus_wps_groups.rs).
     ("Draw Shapes", "Vẽ hình"),
+    ("Sound", "Âm thanh"),
     ("Convert Ink", "Chuyển nét vẽ"),
     ("Customize Theme", "Tùy chỉnh chủ đề"),
     ("Start Show", "Bắt đầu chiếu"),

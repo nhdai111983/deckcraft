@@ -73,74 +73,85 @@ pub(super) fn transitions(app: &mut SlideApp, ui: &mut Ui) {
         });
     });
     group(ui, |ui| {
-        // Sound in its own column, so the timing column keeps its three rows.
+        // NexusOffice: two rows of two (Sound and Duration, On Mouse Click and After), in columns.
         rows(ui, |ui| {
-            ui.horizontal(|ui| {
-                let field = ui.label(crate::i18n::tr(ui.ctx(), "Sound:"));
-                let stop = cur.as_ref().is_some_and(|t| t.stop_sound);
-                let name = cur
-                    .as_ref()
-                    .and_then(|t| t.sound)
-                    .and_then(|m| app.session.active().and_then(|d| d.doc.media(m).map(|i| i.name.trim_end_matches(".wav").to_string())))
-                    .unwrap_or_else(|| app.ui.language.tr(if stop { "[Stop Previous Sound]" } else { "[No Sound]" }).into_owned());
-                let combo = craft_ui::ComboBox::from_id_salt("transition_sound").width(140.0).selected_text(name).show_ui(ui, |ui| {
-                    let none = cur.as_ref().is_none_or(|t| t.sound.is_none() && !t.stop_sound);
-                    if ui.selectable_label(none, crate::i18n::tr(ui.ctx(), "[No Sound]")).clicked() {
-                        run(app, "transition.sound", json!({"none": true}));
-                    }
-                    if ui.selectable_label(stop, crate::i18n::tr(ui.ctx(), "[Stop Previous Sound]")).clicked() {
-                        run(app, "transition.sound", json!({"stopPrevious": true}));
-                    }
-                    ui.separator();
-                    for (id, label) in deckcraft_engine::sounds::BUILTIN {
-                        if ui.button(crate::i18n::tl(ui, label)).clicked() {
-                            let lp = cur.as_ref().is_some_and(|t| t.sound_loop);
-                            run(app, "transition.sound", json!({"builtin": id, "loop": lp}));
-                        }
-                    }
-                    ui.separator();
-                    let can_pick = app.services.pick_open.is_some();
-                    let r = ui.add_enabled(can_pick, egui::Button::new(crate::i18n::tr(ui.ctx(), "Other Sound…")));
-                    if r.clicked() {
-                        app.pick_transition_sound();
-                    }
-                    r.on_disabled_hover_text(crate::i18n::tl(ui, "Choosing a sound file needs the desktop app"));
-                    ui.separator();
-                    let has = cur.as_ref().is_some_and(|t| t.sound.is_some());
-                    let mut lp = cur.as_ref().is_some_and(|t| t.sound_loop);
-                    if ui.framed(|ui| ui.add_enabled(has, egui::Checkbox::new(&mut lp, crate::i18n::tl(ui, "Loop Until Next Sound")))).changed() {
-                        run(app, "transition.sound", json!({"loop": lp}));
+            egui::Grid::new("transition_timing").num_columns(2).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = FIELD_GAP;
+                    ui.label(crate::i18n::tr(ui.ctx(), "Sound:"));
+                    sound_list(app, ui, cur.as_ref());
+                });
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = FIELD_GAP;
+                    ui.label(crate::i18n::tr(ui.ctx(), "Duration:"));
+                    let d = cur.as_ref().map(|t| t.duration_ms as f64 / 1000.0).unwrap_or(1.0);
+                    if let Some(v) = widgets::spinner(ui, "tdur", "Duration", d, 0.25, "", 46.0) {
+                        run(app, "transition.timing", json!({"duration": (v.max(0.0) * 1000.0).round() as u64}));
                     }
                 });
-                let _ = combo.response.labelled_by(field.id);
-            });
-        });
-        rows(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(crate::i18n::tr(ui.ctx(), "Duration:"));
-                let d = cur.as_ref().map(|t| t.duration_ms as f64 / 1000.0).unwrap_or(1.0);
-                if let Some(v) = widgets::spinner(ui, "tdur", "Duration", d, 0.25, "", 46.0) {
-                    run(app, "transition.timing", json!({"duration": (v.max(0.0) * 1000.0).round() as u64}));
-                }
-            });
-            ui.horizontal(|ui| {
-                let mut click = cur.as_ref().is_none_or(|t| t.advance_on_click);
-                if ui.check_box(&mut click, crate::i18n::tr(ui.ctx(), "On Mouse Click")).changed() {
-                    run(app, "transition.timing", json!({"onClick": click}));
-                }
-            });
-            ui.horizontal(|ui| {
-                let after = cur.as_ref().and_then(|t| t.advance_after_ms);
-                let mut on = after.is_some();
-                if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "After:")).changed() {
-                    run(app, "transition.timing", json!({"after": if on { json!(after.unwrap_or(0)) } else { Value::Null }}));
-                }
-                if let Some(v) = widgets::spinner(ui, "tafter", "After", after.unwrap_or(0) as f64 / 1000.0, 1.0, "", 46.0) {
-                    run(app, "transition.timing", json!({"after": (v.max(0.0) * 1000.0).round() as u64}));
-                }
+                ui.end_row();
+                ui.horizontal(|ui| {
+                    let mut click = cur.as_ref().is_none_or(|t| t.advance_on_click);
+                    if ui.check_box(&mut click, crate::i18n::tr(ui.ctx(), "On Mouse Click")).changed() {
+                        run(app, "transition.timing", json!({"onClick": click}));
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = FIELD_GAP;
+                    let after = cur.as_ref().and_then(|t| t.advance_after_ms);
+                    let mut on = after.is_some();
+                    if ui.check_box(&mut on, crate::i18n::tr(ui.ctx(), "After:")).changed() {
+                        run(app, "transition.timing", json!({"after": if on { json!(after.unwrap_or(0)) } else { Value::Null }}));
+                    }
+                    if let Some(v) = widgets::spinner(ui, "tafter", "After", after.unwrap_or(0) as f64 / 1000.0, 1.0, "", 46.0) {
+                        run(app, "transition.timing", json!({"after": (v.max(0.0) * 1000.0).round() as u64}));
+                    }
+                });
+                ui.end_row();
             });
         });
         big(app, ui, Icon::ApplyToAll, "Apply\nTo All", "transition.applyAll", json!({}));
+    });
+}
+
+/// Between a field's name and its box.
+const FIELD_GAP: f32 = 8.0;
+
+/// The transition's sound: none, stop the one playing, a built-in one or a file.
+fn sound_list(app: &mut SlideApp, ui: &mut Ui, cur: Option<&deckcraft_model::anim::Transition>) {
+    let stop = cur.is_some_and(|t| t.stop_sound);
+    let name = cur
+        .and_then(|t| t.sound)
+        .and_then(|m| app.session.active().and_then(|d| d.doc.media(m).map(|i| i.name.trim_end_matches(".wav").to_string())))
+        .unwrap_or_else(|| app.ui.language.tr(if stop { "[Stop Previous Sound]" } else { "[No Sound]" }).into_owned());
+    widgets::dropdown(ui, "Sound", &name, 156.0, true, |ui| {
+        let none = cur.is_none_or(|t| t.sound.is_none() && !t.stop_sound);
+        if ui.selectable_label(none, crate::i18n::tr(ui.ctx(), "[No Sound]")).clicked() {
+            run(app, "transition.sound", json!({"none": true}));
+        }
+        if ui.selectable_label(stop, crate::i18n::tr(ui.ctx(), "[Stop Previous Sound]")).clicked() {
+            run(app, "transition.sound", json!({"stopPrevious": true}));
+        }
+        ui.separator();
+        for (id, label) in deckcraft_engine::sounds::BUILTIN {
+            if ui.button(crate::i18n::tl(ui, label)).clicked() {
+                let lp = cur.is_some_and(|t| t.sound_loop);
+                run(app, "transition.sound", json!({"builtin": id, "loop": lp}));
+            }
+        }
+        ui.separator();
+        let can_pick = app.services.pick_open.is_some();
+        let r = ui.add_enabled(can_pick, egui::Button::new(crate::i18n::tr(ui.ctx(), "Other Sound…")));
+        if r.clicked() {
+            app.pick_transition_sound();
+        }
+        r.on_disabled_hover_text(crate::i18n::tl(ui, "Choosing a sound file needs the desktop app"));
+        ui.separator();
+        let has = cur.is_some_and(|t| t.sound.is_some());
+        let mut lp = cur.is_some_and(|t| t.sound_loop);
+        if ui.framed(|ui| ui.add_enabled(has, egui::Checkbox::new(&mut lp, crate::i18n::tl(ui, "Loop Until Next Sound")))).changed() {
+            run(app, "transition.sound", json!({"loop": lp}));
+        }
     });
 }
 
