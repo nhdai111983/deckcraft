@@ -11,8 +11,9 @@
 //!   right the save state (Save and Save As in its menu), Search, Comments, Play from Start, Share
 //!   and a "⋯" menu (light/dark, language, Options, About).
 //! - [`strip`] (56 pt): the current tab's groups as one flat row, two rows of small buttons high (a
-//!   large button is a small icon over one label line). The groups the window has no room for fold
-//!   into a "…" panel at the end of the row instead of being cut off.
+//!   large button is a small icon over one label line). A group the window has no room for folds
+//!   into one button (its icon, name and an arrow) that opens the group in a panel; only when the
+//!   folded buttons don't fit either do the last groups go to a "…" panel at the end of the row.
 //!
 //! The thumbnails, the slide, the notes and the status bar are upstream's. The groups are
 //! upstream's too ([`crate::ribbon::tab_groups`]); [`group`], called by the ribbon's own group
@@ -26,6 +27,9 @@ use crate::i18n::{self, Language};
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{SlideApp, widgets};
+
+#[path = "nexus_wps_groups.rs"]
+mod groups;
 
 /// Height of the top row (File, Quick Access, tabs, Share).
 pub const BAR_H: f32 = 36.0;
@@ -49,6 +53,10 @@ pub fn file_button_id() -> Id {
 /// The strip's "…" button, shown when groups don't fit.
 pub fn overflow_button_id() -> Id {
     Id::unique("nexus_wps_overflow")
+}
+/// The button group `n` of `tab` folds into when the strip has no room for it.
+pub fn folded_button_id(tab: &str, n: usize) -> Id {
+    Id::unique("nexus_wps_folded").with((tab, n))
 }
 /// The save state ("Saved" / "Not saved"), which opens Save and Save As.
 pub fn save_state_id() -> Id {
@@ -487,29 +495,49 @@ fn more_menu(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
     });
 }
 
-/// The command strip: the current tab's groups, then "…" with the ones that didn't fit.
+/// The command strip: the current tab's groups (the ones without room folded into a button each),
+/// then "…" with the ones that didn't fit even so.
 fn strip(app: &mut SlideApp, ui: &mut Ui, t: &Tokens) {
     egui::Panel::top("ribbon")
         .exact_size(STRIP_H)
         .frame(
             egui::Frame::NONE
                 .fill(t.chrome)
-                .inner_margin(egui::Margin { left: 12, right: 8, top: 3, bottom: 3 })
+                // The frame's stroke and, below, the panel's separator are 1 pt each of STRIP_H:
+                // the content keeps all of COMPACT_H (a gallery's chosen tile, its lower edge).
+                .inner_margin(egui::Margin { left: 12, right: 8, top: 2, bottom: 1 })
                 .stroke(Stroke::new(1.0, t.separator)),
         )
         .show(ui, |ui| {
-            let key = Id::unique("nexus_wps_group_widths").with((app.ui.tab.as_str(), app.ui.language));
+            let tab = app.ui.tab.clone();
+            let key = Id::unique("nexus_wps_group_widths").with((tab.as_str(), app.ui.language));
             let known: Vec<f32> = ui.data(|d| d.get_temp(key)).unwrap_or_default();
             let full = ui.available_rect_before_wrap();
             let room = (full.width() - OVERFLOW_W).max(0.0);
-            let shown = fit_groups(&known, room);
+            // Named only while the tab draws the groups it names (no presentation: fewer).
+            let faces = groups::faces(&tab);
+            let faces = if faces.len() == known.len() { faces } else { &[] };
+            let folded: Vec<f32> = faces.iter().map(|(_, name)| widgets::folded_button_width(ui, name) + DIVIDER_W).collect();
+            let places = fit_strip(&known, &folded, room);
+            let shown = places.iter().position(|p| *p == Place::Overflow).unwrap_or(usize::MAX);
+            // An open panel goes away with its button, and gives way to a dialog its command opened.
+            let covered = app.dialog.as_ref().is_some_and(|d| d.modal()) || app.palette.is_some() || app.backstage.is_some();
+            if let Some(open) = open_panel(ui.ctx()) {
+                let gone = match open.which {
+                    Which::Overflow => shown == usize::MAX,
+                    Which::Group(n) => places.get(n) != Some(&Place::Folded),
+                };
+                if covered || gone || open.tab != tab {
+                    set_open_panel(ui.ctx(), None);
+                }
+            }
             let content = Rect::from_min_size(full.min, vec2(room, full.height()));
             // Salted with the tab: every tab's controls keep their own state (a stack's rows).
-            let builder = egui::UiBuilder::new().id_salt(("wps_strip", app.ui.tab.as_str())).max_rect(content);
+            let builder = egui::UiBuilder::new().id_salt(("wps_strip", tab.as_str())).max_rect(content);
             let mut row = ui.new_child(builder.layout(egui::Layout::left_to_right(egui::Align::Min)));
             row.set_clip_rect(content.intersect(ui.clip_rect()));
             row.spacing_mut().item_spacing = vec2(2.0, 2.0);
-            let gate = with_gate(ui.ctx(), Mode::Strip { shown }, || crate::ribbon::tab_groups(app, &mut row));
+            let gate = with_gate(ui.ctx(), Mode::Strip { tab: tab.clone(), places }, || crate::ribbon::tab_groups(app, &mut row));
             let mut widths = known;
             widths.resize(gate.next, 0.0);
             for (w, m) in widths.iter_mut().zip(&gate.widths) {
@@ -533,60 +561,152 @@ fn strip(app: &mut SlideApp, ui: &mut Ui, t: &Tokens) {
             let tip = app.ui.language.tr("More commands");
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &tip));
             let resp = resp.on_hover_text(tip.as_ref());
-            overflow_panel(app, ui, &resp, shown);
+            panel(ui, &resp, &tab, Which::Overflow, |ui| {
+                let ctx = ui.ctx().clone();
+                with_gate(&ctx, Mode::Menu { from: shown }, || crate::ribbon::tab_groups(app, ui));
+            });
         });
 }
 
-/// Where the "…" panel was drawn last frame, while it is open: (its tab, its rect).
-fn overflow_open_id() -> Id {
-    Id::unique("nexus_wps_overflow_open")
+/// Which of the strip's panels is open.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Which {
+    /// The "…" panel.
+    Overflow,
+    /// The panel of folded group `n`.
+    Group(usize),
 }
 
-/// The "…" panel: the groups from `from` on, under the button. Not an egui popup — only one of
-/// those can be open, and the groups' own menus (New Slide's layouts, Arrange…) are popups that
-/// must open over it. It closes on Escape, on another tab, or on a click outside it (unless that
-/// click was in one of the groups' menus).
-fn overflow_panel(app: &mut SlideApp, ui: &mut Ui, button: &Response, from: usize) {
+/// The strip's open panel (one at a time).
+#[derive(Clone, Debug)]
+struct OpenPanel {
+    tab: String,
+    which: Which,
+    /// Where it was drawn last frame.
+    rect: Rect,
+    /// Opened from the keyboard: Escape gives its button the focus back.
+    keyboard: bool,
+}
+
+fn open_panel_id() -> Id {
+    Id::unique("nexus_wps_open_panel")
+}
+
+fn open_panel(ctx: &egui::Context) -> Option<OpenPanel> {
+    ctx.data(|d| d.get_temp(open_panel_id()))
+}
+
+fn set_open_panel(ctx: &egui::Context, open: Option<OpenPanel>) {
+    ctx.data_mut(|d| match open {
+        Some(open) => {
+            d.insert_temp(open_panel_id(), open);
+        }
+        None => d.remove::<OpenPanel>(open_panel_id()),
+    });
+}
+
+/// A panel of the strip under its `button`: the "…" groups or one folded group, drawn by `add`.
+/// Not an egui popup — only one of those can be open, and the groups' own menus (New Slide's
+/// layouts, Arrange…) are popups that must open over it. It closes on Escape, on another tab, or
+/// on a click outside it; Escape or a click while one of the groups' menus is open is that menu's.
+fn panel(ui: &Ui, button: &Response, tab: &str, which: Which, add: impl FnOnce(&mut Ui)) {
     let ctx = ui.ctx().clone();
-    let mut open: Option<(String, Rect)> = ctx.data(|d| d.get_temp(overflow_open_id()));
+    let mut open = open_panel(&ctx).filter(|o| o.which == which && o.tab == tab);
     if button.clicked() {
         open = match open {
             Some(_) => None,
-            None => Some((app.ui.tab.clone(), Rect::NOTHING)),
+            None => Some(OpenPanel { tab: tab.to_string(), which, rect: Rect::NOTHING, keyboard: button.has_focus() }),
         };
-    } else if let Some((tab, rect)) = &open {
+        set_open_panel(&ctx, open.clone());
+    } else if let Some(o) = &open
+        && !egui::Popup::is_any_open(&ctx)
+    {
         let outside =
-            ctx.input(|i| i.pointer.primary_pressed() && i.pointer.interact_pos().is_some_and(|p| !rect.contains(p) && !button.rect.contains(p)));
+            ctx.input(|i| i.pointer.primary_pressed() && i.pointer.interact_pos().is_some_and(|p| !o.rect.contains(p) && !button.rect.contains(p)));
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-        if *tab != app.ui.tab || escape || (outside && !egui::Popup::is_any_open(&ctx)) {
+        if escape && o.keyboard {
+            button.request_focus();
+        }
+        if escape || outside {
             open = None;
+            set_open_panel(&ctx, None);
         }
     }
-    let Some((tab, _)) = open else {
-        ctx.data_mut(|d| d.remove::<(String, Rect)>(overflow_open_id()));
-        return;
+    ctx.accesskit_node_builder(button.id, |node| node.set_expanded(open.is_some()));
+    let Some(mut open) = open else { return };
+    let (pivot, corner) = match which {
+        Which::Overflow => (Align2::RIGHT_TOP, button.rect.right_bottom()),
+        Which::Group(_) => (Align2::LEFT_TOP, button.rect.left_bottom()),
     };
-    let area = egui::Area::new(overflow_open_id().with("area"))
+    let area = egui::Area::new(open_panel_id().with(("area", tab, format!("{which:?}"))))
         .order(egui::Order::Foreground)
-        .pivot(Align2::RIGHT_TOP)
-        .fixed_pos(button.rect.right_bottom() + vec2(0.0, 6.0))
+        .pivot(pivot)
+        .fixed_pos(corner + vec2(0.0, 6.0))
         .constrain(true)
         .show(&ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
-                let builder = egui::UiBuilder::new().id_salt(("wps_overflow", tab.as_str())).layout(egui::Layout::left_to_right(egui::Align::Min));
+                let builder = egui::UiBuilder::new().id_salt(("wps_panel", tab)).layout(egui::Layout::left_to_right(egui::Align::Min));
                 ui.scope_builder(builder, |ui| {
                     ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
-                    with_gate(&ctx, Mode::Menu { from }, || crate::ribbon::tab_groups(app, ui));
+                    add(ui);
                 });
             });
         });
-    let rect = area.response.rect;
-    ctx.data_mut(|d| d.insert_temp(overflow_open_id(), (tab, rect)));
+    open.rect = area.response.rect;
+    set_open_panel(&ctx, Some(open));
 }
 
-/// Whether the "…" panel is open.
-pub fn overflow_open(ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp::<(String, Rect)>(overflow_open_id())).is_some()
+/// Whether one of the strip's panels is open: Escape is then the panel's, not the slide's.
+pub fn panel_open(ctx: &egui::Context) -> bool {
+    open_panel(ctx).is_some()
+}
+
+/// How the strip shows a group.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Place {
+    /// With all its commands.
+    Full,
+    /// As one button that opens them.
+    Folded,
+    /// In the "…" panel.
+    Overflow,
+}
+
+/// How each group is shown in `room` points, given the widths they take in full (0 = not measured
+/// yet: drawn in full, so it is) and folded into a button. Groups fold from the last one until the
+/// row fits, except those a button would not make narrower; what is left over then opens the ones
+/// it can, from the first. Only when every group is folded and the row is still too long do the
+/// last ones go to the "…" panel.
+pub fn fit_strip(full: &[f32], folded: &[f32], room: f32) -> Vec<Place> {
+    let clean = |w: f32| if w.is_finite() { w.max(0.0) } else { 0.0 };
+    let full: Vec<f32> = full.iter().map(|w| clean(*w)).collect();
+    let mut now = full.clone();
+    let mut places = vec![Place::Full; full.len()];
+    let mut total: f32 = full.iter().sum();
+    for (i, w) in folded.iter().map(|w| clean(*w)).enumerate().rev() {
+        if total <= room + 0.5 {
+            break;
+        }
+        if let (Some(now), Some(place)) = (now.get_mut(i), places.get_mut(i))
+            && w > 0.0
+            && w < *now
+        {
+            total += w - *now;
+            *now = w;
+            *place = Place::Folded;
+        }
+    }
+    for ((place, now), full) in places.iter_mut().zip(&now).zip(&full) {
+        if *place == Place::Folded && total + full - now <= room {
+            total += full - now;
+            *place = Place::Full;
+        }
+    }
+    let shown = fit_groups(&now, room);
+    for place in places.iter_mut().skip(shown) {
+        *place = Place::Overflow;
+    }
+    places
 }
 
 /// How many groups, from the first, fit in `room` points given their widths last drawn: all of
@@ -604,10 +724,10 @@ pub fn fit_groups(widths: &[f32], room: f32) -> usize {
 }
 
 /// Which groups a pass over the tab draws.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Mode {
-    /// The strip: the first `shown` groups.
-    Strip { shown: usize },
+    /// The strip of `tab`: each group in its place (a group past the end of `places` in full).
+    Strip { tab: String, places: Vec<Place> },
     /// The "…" panel: the groups from `from` on.
     Menu { from: usize },
 }
@@ -631,7 +751,7 @@ fn gate_id() -> Id {
 /// Run `draw` with groups gated by `mode`; returns what the pass met.
 fn with_gate(ctx: &egui::Context, mode: Mode, draw: impl FnOnce()) -> Gate {
     ctx.data_mut(|d| {
-        d.insert_temp(gate_id(), Gate { mode, next: 0, widths: Vec::new(), unsettled: false });
+        d.insert_temp(gate_id(), Gate { mode: mode.clone(), next: 0, widths: Vec::new(), unsettled: false });
         d.insert_temp(compact_id(), true);
     });
     draw();
@@ -662,33 +782,58 @@ pub(crate) fn gated(ui: &Ui) -> bool {
 thread_local! {
     /// Groups drawn taller than the strip's two rows (test builds only): "tab #n: height".
     pub(crate) static TALL_GROUPS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The groups the strip drew (test builds only): number, left and right edges, folded or not.
+    pub(crate) static DRAWN: std::cell::RefCell<Vec<(usize, f32, f32, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// A ribbon group in the WPS strip or its "…" panel: drawn when this pass draws it, then a
-/// divider; the strip records its width so the groups that don't fit can fold away.
+/// Width of the divider after a group in the strip, its margins included.
+const DIVIDER_W: f32 = 11.0;
+
+/// A ribbon group in the WPS strip or its "…" panel: drawn when this pass draws it (folded: a
+/// button that opens it in a panel), then a divider; the strip records its width so the groups
+/// that don't fit can fold away.
 pub(crate) fn group(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     let Some(slot) = group_begin(ui) else { return };
     let t = Tokens::get(ui.ctx());
     let h = widgets::COMPACT_H;
     let start = ui.cursor().min;
+    if let Slot::Folded { tab, n, face: (icon, name) } = &slot {
+        let which = Which::Group(*n);
+        let open = open_panel(ui.ctx()).is_some_and(|o| o.which == which);
+        let button = widgets::folded_button(ui, folded_button_id(tab, *n), *icon, name, open);
+        panel(ui, &button, tab, which, add);
+        divider(ui, start, &t);
+        #[cfg(test)]
+        DRAWN.with(|g| g.borrow_mut().push((*n, start.x, ui.cursor().min.x, true)));
+        return;
+    }
     let content = ui.allocate_ui_with_layout(vec2(ui.available_width(), h), egui::Layout::left_to_right(egui::Align::Min), |ui| {
         ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
         add(ui);
     });
     #[cfg(test)]
     if content.response.rect.height() > h + 0.5 {
-        let n = match slot {
-            Slot::Strip(n) | Slot::Menu(n) => n,
+        let n = match &slot {
+            Slot::Strip(n) | Slot::Menu(n) | Slot::Folded { n, .. } => n,
         };
         TALL_GROUPS.with(|g| g.borrow_mut().push(format!("group #{n}: {:.1}", content.response.rect.height())));
     }
     #[cfg(not(test))]
     let _ = content;
+    divider(ui, start, &t);
+    #[cfg(test)]
+    if let Slot::Strip(n) = slot {
+        DRAWN.with(|g| g.borrow_mut().push((n, start.x, ui.cursor().min.x, false)));
+    }
+    group_end(ui, &slot, ui.cursor().min.x - start.x);
+}
+
+/// The line after a group that started at `start` ([`DIVIDER_W`] wide).
+fn divider(ui: &mut Ui, start: egui::Pos2, t: &Tokens) {
     ui.add_space(5.0);
     let x = ui.cursor().min.x;
-    ui.painter().line_segment([pos2(x, start.y + 6.0), pos2(x, start.y + h - 6.0)], Stroke::new(1.0, t.separator));
-    ui.add_space(6.0);
-    group_end(ui, slot, ui.cursor().min.x - start.x);
+    ui.painter().line_segment([pos2(x, start.y + 6.0), pos2(x, start.y + widgets::COMPACT_H - 6.0)], Stroke::new(1.0, t.separator));
+    ui.add_space(DIVIDER_W - 5.0);
 }
 
 /// A stack of controls (upstream draws them one under another) in the WPS strip. Two rows fit as
@@ -755,10 +900,12 @@ enum StackFit {
 }
 
 /// Where a group is being drawn.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Slot {
     /// The WPS strip, as its group number `n`.
     Strip(usize),
+    /// The WPS strip, as group number `n` of `tab` folded into a button with this face.
+    Folded { tab: String, n: usize, face: groups::Face },
     /// The WPS "…" panel, as its group number `n`.
     Menu(usize),
 }
@@ -772,16 +919,19 @@ fn group_begin(ui: &Ui) -> Option<Slot> {
         gate.unsettled = false;
         d.insert_temp(gate_id(), gate.clone());
         match gate.mode {
-            Mode::Strip { shown } if n < shown => Some(Slot::Strip(n)),
-            Mode::Menu { from } if n >= from => Some(Slot::Menu(n)),
-            _ => None,
+            Mode::Strip { tab, places } => match (places.get(n), groups::faces(&tab).get(n)) {
+                (Some(Place::Overflow), _) => None,
+                (Some(Place::Folded), Some(face)) => Some(Slot::Folded { n, face: *face, tab }),
+                _ => Some(Slot::Strip(n)),
+            },
+            Mode::Menu { from } => (n >= from).then_some(Slot::Menu(n)),
         }
     })
 }
 
 /// Called as a ribbon group ends, with the width it took (its divider included).
-fn group_end(ui: &Ui, slot: Slot, width: f32) {
-    let Slot::Strip(n) = slot else { return };
+fn group_end(ui: &Ui, slot: &Slot, width: f32) {
+    let Slot::Strip(n) = *slot else { return };
     ui.ctx().data_mut(|d| {
         let Some(mut gate) = d.get_temp::<Gate>(gate_id()) else { return };
         if gate.widths.len() <= n {

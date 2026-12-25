@@ -1,5 +1,5 @@
 use super::geometry::{B, C, D, G, Glyph, K, N, O, P2, PU, Pen, R, W, Y, arc_pts, cubic_pts, quad_pts, rad, round_pts, rrect_pts, t, tf};
-use super::{Icon, PI};
+use super::{Color32, Icon, PI};
 
 // ---------------------------------------------------------------------------------------------
 // The icons
@@ -433,7 +433,12 @@ fn draw_insert_to_design(p: &Pen<'_>, icon: Icon) -> bool {
 
         // ----- Draw tab -----
         I::Pen => {
-            p.tool(((3.5, 20.5), -45.0), (23.0, 2.2, 5.0), B, K, (3.5, K));
+            p.tool(((3.5, 20.5), -45.0), (23.0, 2.2, 5.0), B, B, (3.5, K));
+        }
+        I::PenBlack | I::PenRed => {
+            let ink = if matches!(icon, I::PenRed) { Color32::from_rgb(0xD8, 0x3F, 0x3F) } else { Color32::from_rgb(20, 20, 20) };
+            let ink = C::Acc(ink, 1.0);
+            p.tool(((3.5, 20.5), -45.0), (23.0, 2.2, 5.0), ink, ink, (3.5, K));
         }
         I::Pencil => {
             p.tool(((3.5, 20.5), -45.0), (22.0, 2.6, 5.0), Y, K, (3.5, R));
@@ -1261,6 +1266,11 @@ fn draw_chrome_and_status(p: &Pen<'_>, icon: Icon) -> bool {
             for y in [6.5, 12.0, 17.5] {
                 p.seg((4.0, y), (20.0, y), K);
             }
+        }
+        I::OpenDialog => {
+            p.rect((3.0, 4.5, 21.0, 19.5), 1.8, N, K);
+            p.seg((3.0, 9.0), (21.0, 9.0), K);
+            p.rect((12.5, 13.0, 18.0, 16.5), 0.8, B, N);
         }
         I::ChevronDoubleRight => {
             p.line(&[(5.5, 6.0), (11.5, 12.0), (5.5, 18.0)], K);

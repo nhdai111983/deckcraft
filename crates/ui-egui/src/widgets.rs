@@ -48,6 +48,36 @@ pub fn big_button(ui: &mut Ui, icon: Icon, label: &str, enabled: bool) -> Respon
     big_button_ex(ui, icon, label, enabled, false, false).0
 }
 
+/// NexusOffice: a group of the WPS strip folded into one button ([`crate::nexus_wps`]): its icon
+/// over its name and a chevron, one target that opens the group's panel (`open` while it is).
+pub fn folded_button(ui: &mut Ui, id: egui::Id, icon: Icon, name: &str, open: bool) -> Response {
+    let t = Tokens::get(ui.ctx());
+    let w = folded_button_width(ui, name);
+    let name = crate::i18n::tr(ui.ctx(), name).into_owned();
+    let (rect, _) = ui.allocate_exact_size(vec2(w, COMPACT_H), Sense::hover());
+    let resp = ui.interact(rect, id, Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+    let painter = ui.painter_at(rect.expand(1.0));
+    if let Some(c) = bg(ui, &resp, open, &t) {
+        painter.rect_filled(rect, CornerRadius::same(4), c);
+    }
+    if resp.has_focus() {
+        painter.rect_stroke(rect, CornerRadius::same(4), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+    }
+    let icon_rect = Rect::from_center_size(pos2(rect.center().x, rect.min.y + COMPACT_ICON_Y), Vec2::splat(COMPACT_ICON));
+    icons::paint(&painter, icon_rect, icon, t.text, false);
+    painter.text(pos2(rect.min.x + 5.0, rect.min.y + COMPACT_LABEL_Y), Align2::LEFT_TOP, &name, theme::font(COMPACT_LABEL_SIZE), t.text);
+    chevron(&painter, pos2(rect.max.x - 8.0, rect.min.y + COMPACT_LABEL_Y + 8.0), 2.8, t.text_dim);
+    resp.on_hover_text(name)
+}
+
+/// The width [`folded_button`] takes for a group named `name`.
+pub fn folded_button_width(ui: &Ui, name: &str) -> f32 {
+    let name = crate::i18n::tr(ui.ctx(), name).into_owned();
+    let text = ui.fonts_mut(|f| f.layout_no_wrap(name, theme::font(COMPACT_LABEL_SIZE), Color32::BLACK).size().x);
+    big_button_width(text, true)
+}
+
 /// Width of the dropdown target at the right of a large split button. It is reserved outside the
 /// whole label area, so no visible line of a one- or two-line label can open the menu.
 const SPLIT_ARROW_W: f32 = 14.0;
@@ -332,6 +362,20 @@ pub fn icon_toggle(ui: &mut Ui, icon: Icon, tip: &str, enabled: bool, on: bool) 
     resp.on_hover_text(tip)
 }
 
+/// NexusOffice: a small icon button at the end of a group's row that opens the dialog with all of
+/// its options. `label` is its command ("Font…"), `tip` its tooltip.
+pub fn dialog_button(ui: &mut Ui, label: &str, tip: &str, enabled: bool) -> Response {
+    let t = Tokens::get(ui.ctx());
+    let name = crate::i18n::face(ui.ctx(), label).into_owned();
+    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, 22.0), if enabled { Sense::click() } else { Sense::hover() });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
+    if let Some(c) = bg(ui, &resp, false, &t) {
+        ui.painter().rect_filled(rect, CornerRadius::same(4), c);
+    }
+    icons::paint(ui.painter(), rect.shrink(3.0), Icon::OpenDialog, t.text, !enabled);
+    resp.on_hover_text(crate::i18n::tl(ui, tip))
+}
+
 /// Icon with a colour bar under it and a dropdown arrow (Font Color, Highlight, Shape Fill…).
 pub fn color_split(ui: &mut Ui, icon: Icon, tip: &str, color: Color32, enabled: bool) -> (Response, Response) {
     let t = Tokens::get(ui.ctx());
@@ -565,6 +609,13 @@ pub fn color_grid(ui: &mut Ui, scheme: &ColorScheme, none_label: Option<&str>) -
     out
 }
 
+/// The frame of a gallery tile that is chosen or under the pointer, and the box its picture and
+/// name are drawn in. NexusOffice WPS strip: a tile is as high as the strip's content there, so
+/// the frame stays inside the tile instead of a point around it, where the strip would cut it.
+pub fn tile_boxes(ui: &Ui, tile: Rect) -> (Rect, Rect) {
+    if crate::nexus_wps::compact(ui) { (tile, tile.shrink(4.0)) } else { (tile.expand(1.0), tile.shrink(3.0)) }
+}
+
 /// A row of gallery tiles drawn by `paint_tile`; returns the clicked index.
 pub fn gallery(
     ui: &mut Ui,
@@ -583,12 +634,13 @@ pub fn gallery(
         let (rect, resp) = ui.allocate_exact_size(tile, Sense::click());
         let painter = ui.painter_at(rect.expand(2.0));
         let sel = selected == Some(i);
+        let (frame, inner) = tile_boxes(ui, rect);
         if sel || resp.hovered() {
-            painter.rect_filled(rect.expand(1.0), CornerRadius::same(4), if sel { t.selected } else { t.hover });
+            painter.rect_filled(frame, CornerRadius::same(4), if sel { t.selected } else { t.hover });
         }
-        paint_tile(&painter, rect.shrink(3.0), i);
+        paint_tile(&painter, inner, i);
         if sel {
-            painter.rect_stroke(rect.expand(1.0), CornerRadius::same(4), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
+            painter.rect_stroke(frame, CornerRadius::same(4), Stroke::new(1.5, t.accent), egui::StrokeKind::Inside);
         }
         if resp.on_hover_text(tip(i)).clicked() {
             clicked = Some(i);

@@ -299,11 +299,7 @@ fn font_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                         run(app, "format.color", json!({"color": cref_param(&c)}));
                     }
                 });
-                if ui
-                    .add_enabled(en, egui::Button::new(crate::i18n::face(ui.ctx(), "Font…")).min_size(vec2(52.0, 22.0)))
-                    .on_hover_text(crate::i18n::tl(ui, "Font"))
-                    .clicked()
-                {
+                if widgets::dialog_button(ui, "Font…", "Font", en).clicked() {
                     run(app, "format.fontDialog", json!({}));
                 }
             });
@@ -435,11 +431,7 @@ fn paragraph_group(app: &mut SlideApp, ui: &mut Ui, st: &Value) {
                 });
                 let r = icon_toggle(ui, Icon::SmartArt, "Convert to Diagram", enabled(app, "smartArt.fromText"), false);
                 egui::Popup::menu(&r).show(|ui| smartart_gallery(app, ui, "smartArt.fromText", json!({}), "", ("", ""), None));
-                if ui
-                    .add_enabled(en, egui::Button::new(crate::i18n::face(ui.ctx(), "Paragraph…")).min_size(vec2(88.0, 22.0)))
-                    .on_hover_text(crate::i18n::tl(ui, "Paragraph"))
-                    .clicked()
-                {
+                if widgets::dialog_button(ui, "Paragraph…", "Paragraph", en).clicked() {
                     run(app, "format.paragraphDialog", json!({}));
                 }
             });
@@ -514,7 +506,9 @@ pub(super) fn home(app: &mut SlideApp, ui: &mut Ui) {
         rows(ui, |ui| {
             small(app, ui, Icon::Search, "Find", "app.find", json!({}));
             small(app, ui, Icon::Spelling, "Replace", "app.replace", json!({}));
-            if small_button(ui, Icon::Fonts, "Replace Fonts…", enabled(app, "font.replace"), false).clicked() {
+            // The label without its "…" in a translated interface; the accessible name keeps it.
+            let label = crate::i18n::face(ui.ctx(), "Replace Fonts…").into_owned();
+            if small_button_named(ui, Icon::Fonts, &label, "Replace Fonts…", enabled(app, "font.replace"), false, false).0.clicked() {
                 app.dialog = Some(crate::dialogs::Dialog::new("replaceFonts"));
             }
         });

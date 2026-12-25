@@ -236,22 +236,131 @@ fn every_tab_fits_the_strip_at_both_sizes() {
     }
 }
 
-/// At 1024 pt Home's last groups fold into "…": its panel shows them and their commands run.
+/// Home at 1600 pt: every group is on the strip, none in "…". The ones without room are a button
+/// with the group's name, which opens the group's commands by mouse or keyboard; Escape closes it
+/// and leaves the slide's selection alone.
+#[test]
+fn groups_without_room_fold_into_a_button_that_opens_them() {
+    let mut h = harness((1600.0, 900.0), Language::Vi, true, |a| {
+        a.run("shape.insert", json!({"preset": "rect", "rect": [100, 100, 300, 200]})).unwrap();
+    });
+    let strip = h.get_by_label("Dán").rect();
+    assert!(h.ctx.read_response(overflow_button_id()).is_none(), "nothing is left for the … panel");
+    assert!(h.query_by_label("Sắp xếp").is_none(), "Drawing has no room for all its commands");
+    let button = h.get_by_label("Vẽ hình").rect();
+    assert!((button.center().y - strip.center().y).abs() < strip.height() / 2.0, "its button is on the strip: {button:?} {strip:?}");
+    h.get_by_label("Vẽ hình").click();
+    h.run_steps(6);
+    assert!(h.get_by_label("Sắp xếp").rect().min.y > button.max.y, "the group opened under its button");
+    // Its own menus open over it, and Escape closes only the menu.
+    h.get_by_label("Sắp xếp").click();
+    h.run_steps(4);
+    assert!(egui::Popup::is_any_open(&h.ctx));
+    h.key_press(egui::Key::Escape);
+    h.run_steps(4);
+    assert!(!egui::Popup::is_any_open(&h.ctx) && panel_open(&h.ctx));
+    h.key_press(egui::Key::Escape);
+    h.run_steps(4);
+    assert!(h.query_by_label("Sắp xếp").is_none(), "Escape closes the group");
+    assert!(!h.state().session.active().unwrap().selection.shapes.is_empty(), "the shape stays selected");
+    // From the keyboard: Enter opens it, Tab goes into it, Escape comes back to the button.
+    let id = folded_button_id("Home", 5);
+    h.ctx.memory_mut(|m| m.request_focus(id));
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert!(h.query_by_label("Sắp xếp").is_some(), "Enter opens the group");
+    h.key_press(egui::Key::Tab);
+    h.run_steps(3);
+    let inside = h.ctx.memory(|m| m.focused()).and_then(|f| h.ctx.read_response(f)).map(|r| r.rect);
+    assert!(inside.is_some_and(|r| r.min.y > button.max.y), "Tab moves into the open group: {inside:?}");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert!(!panel_open(&h.ctx));
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(id), "the button has the focus again");
+    // A command that opens a dialog doesn't leave the group's panel over it.
+    h.key_press(egui::Key::Enter);
+    h.run_steps(4);
+    assert!(panel_open(&h.ctx));
+    h.state_mut().dialog = Some(crate::dialogs::Dialog::new("slideSize"));
+    h.run_steps(3);
+    assert!(!panel_open(&h.ctx));
+}
+
+/// Whatever the window's width, every group of every tab is on the strip (in full or as a button)
+/// or in "…", in order; the strip has no gap a waiting group could take.
+#[test]
+fn no_group_is_lost_and_no_room_is_wasted_at_any_width() {
+    let mut h = harness((4000.0, 900.0), Language::Vi, true, |a| {
+        a.run("shape.insert", json!({"preset": "rect", "rect": [100, 100, 300, 200]})).unwrap();
+    });
+    for tab in shown_tabs(h.state()) {
+        h.state_mut().ui.tab = tab.to_string();
+        h.set_size(egui::vec2(4000.0, 900.0));
+        h.run_steps(30);
+        let look = |h: &mut H| {
+            h.run_steps(4);
+            DRAWN.with(|g| g.borrow_mut().clear());
+            h.run_steps(1);
+            DRAWN.with(|g| g.take())
+        };
+        let full: Vec<f32> = look(&mut h).iter().map(|(_, l, r, _)| r - l).collect();
+        assert_eq!(full.len(), groups::faces(tab).len(), "{tab}: every group has a name");
+        for width in (1000..=1900).step_by(100).chain([600, 400]) {
+            h.set_size(egui::vec2(width as f32, 900.0));
+            let drawn = look(&mut h);
+            let at = format!("{tab} at {width}: {drawn:?}");
+            assert!(drawn.iter().enumerate().all(|(i, g)| g.0 == i), "in order, none skipped: {at}");
+            let end = width as f32 - 8.0 - OVERFLOW_W;
+            let right = drawn.last().map_or(0.0, |g| g.2);
+            assert!(right <= end + 1.0, "inside the strip: {at}");
+            let more = h.ctx.read_response(overflow_button_id()).is_some();
+            assert_eq!(more, drawn.len() < full.len(), "the rest is in …: {at}");
+            let blank = end - right;
+            if let Some((_, name)) = groups::faces(tab).get(drawn.len()) {
+                let next = Language::Vi.tr(name);
+                let text = h.ctx.fonts_mut(|f| f.layout_no_wrap(next.to_string(), theme::font(widgets::COMPACT_LABEL_SIZE), Color32::BLACK).size().x);
+                assert!(blank < text + 40.0, "{next} would fit in {blank}: {at}");
+                assert!(drawn.iter().all(|g| g.3 || full[g.0] < 130.0), "… is the last resort: {at}");
+            }
+            for g in drawn.iter().filter(|g| g.3 && !more) {
+                assert!(blank < full[g.0] - (g.2 - g.1) + 1.0, "group {} would fit unfolded in {blank}: {at}", g.0);
+            }
+        }
+    }
+}
+
+/// In a window too narrow even for the buttons, the last groups go to "…": its panel shows them
+/// and their commands run.
 #[test]
 fn narrow_windows_fold_groups_into_the_overflow_panel() {
     let wide = harness((2400.0, 900.0), Language::En, false, |_| {});
     assert!(wide.ctx.read_response(overflow_button_id()).is_none(), "everything fits a wide window");
 
-    let mut h = harness((1024.0, 700.0), Language::En, false, |_| {});
+    let mut h = harness((480.0, 700.0), Language::En, false, |_| {});
     assert!(h.query_by_label("Design Ideas").is_none(), "Designer folded away");
     click_id(&mut h, overflow_button_id());
-    assert!(overflow_open(&h.ctx));
+    assert!(panel_open(&h.ctx));
     h.get_by_label("Design Ideas").click();
     h.run_steps(4);
     assert_eq!(h.state().ui.pane.as_deref(), Some("designer"), "the folded group's command ran");
     h.key_press(egui::Key::Escape);
     h.run_steps(4);
-    assert!(!overflow_open(&h.ctx), "Escape closes the panel");
+    assert!(!panel_open(&h.ctx), "Escape closes the panel");
+}
+
+#[test]
+fn groups_fold_from_the_last_and_open_again_where_there_is_room() {
+    use Place::{Folded, Full, Overflow};
+    assert_eq!(fit_strip(&[100.0, 100.0], &[50.0, 50.0], 200.0), [Full, Full]);
+    assert_eq!(fit_strip(&[100.0, 100.0], &[50.0, 50.0], 160.0), [Full, Folded]);
+    assert_eq!(fit_strip(&[100.0, 30.0], &[50.0, 50.0], 90.0), [Folded, Full], "a button wider than its group doesn't help");
+    // Folding the big first group leaves room for the small last one.
+    assert_eq!(fit_strip(&[300.0, 80.0], &[50.0, 50.0], 200.0), [Folded, Full]);
+    assert_eq!(fit_strip(&[100.0, 100.0, 100.0], &[50.0, 50.0, 50.0], 120.0), [Folded, Folded, Overflow]);
+    assert_eq!(fit_strip(&[100.0, 100.0], &[], 120.0), [Full, Overflow], "groups without a name don't fold");
+    assert_eq!(fit_strip(&[0.0, 100.0], &[50.0, 50.0], 110.0), [Full, Full], "0 = not measured yet");
+    assert_eq!(fit_strip(&[f32::NAN, 100.0], &[f32::INFINITY, f32::NAN], 50.0), [Full, Overflow]);
 }
 
 /// Search, Comments and Share stay in the top row; tabs switch, and the » holds the rest.
@@ -1966,4 +2075,156 @@ fn the_draw_tab_puts_the_eraser_after_the_pens() {
     h.query_all_by_label(eraser.as_str()).min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y)).unwrap().click();
     h.run_steps(2);
     assert!(matches!(&h.state().session.tool.kind, deckcraft_engine::ToolKind::Ink { mode, .. } if mode == "eraser"));
+}
+
+/// Every shape the last frame drew that has a part inside `area`, with its clip rectangle.
+fn shapes_in(h: &H, area: Rect) -> Vec<(Rect, egui::Shape)> {
+    fn flat(clip: Rect, shape: &egui::Shape, area: Rect, out: &mut Vec<(Rect, egui::Shape)>) {
+        match shape {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| flat(clip, s, area, out)),
+            s if area.intersects(s.visual_bounding_rect()) => out.push((clip, s.clone())),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for s in &h.output().shapes {
+        flat(s.clip_rect, &s.shape, area, &mut out);
+    }
+    out
+}
+
+/// The button (not the font list, which has the same name) that opens the Font dialog, and
+/// Paragraph's: an icon beside the others, not a word among them; the name stays for screen readers.
+#[test]
+fn font_and_paragraph_dialogs_open_from_an_icon_beside_the_others() {
+    use egui::accesskit::Role;
+    let mut h = harness((2400.0, 900.0), Language::Vi, true, |a| {
+        a.run("shape.insert", json!({"preset": "rect", "rect": [100, 100, 300, 200]})).unwrap();
+    });
+    let bold = h.get_all_by_label_contains("In đậm").next().unwrap().rect();
+    for (name, beside) in [("Phông chữ", "Màu chữ"), ("Đoạn", "Chuyển thành sơ đồ")] {
+        let r = h.get_by_role_and_label(Role::Button, name).rect();
+        assert!(r.width() < bold.width() * 1.5, "{name} is as small as the icons beside it: {r:?}");
+        let last = h.get_all_by_label_contains(beside).map(|n| n.rect().max.x).fold(f32::MIN, f32::max);
+        assert!((0.0..r.width()).contains(&(r.min.x - last)), "{name} follows {beside} ({last}): {r:?}");
+        let words = shapes_in(&h, r).into_iter().any(|(_, s)| matches!(s, egui::Shape::Text(_)));
+        assert!(!words, "{name} is drawn as an icon");
+    }
+    h.get_by_role_and_label(Role::Button, "Đoạn").click();
+    h.run_steps(4);
+    assert!(h.state().dialog.is_some(), "the paragraph dialog opened");
+}
+
+/// The chosen tile of a gallery in the strip shows its whole frame, and its name keeps clear of it.
+#[test]
+fn the_chosen_gallery_tile_is_whole_inside_the_strip() {
+    let mut h = harness((2400.0, 900.0), Language::Vi, true, |_| {});
+    for tab in ["Transitions", "Design"] {
+        h.state_mut().ui.tab = tab.to_string();
+        h.run_steps(30);
+        let bar = h.get_by_label("Tệp").rect().center().y + BAR_H / 2.0;
+        let strip = Rect::from_min_size(pos2(0.0, bar), vec2(2400.0, STRIP_H));
+        let accent = Tokens::get(&h.ctx).accent;
+        let shapes = shapes_in(&h, strip);
+        let frames: Vec<(Rect, Rect)> = shapes
+            .iter()
+            .filter_map(|(clip, s)| match s {
+                egui::Shape::Rect(r) if r.stroke.color == accent && r.stroke.width > 1.0 => Some((*clip, r.rect)),
+                _ => None,
+            })
+            .collect();
+        assert!(!frames.is_empty(), "{tab}: a tile is chosen");
+        for (clip, frame) in frames {
+            assert!(clip.contains_rect(frame) && strip.contains_rect(frame), "{tab}: {frame:?} is cut by {clip:?}");
+            for (_, s) in &shapes {
+                if let egui::Shape::Text(text) = s
+                    && frame.contains(text.visual_bounding_rect().center())
+                {
+                    let r = text.visual_bounding_rect();
+                    assert!(r.max.y + 2.0 < frame.max.y, "{tab}: {:?} at {r:?} touches {frame:?}", text.galley.text());
+                }
+            }
+        }
+    }
+}
+
+/// Transitions' timing: Sound beside Duration, On Mouse Click beside After, in two rows; the
+/// sound list is boxed like the other lists.
+#[test]
+fn transition_timing_is_two_rows_of_two() {
+    let mut h = harness((2400.0, 900.0), Language::Vi, true, |a| a.ui.tab = "Transitions".into());
+    h.run_steps(30);
+    let sound = h.get_by_role(egui::accesskit::Role::ComboBox).rect();
+    let at = |name: &str| h.get_by_label(name).rect();
+    let (duration, seconds) = (at("Thời lượng:"), at("Duration value"));
+    let (click, after, wait) = (at("Khi bấm chuột"), at("Sau:"), at("After value"));
+    let level = |a: Rect, b: Rect| (a.center().y - b.center().y).abs() < 3.0;
+    assert!(level(sound, duration) && level(sound, seconds), "{sound:?} {duration:?} {seconds:?}");
+    assert!(level(click, after) && level(after, wait), "{click:?} {after:?} {wait:?}");
+    assert!(click.min.y >= sound.max.y - 1.0, "the second row is under the first: {click:?} {sound:?}");
+    for (left, right) in [(sound, duration), (duration, seconds), (click, after), (after, wait)] {
+        assert!(right.min.x - left.max.x >= 7.0, "{left:?} and {right:?} are apart");
+    }
+    let boxed = shapes_in(&h, sound).iter().any(|(_, s)| match s {
+        egui::Shape::Rect(r) => r.stroke.width > 0.0 && r.rect.width() <= sound.width() + 2.0 && r.rect.width() >= sound.width() - 2.0,
+        _ => false,
+    });
+    assert!(boxed, "the sound list has a frame");
+}
+
+/// 100 % is actual size: a 13.333 inch slide is 1280 points wide (96 to the inch), and every place
+/// that shows or takes a percent agrees. Fit still fits the window.
+#[test]
+fn a_hundred_percent_is_actual_size() {
+    let mut h = harness((1600.0, 900.0), Language::En, false, |_| {});
+    h.run_steps(4);
+    let width = |h: &H| h.state().slide_rect.unwrap().width();
+    let shown = |h: &H| h.get_by_role_and_label(egui::accesskit::Role::Button, "Zoom level").value().unwrap_or_default();
+    let fits = |h: &H| h.state().canvas_rect.unwrap().contains_rect(h.state().slide_rect.unwrap());
+    let fit = width(&h);
+    assert!(fits(&h), "the slide starts whole");
+    assert_eq!(shown(&h), format!("{}%", (fit / 1280.0 * 100.0).round()), "the percent of the fitted slide is its real one");
+    h.state_mut().run("view.zoom", json!({"percent": 100})).unwrap();
+    h.run_steps(4);
+    assert!((width(&h) - 1280.0).abs() < 1.0, "{}", width(&h));
+    assert_eq!(shown(&h), "100%");
+    let slider = h.get_by_role_and_label(egui::accesskit::Role::Slider, "Zoom").value();
+    assert_eq!(slider.as_deref(), Some("100%"));
+    h.state_mut().run("view.zoomDialog", json!({})).unwrap();
+    h.run_steps(3);
+    assert_eq!(h.state().dialog.as_ref().and_then(|d| d.fields.get("percent").cloned()).as_deref(), Some("100"));
+    h.get_by_label("200%").click();
+    h.run_steps(2);
+    h.get_by_label("OK").click();
+    h.run_steps(4);
+    assert!((width(&h) - 2560.0).abs() < 2.0, "{}", width(&h));
+    h.state_mut().run("view.zoomOut", json!({})).unwrap();
+    h.run_steps(4);
+    assert_eq!(shown(&h), "150%", "the steps are of what is shown");
+    h.state_mut().run("view.zoom", json!({"percent": 5000})).unwrap();
+    h.run_steps(4);
+    assert_eq!(shown(&h), "400%");
+    h.state_mut().run("view.fit", json!({})).unwrap();
+    h.run_steps(4);
+    assert!(fits(&h) && (width(&h) - fit).abs() < 1.0, "Fit is what it was");
+}
+
+/// Draw's pens show the ink each writes with.
+#[test]
+fn each_pen_is_drawn_in_its_own_ink() {
+    let mut h = harness((1600.0, 900.0), Language::En, false, |a| a.ui.tab = "Draw".into());
+    h.run_steps(30);
+    for name in ["Black Pen", "Red Pen", "Blue Pen"] {
+        let at = h.get_by_label(name).rect();
+        h.get_by_label(name).click();
+        h.run_steps(3);
+        let deckcraft_engine::ToolKind::Ink { color, .. } = h.state().session.tool.kind.clone() else { panic!("{name} is a pen") };
+        let ink = theme::to_color32(color);
+        let drawn = shapes_in(&h, at).iter().any(|(_, s)| match s {
+            egui::Shape::Path(p) => p.fill == ink,
+            egui::Shape::Mesh(m) => m.vertices.iter().any(|v| v.color == ink),
+            _ => false,
+        });
+        assert!(drawn, "{name}'s picture has its ink {ink:?}");
+    }
 }

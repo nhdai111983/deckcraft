@@ -10,6 +10,9 @@ use crate::i18n::Language;
 use crate::nexus_wordart::{COLUMNS, Mode, step, tile_id};
 use crate::{Services, SlideApp};
 
+/// Insert's Text group, which holds the gallery's button.
+const TEXT_GROUP: usize = 6;
+
 type H = egui_kittest::Harness<'static, SlideApp>;
 
 fn harness(lang: Language, setup: impl FnOnce(&mut SlideApp)) -> H {
@@ -31,10 +34,22 @@ fn harness(lang: Language, setup: impl FnOnce(&mut SlideApp)) -> H {
     h
 }
 
-/// Opens the ribbon button `label` on `tab` (the lowest one named so).
+/// Opens the ribbon button `label` on `tab` (the lowest one named so); when the strip has folded
+/// its group into a button, that group is opened first, as a person would.
 fn open(h: &mut H, tab: &str, label: &str) {
     h.state_mut().ui.tab = tab.into();
     h.run_steps(20);
+    if h.query_by_label(label).is_none() {
+        let id = crate::nexus_wps::folded_button_id(tab, TEXT_GROUP);
+        let at = h.ctx.read_response(id).unwrap_or_else(|| panic!("neither {label:?} nor its folded group")).rect;
+        h.hover_at(at.center());
+        for pressed in [true, false] {
+            let (pos, button) = (at.center(), egui::PointerButton::Primary);
+            h.event(egui::Event::PointerButton { pos, button, pressed, modifiers: egui::Modifiers::NONE });
+            h.run_steps(1);
+        }
+        h.run_steps(6);
+    }
     let node = h.query_all_by_label(label).max_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y)).unwrap_or_else(|| panic!("no {label:?}"));
     node.click();
     h.run_steps(6);
@@ -158,4 +173,50 @@ fn shape_format_restyles_with_the_same_tiles() {
     h.get_by_label(pick.name.1).click();
     h.run_steps(6);
     assert_eq!(wordart(&h).first().and_then(style_of).map(|s| s.id), Some(pick.id));
+}
+
+/// In a window with no room for Insert's Text group the gallery works from the keyboard inside the
+/// folded group: Enter opens the group and the gallery, the arrows move, Escape closes the gallery
+/// and then the group, Enter picks.
+#[test]
+fn the_gallery_works_from_the_keyboard_inside_a_folded_group() {
+    let mut h = harness(Language::Vi, |a| a.ui.tab = "Insert".into());
+    h.set_size(egui::vec2(1200.0, 900.0));
+    h.run_steps(30);
+    assert!(h.query_by_label("Chữ nghệ thuật").is_none(), "the group is folded");
+    let group = crate::nexus_wps::folded_button_id("Insert", TEXT_GROUP);
+    let press = |h: &mut H, key: egui::Key| {
+        h.key_press(key);
+        h.run_steps(6);
+    };
+    let tiles = |h: &H| h.query_by_label(STYLES[0].name.1).is_some();
+    let focus = |h: &H, id: egui::Id| h.ctx.memory(|m| m.has_focus(id));
+    h.ctx.memory_mut(|m| m.request_focus(group));
+    h.run_steps(2);
+    press(&mut h, egui::Key::Enter);
+    // Text Box, Header & Footer, then the gallery's button.
+    for _ in 0..3 {
+        press(&mut h, egui::Key::Tab);
+    }
+    let button = h.get_by_label("Chữ nghệ thuật").rect();
+    let at = h.ctx.memory(|m| m.focused()).and_then(|id| h.ctx.read_response(id)).map(|r| r.rect);
+    assert_eq!(at, Some(button), "Tab reached the gallery's button");
+    press(&mut h, egui::Key::Enter);
+    assert!(tiles(&h), "Enter opens the gallery");
+    press(&mut h, egui::Key::Escape);
+    assert!(!tiles(&h) && h.query_by_label("Chữ nghệ thuật").is_some(), "Escape closes the gallery only");
+    press(&mut h, egui::Key::Escape);
+    assert!(h.query_by_label("Chữ nghệ thuật").is_none() && focus(&h, group), "then the group, back to its button");
+    press(&mut h, egui::Key::Enter);
+    for _ in 0..3 {
+        press(&mut h, egui::Key::Tab);
+    }
+    press(&mut h, egui::Key::Enter);
+    h.ctx.memory_mut(|m| m.request_focus(tile_id(Mode::Insert, 0)));
+    h.run_steps(2);
+    press(&mut h, egui::Key::ArrowRight);
+    assert!(focus(&h, tile_id(Mode::Insert, 1)), "the arrows move between tiles");
+    press(&mut h, egui::Key::Enter);
+    assert!(!tiles(&h), "the gallery closes on a pick");
+    assert_eq!(wordart(&h).first().and_then(style_of).map(|s| s.id), Some(STYLES[1].id));
 }

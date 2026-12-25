@@ -180,7 +180,7 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
     let zooming = resp.hovered() && (zoom_delta - 1.0).abs() > 1e-3;
     if zooming {
         let cur = app.ui.zoom.unwrap_or_else(|| layout(app, avail).1);
-        app.ui.zoom = Some((cur * zoom_delta).clamp(0.1, 4.0));
+        app.ui.zoom = Some((cur * zoom_delta).clamp(*crate::ZOOM_RANGE.start(), *crate::ZOOM_RANGE.end()));
     }
     let (content_rect, scale) = layout(app, avail);
     // A new zoom keeps the slide point under the pointer (wheel, pinch) or under the middle of the

@@ -165,18 +165,18 @@ impl SlideApp {
                 }));
             }
             "view.zoomIn" | "view.zoomOut" => {
-                let cur = self.ui.zoom.unwrap_or(self.canvas_scale);
-                let steps = [0.1, 0.25, 0.33, 0.5, 0.66, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0];
+                let cur = crate::zoom_percent(self.ui.zoom.unwrap_or(self.canvas_scale));
+                let steps = [10.0, 25.0, 33.0, 50.0, 66.0, 75.0, 100.0, 125.0, 150.0, 200.0, 300.0, 400.0];
                 let next = if id == "view.zoomIn" {
-                    steps.iter().copied().find(|s| *s > cur + 0.01).unwrap_or(4.0)
+                    steps.iter().copied().find(|s| *s > cur + 1.0).unwrap_or(400.0)
                 } else {
-                    steps.iter().rev().copied().find(|s| *s < cur - 0.01).unwrap_or(0.1)
+                    steps.iter().rev().copied().find(|s| *s < cur - 1.0).unwrap_or(10.0)
                 };
-                self.ui.zoom = Some(next);
+                self.ui.zoom = Some(crate::zoom_scale(next));
             }
             "view.zoom" => {
                 let pct = p.get("percent").and_then(Value::as_f64).ok_or("missing `percent`")?;
-                self.ui.zoom = Some((pct as f32 / 100.0).clamp(0.1, 4.0));
+                self.ui.zoom = Some(crate::zoom_scale(pct as f32));
             }
             "view.zoomDialog" => self.dialog = Some(dialogs::Dialog::new("zoom")),
             "insert.screenshot" => return crate::nexus_screen_clip::start(self),
