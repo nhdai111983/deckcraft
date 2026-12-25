@@ -58,7 +58,9 @@ fn warp_tile(ui: &mut Ui, preset: &str, label: &str, selected: bool) -> bool {
         ui.painter().rect_filled(rect, CornerRadius::same(3), t.hover);
     }
     paint_warp_icon(ui.painter(), rect.shrink(4.0), (!preset.is_empty()).then_some(preset), t.text);
-    resp.on_hover_text(label).clicked()
+    let label = crate::i18n::tr(ui.ctx(), label).into_owned();
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label.as_str()));
+    resp.on_hover_text(label.as_str()).clicked()
 }
 
 /// The preset's guides, or two straight lines for No Transform.

@@ -87,7 +87,7 @@ pub use panels::notes;
 pub use panels::selpane;
 pub use panels::thumbs;
 pub use ribbon::qat;
-pub use services::{DownloadFn, HostSaveFn, Inbox, InboxEvent, InboxFile, OpenAsyncFn, PickFn, ReadFn, Services, WriteFn};
+pub use services::{DownloadFn, HostSaveFn, Inbox, InboxEvent, InboxFile, OpenAsyncFn, PickFn, PrintPdfFn, ReadFn, Services, WriteFn};
 pub use state::{ACTUAL_SIZE, RECENT_MAX, UiState, ViewMode, ZOOM_PERCENT, ZOOM_RANGE, zoom_percent, zoom_scale};
 use state::{FilePlace, FilePurpose, ImeDescriptorKey, ImeDestination, ImeTerminalStamp};
 

@@ -67,7 +67,8 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
         }
         let pct = crate::zoom_percent(app.canvas_scale).round();
         let lbl = right.add(egui::Label::new(egui::RichText::new(format!("{pct}%")).size(12.0).color(t.text_dim)).sense(Sense::click()));
-        lbl.widget_info(|| named_with_value("Zoom level", &format!("{pct}%")));
+        let said = crate::i18n::tr(right.ctx(), "Zoom level").into_owned();
+        lbl.widget_info(|| named_with_value(&said, &format!("{pct}%")));
         if lbl.clicked() {
             let _ = app.run("view.zoomDialog", json!({}));
         }

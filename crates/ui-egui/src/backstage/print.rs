@@ -84,7 +84,9 @@ pub(super) fn print(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
             ui.add_space(6.0);
             dim(
                 ui,
-                if app.has_file_system() {
+                if app.has_file_system() && app.services.print_pdf.is_some() {
+                    "Choose the printer and the number of copies after you press Print."
+                } else if app.has_file_system() {
                     "Nexus Slide prints through a PDF: it opens in your PDF viewer, where you choose the printer."
                 } else {
                     "Nexus Slide prints through a PDF: it downloads, ready to print from your browser or PDF viewer."

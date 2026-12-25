@@ -14,6 +14,9 @@ pub type PickFn = Box<dyn FnMut(&str) -> Option<String>>;
 /// not applied to whichever document happens to be active.
 pub type OpenAsyncFn = Box<dyn FnMut(&str, u64)>;
 
+/// [`Services::print_pdf`]: `(path of the PDF, presentation name)`.
+pub type PrintPdfFn = Box<dyn FnMut(std::path::PathBuf, String)>;
+
 pub type DownloadFn = Box<dyn FnMut(&str, &[u8])>;
 
 /// [`Services::host_save`]: `(file name, bytes, save_as)`. An error means the page didn't get
@@ -94,4 +97,8 @@ pub struct Services {
     /// window is on, when there is one: with Presenter View the slides go there and the
     /// presenter's window stays where the editor was.
     pub show_display: Option<Box<dyn FnMut() -> Option<[i32; 2]>>>,
+    /// NexusOffice: File › Print hands the finished PDF to the host, which asks for the printer:
+    /// `(path of the PDF, presentation name)`. Without it the PDF opens in the system's viewer.
+    /// The file stays until the window closes ([`SlideApp::cleanup_print_previews`]).
+    pub print_pdf: Option<PrintPdfFn>,
 }
