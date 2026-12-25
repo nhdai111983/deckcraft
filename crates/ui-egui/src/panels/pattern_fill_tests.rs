@@ -79,7 +79,8 @@ fn shape_pattern_fill_picks_a_preset_from_the_gallery() {
     let (s, id) = patterned_shape();
     let mut h = harness(SlideApp::new(s, Services::default()), "format");
     let _ = h.get_by_label("Pattern fill");
-    assert!(h.query_by_label("Transparency").is_none(), "a pattern has no solid-fill transparency");
+    // The line has one of its own, under another name.
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Slider, "Transparency").is_none(), "a pattern has no solid-fill transparency");
     assert_eq!(crate::fillui::pattern_gallery().count(), 48);
     for name in crate::fillui::pattern_gallery() {
         assert!(deckcraft_render::pattern_presets().any(|p| p == name), "{name}");
