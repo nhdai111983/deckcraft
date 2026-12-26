@@ -18,7 +18,7 @@ pub const COMBO_TYPES: [ChartType; 5] = [ChartType::Column, ChartType::StackedCo
 const AUTO: [&str; 3] = ["#,##0", "#,##0.0", "#,##0.00"];
 
 /// Whether nobody chose the format: none, General or one of [`AUTO`].
-fn automatic(format: Option<&str>) -> bool {
+pub(super) fn automatic(format: Option<&str>) -> bool {
     format.is_none_or(|f| f.is_empty() || f.eq_ignore_ascii_case("general") || AUTO.contains(&f))
 }
 
@@ -48,19 +48,23 @@ pub(super) fn dress(c: &mut Chart) {
         return;
     }
     for secondary in [false, true] {
-        let values = |c: &Chart| {
-            c.series.iter().filter(|s| c.on_secondary(s) == secondary).flat_map(|s| s.values.iter().flatten().copied()).collect::<Vec<_>>()
-        };
-        let format = Some(format_for(values(c).into_iter()).to_owned());
-        // A 100 % chart's axis counts in percent by itself.
+        let largest =
+            c.series.iter().filter(|s| c.on_secondary(s) == secondary).flat_map(|s| s.values.iter().flatten()).fold(0.0_f64, |m, v| m.max(v.abs()));
+        // The axis' own steps are round: decimals only where a step has them.
+        let format = if largest >= 1000.0 { AUTO[0] } else { "General" };
         let slot = if secondary { &mut c.y2_format } else { &mut c.y_format };
+        // A 100 % chart's axis counts in percent by itself.
         if automatic(slot.as_deref()) && !c.kind.percent() {
-            *slot = format;
+            *slot = Some(format.to_owned());
         }
     }
+    let (first, second) = (automatic(c.y_format.as_deref()), automatic(c.y2_format.as_deref()));
+    let combo = c.kind == ChartType::Combo;
     for s in &mut c.series {
         if automatic(s.number_format.as_deref()) {
-            s.number_format = None;
+            // Labels follow a format chosen for their axis, else show their data's decimals.
+            let free = if combo && s.secondary_axis { second } else { first };
+            s.number_format = free.then(|| format_for(s.values.iter().flatten().copied()).to_owned());
         }
     }
 }
@@ -177,6 +181,7 @@ pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
     let second = given(p, "secondaryAxis", Value::as_bool)?.flatten();
     let color = given(p, "color", color_value)?;
     let labels = given(p, "dataLabels", Value::as_bool)?;
+    let markers = given(p, "markers", Value::as_bool)?;
     let format = given(p, "numberFormat", |v| v.as_str().filter(|f| f.chars().count() <= 255).map(str::to_owned))?;
     with_chart(s, p, ID, |c| {
         if (kind.is_some() || second.is_some()) && c.kind != ChartType::Combo {
@@ -197,6 +202,9 @@ pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
         let Some(sr) = c.series.get_mut(index) else { return Err(bad(ID, "no such series")) };
         if let Some(color) = &color {
             paint(sr, kind.unwrap_or(shown), color.clone());
+        }
+        if let Some(on) = markers {
+            sr.marker = on.unwrap_or(false).then(|| "circle".to_owned());
         }
         if let Some(on) = labels {
             sr.data_labels = on;
@@ -273,6 +281,24 @@ mod tests {
         assert!(s.execute(ID, &json!({"index": 0, "type": "line"})).is_err());
         assert!(s.execute(ID, &json!({"index": 9, "color": null})).is_err());
         assert_eq!(chart_of(&s), before);
+    }
+
+    /// Axis steps are round numbers; the labels show the decimals the data has.
+    #[test]
+    fn vietnamese_axes_are_round_and_labels_exact() {
+        let mut s = deck();
+        s.execute("insert.chart", &json!({"type": "radar", "language": "vi-VN"})).unwrap();
+        s.execute("chart.data", &json!({"series": [{"name": "a", "values": [8.5, 6, 7.25]}]})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!((c.axis_label(false, 10.0), c.axis_label(false, 0.5)), ("10".into(), "0,5".into()));
+        assert_eq!(c.data_label(&c.series[0], 8.5), "8,50");
+        // The labels take a format chosen for the axis, and keep it when the data changes.
+        s.execute("chart.options", &json!({"axis": {"format": "0%"}})).unwrap();
+        s.execute("chart.data", &json!({"series": [{"name": "a", "values": [0.5, 0.25, 1]}]})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!(c.data_label(&c.series[0], 0.5), "50%");
+        s.execute(ID, &json!({"index": 0, "markers": true})).unwrap();
+        assert!(chart_of(&s).series[0].marker.is_some());
     }
 
     /// A waterfall's colours belong to its increases, decreases and totals, and follow the data.

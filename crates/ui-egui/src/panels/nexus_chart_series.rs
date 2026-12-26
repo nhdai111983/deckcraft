@@ -35,6 +35,12 @@ pub(super) fn show(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart) {
             if c.kind == ChartType::Combo {
                 combo_rows(app, ui, id, c, i);
             }
+            if c.kind == ChartType::Radar {
+                let mut on = s.marker.as_deref().is_some_and(|m| m != "none");
+                if ui.check_box(&mut on, tl(ui, "Markers")).changed() {
+                    super::run(app, "chart.series", json!({"id": id, "index": i, "markers": on}));
+                }
+            }
             let line = s.line.as_ref().and_then(|l| l.fill.as_ref());
             let now = match line.or(s.fill.as_ref()) {
                 Some(deckcraft_model::Fill::Solid { color }) => Some(theme::to_color32(color.resolve(&super::scheme(app), None))),

@@ -265,12 +265,11 @@ impl AxisOptions {
     }
 }
 
-/// Labels that say "General", as a file writes for data without a format, take the format the axis
-/// has just been given.
+/// Labels nobody chose a format for take the one the axis has just been given.
 fn labels_follow(c: &mut Chart, secondary: bool) {
     let combo = c.kind == ChartType::Combo;
     for s in &mut c.series {
-        if (combo && s.secondary_axis) == secondary && s.number_format.as_deref().is_some_and(|f| f.eq_ignore_ascii_case("general")) {
+        if (combo && s.secondary_axis) == secondary && s.number_format.is_some() && nexus_chart::automatic(s.number_format.as_deref()) {
             s.number_format = None;
         }
     }

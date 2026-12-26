@@ -247,6 +247,22 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_radar_keeps_its_look() {
+        for kind in [ChartType::Radar, ChartType::FilledRadar] {
+            let mut c = Chart::sample(kind);
+            c.lang = Some("vi-VN".into());
+            c.y_max = Some(10.0);
+            c.series[1].marker = (kind == ChartType::Radar).then(|| "circle".into());
+            c.series[1].number_format = Some("#,##0.0".into());
+            let back = saved(&c);
+            assert_eq!((back.kind, back.y_max, &back.categories), (kind, c.y_max, &c.categories));
+            let dots = |c: &Chart| c.series.iter().map(|s| s.marker.as_deref().is_some_and(|m| m != "none")).collect::<Vec<_>>();
+            assert_eq!(dots(&back), dots(&c));
+            assert_eq!(back.data_label(&back.series[1], 1234.5), "1.234,5");
+        }
+    }
+
     /// The newer parts: a waterfall's totals, colours and axis, and Vietnamese labels everywhere.
     #[test]
     fn a_waterfall_keeps_its_colours_axis_and_formats() {
