@@ -89,7 +89,11 @@ fn a_file_that_cant_be_used_says_why_and_inserts_nothing() {
     std::fs::remove_file(&path).unwrap();
     for (file, says) in [(whole[..whole.len() / 2].to_vec(), "hỏng"), (locked, "mật khẩu"), (b"hello".to_vec(), "không")] {
         let mut h = window(file, "nguon.pptx");
-        let said = h.query_all_by_label_contains("nguon.pptx").map(|n| n.accesskit_node().label().unwrap_or_default()).collect::<String>();
+        // A line of text carries its words as its value.
+        let said = h
+            .query_all_by_label_contains("nguon.pptx")
+            .filter_map(|n| n.accesskit_node().label().or_else(|| n.accesskit_node().value()))
+            .collect::<String>();
         assert!(said.contains(says), "{says}: {said:?}");
         assert!(h.query_by_label("Giữ định dạng gốc").is_none(), "nothing to choose from");
         h.query_all_by_label("Đóng").last().unwrap().click();
