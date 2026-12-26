@@ -125,5 +125,8 @@ fn editing_chart_after_native_reopen_does_not_export_a_stale_workbook() {
     let bytes = save(&mut s, "pptx");
     let back = deckcraft_pptx::import(&bytes).expect("PPTX");
     assert_eq!(chart(&back).series[0].values[0], Some(99.0));
-    assert!(chart(&back).kept.parts.is_empty(), "stale source workbook must not be attached to edited chart data");
+    // NexusOffice: one made for the edited data stands in its place.
+    let [part] = chart(&back).kept.parts.as_slice() else { panic!("one part") };
+    assert!(part.name.ends_with(".xlsx") && part.bytes.starts_with(b"PK"));
+    assert!(part.bytes != WORKBOOK, "stale source workbook must not be attached to edited chart data");
 }

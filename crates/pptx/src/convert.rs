@@ -1333,20 +1333,27 @@ fn chart_to(c: &dm_chart::Chart) -> cd_chart::Chart {
         verbatim: c.verbatim,
         kept: chart_kept_to(&c.kept),
     };
+    // NexusOffice: an edited chart gets a workbook that matches it.
+    let mut unchanged = c.verbatim;
     if !c.verbatim
         && let Some(raw) = &c.raw
-        && let Some(parsed) = cd_chart::read::read_chart_xml(raw.as_bytes()).or_else(|| cd_chart::chartex::read_chartex_xml(raw.as_bytes()))
+        && let Some(mut parsed) = cd_chart::read::read_chart_xml(raw.as_bytes()).or_else(|| cd_chart::chartex::read_chartex_xml(raw.as_bytes()))
     {
-        out.data_table = parsed.data_table;
+        out.data_table = parsed.data_table.clone();
         out.first_slice_angle = parsed.first_slice_angle;
-        out.pivot_source = parsed.pivot_source;
-        for (dst, src) in out.series.iter_mut().zip(parsed.series) {
-            dst.refs = src.refs;
+        out.pivot_source = parsed.pivot_source.clone();
+        for (dst, src) in out.series.iter_mut().zip(&parsed.series) {
+            dst.refs = src.refs.clone();
         }
+        // As the writer tells a chart whose part it can write back.
+        parsed.raw = None;
+        let mut now = out.clone();
+        (now.raw, now.kept) = (None, Default::default());
+        unchanged = parsed == now;
     }
     if c.kind.is_chartex() {
         crate::nexus_chartex::complete(c, &mut out, chart_from);
-    } else {
+    } else if !unchanged {
         crate::nexus_chart::complete(c, &mut out);
     }
     out
@@ -1370,7 +1377,21 @@ fn apply_series_dlbls_delete(raw: &str, series: &mut [dm_chart::Series]) {
     }
 }
 
+fn data_refs(series: &[cd_chart::Series]) -> Vec<dm_chart::DataRefs> {
+    if series.iter().all(|s| s.refs == cd_chart::SeriesRefs::default()) {
+        return vec![];
+    }
+    let of = |r: &cd_chart::SeriesRefs| dm_chart::DataRefs {
+        name: r.name.clone(),
+        categories: r.categories.clone(),
+        values: r.values.clone(),
+        sizes: r.sizes.clone(),
+    };
+    series.iter().map(|s| of(&s.refs)).collect()
+}
+
 fn chart_from(c: cd_chart::Chart) -> dm_chart::Chart {
+    let data_refs = data_refs(&c.series);
     let mut out = dm_chart::Chart {
         kind: chart_type_from(c.kind),
         title: c.title,
@@ -1420,6 +1441,7 @@ fn chart_from(c: cd_chart::Chart) -> dm_chart::Chart {
         raw: c.raw,
         verbatim: c.verbatim,
         kept: chart_kept_from(c.kept),
+        data_refs,
     };
     if let Some(raw) = &out.raw {
         apply_series_dlbls_delete(raw, &mut out.series);

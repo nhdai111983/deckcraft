@@ -7,7 +7,7 @@
 use craft_drawingml::chart as cd;
 use craft_drawingml::ns::NS_A;
 use craft_xml::{El, Local, Node, Writer, value};
-use deckcraft_model::chart::{Chart, ChartType, Series};
+use deckcraft_model::chart::{Chart, ChartType, DataRefs, Series};
 use deckcraft_model::style::Fill;
 
 const VIETNAMESE: &str = "[$-42A]";
@@ -38,9 +38,10 @@ fn has_value_axis(k: ChartType) -> bool {
 }
 
 /// Completes `out`, the chart `c` on its way to the writer. `read` is how a part is read, to tell a
-/// chart that is as its file has it: that part goes back as it is.
+/// chart that is as its file has it: that part goes back as it is, with its workbook. Any other
+/// gets the workbook its data is edited in.
 pub(crate) fn complete(c: &Chart, out: &mut cd::Chart, read: impl Fn(cd::Chart) -> Chart) {
-    if !lacks(c) {
+    if c.verbatim {
         return;
     }
     if let Some(mut same) = out.raw.as_ref().and_then(|raw| cd::chartex::read_chartex_xml(raw.as_bytes())) {
@@ -50,14 +51,69 @@ pub(crate) fn complete(c: &Chart, out: &mut cd::Chart, read: impl Fn(cd::Chart) 
             return;
         }
     }
-    let Ok(mut root) = craft_drawingml::xmlx::parse(&cd::write::build_chartex(out)) else { return };
-    if finish(c, &mut root).is_none() {
+    let book = crate::nexus_workbook::make(c);
+    if book.is_none() && !lacks(c) {
         return;
     }
-    // Read back, the library finds the chart to be the one its XML says, and writes that XML.
-    if let Some(done) = cd::chartex::read_chartex_xml(root.to_xml().as_bytes()) {
-        *out = done;
+    let Ok(mut root) = craft_drawingml::xmlx::parse(&cd::write::build_chartex(out)) else { return };
+    if finish(c, &mut root).is_none() || book.as_ref().is_some_and(|b| link(b, &mut root).is_none()) {
+        return;
     }
+    // Read back, the library finds the chart to be the one its XML says, and writes that XML. It
+    // reads so many points only: a longer chart is left to the library.
+    let whole = |done: &cd::Chart| {
+        done.categories.len() == c.categories.len() && done.series.iter().zip(&c.series).all(|(a, b)| a.values.len() == b.values.len())
+    };
+    if let Some(done) = cd::chartex::read_chartex_xml(root.to_xml().as_bytes()).filter(whole) {
+        *out = done;
+        out.kept = book.map(|b| b.kept).unwrap_or_default();
+    }
+}
+
+/// Points the data at the cells of the workbook that hold it.
+fn link(book: &crate::nexus_workbook::Made, root: &mut El) -> Option<()> {
+    let formula = |f: &Option<String>| {
+        let e = El::new("cx:f").with_text(f.as_deref()?);
+        Some(Node::El(if book.across { e.with_attr("dir", "row") } else { e }))
+    };
+    let all = root.child_mut(Local("chartData"))?;
+    for (data, refs) in all.elements_mut().filter(|e| e.local() == "data").zip(&book.refs) {
+        for dim in data.elements_mut() {
+            let f = if dim.attr_local("type") == Some("cat") { &refs.categories } else { &refs.values };
+            dim.children.splice(0..0, formula(f));
+        }
+    }
+    let external = El::new("cx:externalData").with_attr("r:id", crate::nexus_workbook::REL_ID).with_attr("cx:autoUpdate", 0);
+    all.children.insert(0, Node::El(external));
+    let region = root.child_mut(Local("chart"))?.child_mut(Local("plotArea"))?.child_mut(Local("plotAreaRegion"))?;
+    for (s, refs) in region.elements_mut().filter(|e| e.local() == "series").zip(&book.refs) {
+        let Some(tx) = s.child_mut(Local("tx")).and_then(|t| t.child_mut(Local("txData"))) else { continue };
+        tx.children.splice(0..0, refs.name.as_deref().map(|f| Node::El(El::new("cx:f").with_text(f))));
+    }
+    Some(())
+}
+
+/// The series the part shows, in order.
+fn shown_series(root: &El) -> impl Iterator<Item = &El> {
+    let region = root.child(Local("chart")).and_then(|c| c.child(Local("plotArea"))).and_then(|p| p.child(Local("plotAreaRegion")));
+    region
+        .into_iter()
+        .flat_map(|r| r.children(Local("series")))
+        .filter(|s| s.attr_local("layoutId") != Some("paretoLine") && s.attr_local("hidden").and_then(value::to_bool) != Some(true))
+}
+
+/// The formulas each series' data comes from.
+fn refs(root: &El) -> Vec<DataRefs> {
+    let text = |e: &El| e.child(Local("f")).map(|f| f.text().trim().to_owned()).filter(|f| !f.is_empty() && f.len() <= 8192);
+    let of = |s: &El| {
+        let id = s.child_attr(Local("dataId"), "val").unwrap_or("0");
+        let data = root.child(Local("chartData")).and_then(|d| d.children(Local("data")).find(|d| d.attr_local("id").unwrap_or("0") == id));
+        let dim = |cat: bool| data?.elements().find(|e| (e.attr_local("type") == Some("cat")) == cat && e.local().ends_with("Dim")).and_then(text);
+        let name = s.child(Local("tx")).and_then(|t| t.child(Local("txData"))).and_then(text);
+        DataRefs { name, categories: dim(true), values: dim(false), sizes: None }
+    };
+    let all: Vec<DataRefs> = shown_series(root).take(1000).map(of).collect();
+    if all.iter().all(|r| *r == DataRefs::default()) { vec![] } else { all }
 }
 
 /// The format of a series' values, with the locale of a Vietnamese chart.
@@ -176,13 +232,9 @@ pub(crate) fn read(raw: &str, c: &mut Chart) {
             *f = rest.to_owned();
         }
     }
+    c.data_refs = refs(&root);
     let Some(plot) = root.child(Local("chart")).and_then(|c| c.child(Local("plotArea"))) else { return };
-    let shown = plot
-        .child(Local("plotAreaRegion"))
-        .into_iter()
-        .flat_map(|r| r.children(Local("series")))
-        .filter(|s| s.attr_local("layoutId") != Some("paretoLine") && s.attr_local("hidden").and_then(value::to_bool) != Some(true));
-    for (e, s) in shown.zip(&mut c.series) {
+    for (e, s) in shown_series(&root).zip(&mut c.series) {
         s.fill = color_of(e);
         s.point_fills = e
             .children(Local("dataPt"))

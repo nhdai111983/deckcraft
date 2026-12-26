@@ -403,6 +403,25 @@ pub struct Chart {
     /// The PPTX writer clears this before comparing modelled state. Native saves keep it too.
     #[serde(skip_serializing_if = "ChartKept::is_empty")]
     pub kept: ChartKept,
+    /// NexusOffice: where in the kept workbook the series' data came from, by position. An edited
+    /// chart loses its `raw`; these tell which cells to bring up to date.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub data_refs: Vec<DataRefs>,
+}
+
+/// NexusOffice: the formulas (`c:f`, `cx:f`) of one series, such as `Sheet1!$B$2:$B$5`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DataRefs {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The categories, or the X values of a scatter or bubble series.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub categories: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub values: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sizes: Option<String>,
 }
 
 /// One legend entry's own text (`c:legendEntry/c:txPr`): what it sets wins over the legend's.
@@ -510,6 +529,7 @@ impl Default for Chart {
             raw: None,
             verbatim: false,
             kept: ChartKept::default(),
+            data_refs: vec![],
         }
     }
 }

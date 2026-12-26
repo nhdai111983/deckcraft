@@ -20,7 +20,26 @@ fn chart_pptx() -> Vec<u8> {
     shape.kind = ShapeKind::Chart(Box::new(Chart::sample(ChartType::Pie)));
     slide.shapes.push(shape);
     p.slides.push(Arc::new(slide));
-    deckcraft_pptx::export(&p).expect("export")
+    without_workbook(&deckcraft_pptx::export(&p).expect("export"))
+}
+
+/// The file without the workbooks a new chart is saved with (NexusOffice), for a test to add its own.
+fn without_workbook(bytes: &[u8]) -> Vec<u8> {
+    let kept = parts(bytes).into_iter().filter(|(n, _)| !n.starts_with("ppt/charts/_rels/") && !n.starts_with("ppt/embeddings/"));
+    let bare = kept.map(|(n, d)| {
+        if !n.starts_with("ppt/charts/") {
+            return (n, d);
+        }
+        let mut xml = String::from_utf8(d).expect("chart xml");
+        for (from, to) in [("<c:externalData", "</c:externalData>"), ("<cx:externalData", "/>")] {
+            if let Some(a) = xml.find(from) {
+                let b = a + xml[a..].find(to).expect("end") + to.len();
+                xml.replace_range(a..b, "");
+            }
+        }
+        (n, xml.into_bytes())
+    });
+    saved_zip(&bare.collect::<Vec<_>>())
 }
 
 /// Add an embedded workbook and point the chart part at it, the way PowerPoint writes a chart.
@@ -133,13 +152,14 @@ fn an_edited_chart_does_not_write_a_stale_workbook() {
     let value = chart.series.get_mut(0).and_then(|s| s.values.get_mut(0)).expect("value");
     *value = Some(99.0);
     let saved = parts(&deckcraft_pptx::export(&p).expect("export"));
-    assert!(saved.iter().all(|(n, _)| !n.starts_with("ppt/embeddings/")), "a stale workbook was written after the chart changed");
-    let xml = saved
-        .iter()
-        .find(|(n, _)| n.starts_with("ppt/charts/chart") && n.ends_with(".xml"))
-        .map(|(_, d)| String::from_utf8_lossy(d).into_owned())
-        .expect("chart xml");
-    assert!(!xml.contains("externalData"), "{xml}");
+    // NexusOffice: a workbook made for the chart as it now is, in the old one's place.
+    let books: Vec<_> = saved.iter().filter(|(n, _)| n.starts_with("ppt/embeddings/")).collect();
+    let [(_, book)] = books.as_slice() else { panic!("{} workbooks", books.len()) };
+    assert!(book.as_slice() != WORKBOOK, "a stale workbook was written after the chart changed");
+    let book = craft_xlsx::Document::read(book, &craft_xlsx::Limits::default()).expect("a workbook");
+    let cells = book.worksheets.iter().flatten().flat_map(|w| &w.rows).flat_map(|r| &r.cells);
+    let first = cells.filter(|c| matches!(c.value, craft_xlsx::CellValue::Number(_))).map(|c| c.value.clone()).next();
+    assert_eq!(first, Some(craft_xlsx::CellValue::Number(99.0)));
 }
 
 fn png(rgb: [u8; 3]) -> Vec<u8> {
@@ -204,7 +224,7 @@ fn kept_chart_parts_never_collide_with_written_parts() {
     pic.kind = ShapeKind::Picture { fill: deckcraft_model::style::PictureFill { media: img, ..Default::default() } };
     slide.shapes.push(pic);
     p.slides.push(Arc::new(slide));
-    let base = deckcraft_pptx::export(&p).expect("export");
+    let base = without_workbook(&deckcraft_pptx::export(&p).expect("export"));
     assert!(parts(&base).iter().any(|(n, d)| n == "ppt/media/image1.png" && *d == picture));
 
     // The chart's own relationships reach the slide picture's part and a drawing whose
@@ -295,7 +315,7 @@ fn an_unchanged_chartex_keeps_its_embedded_workbook() {
     shape.kind = ShapeKind::Chart(Box::new(Chart::sample(ChartType::Waterfall)));
     slide.shapes.push(shape);
     p.slides.push(Arc::new(slide));
-    let base = deckcraft_pptx::export(&p).expect("export");
+    let base = without_workbook(&deckcraft_pptx::export(&p).expect("export"));
     assert!(parts(&base).iter().any(|(n, _)| n == "ppt/charts/chartEx1.xml"));
     let rels = format!(
         r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{RT}/package" Target="../embeddings/Microsoft_Excel_Worksheet1.xlsx"/></Relationships>"#

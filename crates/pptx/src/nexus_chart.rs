@@ -12,9 +12,17 @@ use deckcraft_model::chart::{Chart, Series};
 const PRIMARY: [&str; 2] = ["50001", "50002"];
 const SECONDARY: [&str; 2] = ["50003", "50004"];
 
-/// Completes `out`, the chart `c` on its way to the writer.
+/// Completes `out`, the chart `c` on its way to the writer, which is new or was edited: what the
+/// writer leaves out, and the workbook its data is edited in.
 pub(crate) fn complete(c: &Chart, out: &mut cd::Chart) {
-    if out.raw.is_some() || out.verbatim || !lacks(c) {
+    out.raw = None;
+    let book = crate::nexus_workbook::make(c);
+    if let Some(book) = &book {
+        for (s, refs) in out.series.iter_mut().zip(&book.refs) {
+            s.refs = refs.clone();
+        }
+    }
+    if book.is_none() && !lacks(c) {
         return;
     }
     let (bytes, _) = cd::write::chart_xml(out);
@@ -22,10 +30,15 @@ pub(crate) fn complete(c: &Chart, out: &mut cd::Chart) {
     if finish(c, &mut root).is_none() {
         return;
     }
-    out.raw = Some(root.to_xml());
-    out.verbatim = true;
     // The parts kept beside the chart it was belong to the old data.
     out.kept = Default::default();
+    if let Some(book) = book {
+        let link = El::new("c:externalData").with_attr("r:id", crate::nexus_workbook::REL_ID);
+        root.push(link.with_child(val("c:autoUpdate", 0)));
+        out.kept = book.kept;
+    }
+    out.raw = Some(root.to_xml());
+    out.verbatim = true;
 }
 
 /// The number format of a series' values: its own, else its axis'.
