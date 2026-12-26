@@ -1344,6 +1344,7 @@ fn chart_to(c: &dm_chart::Chart) -> cd_chart::Chart {
             dst.refs = src.refs;
         }
     }
+    crate::nexus_chart::complete(c, &mut out);
     out
 }
 

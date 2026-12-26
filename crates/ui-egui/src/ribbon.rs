@@ -42,12 +42,14 @@ use chart::chart_design;
 use design::design;
 pub use design::paint_theme_tile;
 use draw::draw;
+pub(crate) use galleries::smartart_gallery;
 pub use galleries::{cref_param, effects_menu, outline_menu, paint_preset, shapes_gallery};
 pub use home::font_families;
 use home::home;
 pub(crate) use home::layout_menu;
 #[cfg(test)]
 pub(crate) use home::localized_layouts;
+pub(crate) use insert::chart_name;
 use insert::insert;
 pub use insert::table_grid_picker;
 use masters::{handout_master, notes_master, slide_master};

@@ -255,6 +255,8 @@ pub(super) fn presenter_window(ctx: &egui::Context, show: &mut Show, doc: &std::
             if let Some(c) = show.blank {
                 ui.painter().rect_filled(cr, CornerRadius::ZERO, c);
             }
+            // The ink of the audience's screen, over the whole slide this window always shows.
+            super::nexus_ink::paint_lines(ui.painter(), cr, super::zoom::unit_uv(), &super::nexus_ink::presenter_lines(show, doc));
             let nr = next_rect(right, doc);
             ui.painter().text(right.min, Align2::LEFT_TOP, crate::i18n::tr(ui.ctx(), "Next"), theme::font(13.0), Color32::from_gray(170));
             match &next_tex {

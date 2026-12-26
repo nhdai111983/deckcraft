@@ -1,4 +1,4 @@
-use super::{SlideApp, Tokens, Ui, Value, json, run};
+use super::{SlideApp, Tokens, Ui, Value, json, nexus_outline, run};
 use crate::i18n::tl;
 
 /// SmartArt Text Pane: one line per node, indented by level. Enter adds a line after, Tab and
@@ -14,6 +14,18 @@ pub(super) fn smartart(app: &mut SlideApp, ui: &mut Ui) {
         app.ui.smartart_drafts = (gid.0, texts.clone());
     }
     let mut drafts = std::mem::take(&mut app.ui.smartart_drafts.1);
+    // NexusOffice: several lines pasted are several nodes, in one undo step.
+    if let Some((nodes, last)) = nexus_outline::paste(ui, gid.0, &drafts, &d.nodes) {
+        run(app, "smartArt.setNodes", json!({"id": gid.0, "nodes": nodes}));
+        app.ui.smartart_drafts.0 = 0;
+        app.ui.smartart_focus = Some(last);
+        ui.ctx().request_repaint();
+        return;
+    }
+    if let Some(to) = nexus_outline::arrow(ui, gid.0, drafts.len()) {
+        app.ui.smartart_focus = Some(to);
+    }
+    let mut removed: Option<usize> = None;
     let mut action: Option<(&str, Value)> = None;
     let mut commit: Option<usize> = None;
     let mut focus_row: Option<usize> = None;
@@ -21,10 +33,11 @@ pub(super) fn smartart(app: &mut SlideApp, ui: &mut Ui) {
     ui.add_space(4.0);
     for (i, node) in d.nodes.iter().enumerate() {
         let Some(draft) = drafts.get_mut(i) else { break };
-        let id = egui::Id::unique(("smartart_line", gid.0, i));
+        let id = nexus_outline::line_id(gid.0, i);
         ui.horizontal(|ui| {
             ui.add_space(16.0 * node.level as f32);
             ui.label("•");
+            let was_empty = draft.is_empty();
             let te =
                 egui::TextEdit::singleline(draft).id(id).hint_text(crate::i18n::tl(ui, "Diagram text").into_owned()).desired_width(f32::INFINITY);
             let r = ui.add(te);
@@ -37,9 +50,10 @@ pub(super) fn smartart(app: &mut SlideApp, ui: &mut Ui) {
             }
             if r.has_focus() {
                 let back = ui.input(|inp| inp.key_pressed(egui::Key::Backspace));
-                if back && draft.is_empty() && texts.get(i).is_some_and(String::is_empty) && d.nodes.len() > 1 {
+                if back && was_empty && d.nodes.len() > 1 {
                     action = Some(("smartArt.removeNode", json!({"index": i})));
                     focus_row = Some(i.saturating_sub(1));
+                    removed = Some(i);
                 }
             }
             if r.lost_focus() {
@@ -72,7 +86,7 @@ pub(super) fn smartart(app: &mut SlideApp, ui: &mut Ui) {
     }
     if action.is_some() {
         for (i, t) in drafts.iter().enumerate() {
-            if Some(i) != commit && texts.get(i) != Some(t) {
+            if Some(i) != commit && Some(i) != removed && texts.get(i) != Some(t) {
                 run(app, "smartArt.setNodes", json!({"id": gid.0, "index": i, "text": t}));
             }
         }
@@ -87,6 +101,13 @@ pub(super) fn smartart(app: &mut SlideApp, ui: &mut Ui) {
             app.ui.smartart_row = row;
             app.ui.smartart_drafts.0 = 0;
             app.ui.smartart_focus = Some(row);
+        } else {
+            // Tab on a line that can't go deeper: the keyboard stays on it.
+            app.ui.smartart_focus = focus_row;
         }
     }
+    if app.ui.smartart_focus.is_some() {
+        ui.ctx().request_repaint();
+    }
+    nexus_outline::layouts(app, ui, gid.0, &d);
 }

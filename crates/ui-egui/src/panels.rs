@@ -18,6 +18,8 @@ mod comments;
 mod designer;
 mod effect_presets;
 mod format_shape;
+mod nexus_chart_series;
+mod nexus_outline;
 mod smartart;
 mod thesaurus;
 
@@ -95,7 +97,7 @@ fn scheme(app: &SlideApp) -> deckcraft_color::ColorScheme {
 const FIELD_W: f32 = 112.0;
 
 /// A row with a color menu. `now` is the color in use, shown in the chip before the button.
-fn color_button(
+pub(crate) fn color_button(
     app: &mut SlideApp,
     ui: &mut Ui,
     label: &str,
@@ -124,6 +126,8 @@ fn color_button(
 
 pub mod animtimeline;
 pub mod fillui;
+#[cfg(test)]
+mod nexus_outline_tests;
 pub mod notes;
 pub mod selpane;
 #[cfg(test)]

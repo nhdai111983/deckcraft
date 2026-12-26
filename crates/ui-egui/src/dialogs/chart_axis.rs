@@ -42,6 +42,14 @@ pub(super) fn chart_axis_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog)
     }
     field(ui, d, "Number format:", "format", c.y_format.as_deref().unwrap_or(""));
     let reverse = check(ui, d, "Categories in reverse order", "reverse", c.cat_reversed);
+    let second = c.series.iter().any(|s| c.on_secondary(s));
+    if second {
+        ui.add_space(4.0);
+        crate::nexus_dialog::section(ui, "Secondary axis");
+        field(ui, d, "Minimum:", "min2", &shown(c.y2_min));
+        field(ui, d, "Maximum:", "max2", &shown(c.y2_max));
+        field(ui, d, "Number format:", "format2", c.y2_format.as_deref().unwrap_or(""));
+    }
     if let Some(err) = d.fields.get("error").cloned().filter(|s| !s.is_empty()) {
         ui.add_space(4.0);
         // The problem in the interface's language (the command's own is English).
@@ -56,10 +64,18 @@ pub(super) fn chart_axis_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog)
             d.fields.insert("error".into(), "Enter a number, or leave the box empty for automatic".into());
             return false;
         };
-        let format = text("format");
-        let format = if format.trim().is_empty() { Value::Null } else { json!(format) };
+        let (Ok(min2), Ok(max2)) = (bound(lang, &text("min2")), bound(lang, &text("max2"))) else {
+            d.fields.insert("error".into(), "Enter a number, or leave the box empty for automatic".into());
+            return false;
+        };
+        let code = |k: &str| Some(text(k)).filter(|f| !f.trim().is_empty()).map_or(Value::Null, Value::String);
+        let format = code("format");
         let axis = json!({"min": min, "max": max, "logBase": base, "format": format, "reverseCategories": reverse});
-        return match app.run("chart.options", json!({"id": id, "axis": axis})) {
+        let mut p = json!({"id": id, "axis": axis});
+        if second {
+            p["axis2"] = json!({"min": min2, "max": max2, "format": code("format2")});
+        }
+        return match app.run("chart.options", p) {
             Ok(_) => true,
             Err(e) => {
                 d.fields.insert("error".into(), e);
