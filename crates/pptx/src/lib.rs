@@ -11,6 +11,7 @@ mod cfb;
 mod convert;
 mod nexus_aspect;
 mod nexus_chart;
+mod nexus_chart_style;
 mod nexus_chartex;
 mod nexus_workbook;
 mod xml;

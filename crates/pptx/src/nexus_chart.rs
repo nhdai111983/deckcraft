@@ -6,7 +6,7 @@
 
 use craft_drawingml::chart as cd;
 use craft_xml::{El, Local, Node};
-use deckcraft_model::chart::{Chart, Series};
+use deckcraft_model::chart::{Chart, ChartType, Series};
 
 /// The axes `craft-drawingml` writes, and those of the secondary axis.
 const PRIMARY: [&str; 2] = ["50001", "50002"];
@@ -21,9 +21,6 @@ pub(crate) fn complete(c: &Chart, out: &mut cd::Chart) {
         for (s, refs) in out.series.iter_mut().zip(&book.refs) {
             s.refs = refs.clone();
         }
-    }
-    if book.is_none() && !lacks(c) {
-        return;
     }
     let (bytes, _) = cd::write::chart_xml(out);
     let Ok(mut root) = craft_drawingml::xmlx::parse(&bytes) else { return };
@@ -47,11 +44,6 @@ fn code<'a>(c: &'a Chart, s: &'a Series) -> Option<&'a str> {
     s.number_format.as_deref().or(axis.as_deref()).filter(|f| !f.is_empty() && !f.eq_ignore_ascii_case("general"))
 }
 
-/// Whether the chart has something the writer would lose.
-fn lacks(c: &Chart) -> bool {
-    c.lang.is_some() || c.y_major.is_some() || c.y_hidden || c.series.iter().any(|s| c.on_secondary(s) || code(c, s).is_some())
-}
-
 fn val(name: &str, v: impl ToString) -> El {
     El::new(name).with_attr("val", v)
 }
@@ -68,8 +60,15 @@ fn finish(c: &Chart, root: &mut El) -> Option<()> {
         root.children.insert(i, Node::El(val("c:lang", lang)));
     }
     let plot = root.child_mut(Local("chart"))?.child_mut(Local("plotArea"))?;
-    if let Some(axis) = plot.child_mut(Local("valAx")).filter(|a| a.child_attr(Local("axId"), "val") == Some(PRIMARY[1])) {
+    // (A scatter chart has a value axis along the bottom too.)
+    let primary = |a: &&mut El| a.local() == "valAx" && a.child_attr(Local("axId"), "val") == Some(PRIMARY[1]);
+    if let Some(axis) = plot.elements_mut().find(primary) {
         value_axis(axis, c.y_major, c.y_hidden);
+        for (name, own, color) in [("majorGridlines", &c.gridline_look, "D9D9D9"), ("minorGridlines", &c.minor_gridline_look, "F2F2F2")] {
+            if let Some(lines) = axis.child_mut(Local(name)) {
+                lines.children = own.as_deref().and_then(parse_look).or_else(|| parse_look(&grey(color))).map(Node::El).into_iter().collect();
+            }
+        }
     }
     let mut out = Vec::with_capacity(plot.children.len() + 4);
     let mut second = false;
@@ -97,6 +96,42 @@ fn finish(c: &Chart, root: &mut El) -> Option<()> {
         plot.children.splice(i..i, [Node::El(value), Node::El(category)]);
     }
     Some(())
+}
+
+/// The look of the gridlines drawn here. Without one PowerPoint draws them black.
+fn grey(color: &str) -> String {
+    format!(r#"<c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></a:ln></c:spPr>"#)
+}
+
+/// A `c:spPr` kept as text, with the usual prefixes.
+fn parse_look(xml: &str) -> Option<El> {
+    let named = format!(r#"<c:x xmlns:c="{}" xmlns:a="{}">{xml}</c:x>"#, craft_drawingml::ns::NS_C, craft_drawingml::ns::NS_A);
+    let root = craft_drawingml::xmlx::parse(named.as_bytes()).ok()?;
+    let look = root.child(Local("spPr"))?;
+    usual(look).then(|| look.clone())
+}
+
+/// Whether the element reads the same in the part we write: our prefixes, and no relationship.
+fn usual(e: &El) -> bool {
+    e.name == "c:spPr" && e.elements().flat_map(El::descendants).all(|d| d.name.starts_with("a:") && !d.attrs.iter().any(|(k, _)| k.contains(':')))
+}
+
+/// Reads into `c` the look its file gives the gridlines, for when the chart is edited.
+pub(crate) fn read(raw: &str, c: &mut Chart) {
+    let Ok(mut root) = craft_drawingml::xmlx::parse(raw.as_bytes()) else { return };
+    craft_drawingml::xmlx::resolve_mc(&mut root);
+    let Some(plot) = root.path(&[Local("chart"), Local("plotArea")]) else { return };
+    let mut axes: Vec<&El> = plot.children(Local("valAx")).take(2).collect();
+    // The first value axis of a scatter chart is the one along the bottom.
+    if matches!(c.kind, ChartType::Scatter | ChartType::Bubble) {
+        axes.reverse();
+    }
+    let Some(axis) = axes.first() else { return };
+    let look = |name: &str, ours: &str| {
+        let own = axis.path(&[Local(name), Local("spPr")]).filter(|e| usual(e))?.to_xml();
+        (own != grey(ours) && own.len() <= 4096).then_some(own)
+    };
+    (c.gridline_look, c.minor_gridline_look) = (look("majorGridlines", "D9D9D9"), look("minorGridlines", "F2F2F2"));
 }
 
 /// The major unit and visibility of a value axis the writer wrote.

@@ -1442,6 +1442,8 @@ fn chart_from(c: cd_chart::Chart) -> dm_chart::Chart {
         verbatim: c.verbatim,
         kept: chart_kept_from(c.kept),
         data_refs,
+        gridline_look: None,
+        minor_gridline_look: None,
     };
     if let Some(raw) = &out.raw {
         apply_series_dlbls_delete(raw, &mut out.series);
@@ -1450,6 +1452,8 @@ fn chart_from(c: cd_chart::Chart) -> dm_chart::Chart {
         && let Some(raw) = out.raw.clone()
     {
         crate::nexus_chartex::read(&raw, &mut out);
+    } else if let Some(raw) = out.raw.clone() {
+        crate::nexus_chart::read(&raw, &mut out);
     }
     out
 }

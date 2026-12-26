@@ -407,6 +407,12 @@ pub struct Chart {
     /// chart loses its `raw`; these tell which cells to bring up to date.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub data_refs: Vec<DataRefs>,
+    /// NexusOffice: the look (`c:spPr`, as XML) the file gives the gridlines, written back when the
+    /// chart was edited. `None`: the light grey they are drawn in here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gridline_look: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub minor_gridline_look: Option<String>,
 }
 
 /// NexusOffice: the formulas (`c:f`, `cx:f`) of one series, such as `Sheet1!$B$2:$B$5`.
@@ -530,6 +536,8 @@ impl Default for Chart {
             verbatim: false,
             kept: ChartKept::default(),
             data_refs: vec![],
+            gridline_look: None,
+            minor_gridline_look: None,
         }
     }
 }

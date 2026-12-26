@@ -19,27 +19,13 @@ fn is_vietnamese(c: &Chart) -> bool {
     c.lang.as_deref().is_some_and(|l| l.to_ascii_lowercase().starts_with("vi"))
 }
 
-/// Whether the chart has something the library would lose.
-fn lacks(c: &Chart) -> bool {
-    c.lang.is_some()
-        || c.y_format.is_some()
-        || c.y_min.is_some()
-        || c.y_max.is_some()
-        || c.y_major.is_some()
-        || c.y_hidden
-        || c.minor_gridlines
-        || !c.gridlines && has_value_axis(c.kind)
-        || c.axis_titles != (None, None)
-        || c.series.iter().any(|s| s.fill.is_some() || !s.point_fills.is_empty())
-}
-
 fn has_value_axis(k: ChartType) -> bool {
     matches!(k, ChartType::Waterfall | ChartType::Histogram | ChartType::Pareto | ChartType::BoxWhisker)
 }
 
 /// Completes `out`, the chart `c` on its way to the writer. `read` is how a part is read, to tell a
 /// chart that is as its file has it: that part goes back as it is, with its workbook. Any other
-/// gets the workbook its data is edited in.
+/// gets the workbook its data is edited in. Both have a style and colours beside them.
 pub(crate) fn complete(c: &Chart, out: &mut cd::Chart, read: impl Fn(cd::Chart) -> Chart) {
     if c.verbatim {
         return;
@@ -47,26 +33,22 @@ pub(crate) fn complete(c: &Chart, out: &mut cd::Chart, read: impl Fn(cd::Chart) 
     if let Some(mut same) = out.raw.as_ref().and_then(|raw| cd::chartex::read_chartex_xml(raw.as_bytes())) {
         same.kept = out.kept.clone();
         if read(same.clone()) == *c {
+            crate::nexus_chart_style::complete(&mut same, &out.kept);
             *out = same;
             return;
         }
     }
     let book = crate::nexus_workbook::make(c);
-    if book.is_none() && !lacks(c) {
-        return;
-    }
     let Ok(mut root) = craft_drawingml::xmlx::parse(&cd::write::build_chartex(out)) else { return };
     if finish(c, &mut root).is_none() || book.as_ref().is_some_and(|b| link(b, &mut root).is_none()) {
         return;
     }
-    // Read back, the library finds the chart to be the one its XML says, and writes that XML. It
-    // reads so many points only: a longer chart is left to the library.
-    let whole = |done: &cd::Chart| {
-        done.categories.len() == c.categories.len() && done.series.iter().zip(&c.series).all(|(a, b)| a.values.len() == b.values.len())
-    };
-    if let Some(done) = cd::chartex::read_chartex_xml(root.to_xml().as_bytes()).filter(whole) {
-        *out = done;
+    // Read back, the library finds the chart to be the one its XML says, and writes that XML and
+    // the parts beside it. (It reads so many points only; the XML has them all.)
+    if let Some(done) = cd::chartex::read_chartex_xml(root.to_xml().as_bytes()) {
+        let old = std::mem::replace(out, done).kept;
         out.kept = book.map(|b| b.kept).unwrap_or_default();
+        crate::nexus_chart_style::complete(out, &old);
     }
 }
 
@@ -144,6 +126,33 @@ fn look(f: &Fill) -> Option<El> {
     Some(e)
 }
 
+/// [`look`] with the dark line of a box.
+fn boxed(f: &Fill) -> Option<El> {
+    let mut e = look(f)?;
+    let line = crate::nexus_chart_style::BOX_LINE.replacen("<a:ln ", &format!("<a:ln xmlns:a=\"{NS_A}\" "), 1);
+    let mut line = craft_drawingml::xmlx::parse(line.as_bytes()).ok()?;
+    line.remove_attr("xmlns:a");
+    e.push(line);
+    Some(e)
+}
+
+fn is_tree(k: ChartType) -> bool {
+    matches!(k, ChartType::Treemap | ChartType::Sunburst)
+}
+
+/// The tiles of a treemap and the segments of a sunburst are drawn with their names, and with their
+/// values where the chart shows labels; the groups of a treemap have theirs along the top.
+fn names(series: &mut El, values: bool, groups: bool) {
+    series.children.retain(|n| !matches!(n, Node::El(e) if e.local() == "dataLabels"));
+    let show = El::new("cx:visibility").with_attr("seriesName", 0).with_attr("categoryName", 1).with_attr("value", u8::from(values));
+    let i = at(series, "dataId").unwrap_or(series.children.len());
+    series.children.insert(i, Node::El(El::new("cx:dataLabels").with_child(show)));
+    if groups {
+        let layout = El::new("cx:layoutPr").with_child(El::new("cx:parentLabelLayout").with_attr("val", "banner"));
+        series.children.insert((i + 2).min(series.children.len()), Node::El(layout));
+    }
+}
+
 fn at(e: &El, name: &str) -> Option<usize> {
     e.children.iter().position(|n| matches!(n, Node::El(e) if e.local() == name))
 }
@@ -158,7 +167,8 @@ fn finish(c: &Chart, root: &mut El) -> Option<()> {
     let plot = root.child_mut(Local("chart"))?.child_mut(Local("plotArea"))?;
     for (e, s) in plot.child_mut(Local("plotAreaRegion"))?.elements_mut().filter(|e| e.local() == "series").zip(&c.series) {
         // Behind the name: the series' own look, then its points'.
-        let mut own: Vec<Node> = s.fill.iter().filter_map(look).map(Node::El).collect();
+        let mut own: Vec<Node> =
+            s.fill.iter().filter_map(|f| if c.kind == ChartType::BoxWhisker { boxed(f) } else { look(f) }).map(Node::El).collect();
         for (i, f) in s.point_fills.iter().take(MAX_POINTS) {
             if let Some(l) = look(f) {
                 own.push(Node::El(El::new("cx:dataPt").with_attr("idx", i).with_child(l)));
@@ -166,6 +176,9 @@ fn finish(c: &Chart, root: &mut El) -> Option<()> {
         }
         let i = at(e, "tx").map_or(0, |i| i + 1);
         e.children.splice(i..i, own);
+        if is_tree(c.kind) {
+            names(e, c.series_data_labels(s), c.kind == ChartType::Treemap && !c.category_levels.is_empty());
+        }
     }
     for axis in plot.elements_mut().filter(|e| e.local() == "axis") {
         if axis.child(Local("catScaling")).is_some() {
@@ -236,11 +249,21 @@ pub(crate) fn read(raw: &str, c: &mut Chart) {
     let Some(plot) = root.child(Local("chart")).and_then(|c| c.child(Local("plotArea"))) else { return };
     for (e, s) in shown_series(&root).zip(&mut c.series) {
         s.fill = color_of(e);
+        // The names are always there; the labels a chart is asked to show are its values.
+        if is_tree(c.kind)
+            && let Some(show) = e.path(&[Local("dataLabels"), Local("visibility")])
+            && show.attr_local("value").and_then(value::to_bool) != Some(true)
+        {
+            s.data_labels = None;
+        }
         s.point_fills = e
             .children(Local("dataPt"))
             .take(MAX_POINTS)
             .filter_map(|p| Some((p.attr_local("idx").and_then(value::to_u32_lossy)? as usize, color_of(p)?)))
             .collect();
+    }
+    if is_tree(c.kind) {
+        c.data_labels = c.series.iter().any(|s| s.data_labels == Some(true));
     }
     let words = |a: &El| a.child(Local("title")).and_then(cd::read::rich_text).filter(|t| !t.is_empty());
     if let Some(a) = plot.children(Local("axis")).find(|a| a.child(Local("catScaling")).is_some()) {
