@@ -28,6 +28,13 @@ pub fn small_h(ui: &Ui) -> f32 {
     if crate::nexus_wps::compact(ui) { 26.0 } else { 22.0 }
 }
 
+/// The space between two rows of a group: upstream's `gap`, or the WPS strip's own, which with two
+/// [`small_h`] rows fills [`COMPACT_H`].
+pub fn row_gap(ui: &mut Ui, gap: f32) {
+    let spacing = ui.spacing().item_spacing.y;
+    ui.add_space(if crate::nexus_wps::compact(ui) { (4.0 - spacing).max(0.0) } else { gap });
+}
+
 /// A small button with nothing above or below it: on the WPS strip's centre line, not up against
 /// its top edge.
 pub fn alone<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {

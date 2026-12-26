@@ -516,7 +516,8 @@ fn strip(app: &mut SlideApp, ui: &mut Ui, t: &Tokens) {
             // Named only while the tab draws the groups it names (no presentation: fewer).
             let faces = groups::faces(&tab);
             let faces = if faces.len() == known.len() { faces } else { &[] };
-            let folded: Vec<f32> = faces.iter().map(|(_, name)| widgets::folded_button_width(ui, name) + DIVIDER_W).collect();
+            // (With the gap the row leaves after the button, before the divider's own.)
+            let folded: Vec<f32> = faces.iter().map(|(_, name)| widgets::folded_button_width(ui, name) + ROW_GAP + DIVIDER_W).collect();
             let places = fit_strip(&known, &folded, room);
             let shown = places.iter().position(|p| *p == Place::Overflow).unwrap_or(usize::MAX);
             // An open panel goes away with its button, and gives way to a dialog its command opened.
@@ -535,7 +536,7 @@ fn strip(app: &mut SlideApp, ui: &mut Ui, t: &Tokens) {
             let builder = egui::UiBuilder::new().id_salt(("wps_strip", tab.as_str())).max_rect(content);
             let mut row = ui.new_child(builder.layout(egui::Layout::left_to_right(egui::Align::Min)));
             row.set_clip_rect(content.intersect(ui.clip_rect()));
-            row.spacing_mut().item_spacing = vec2(2.0, 2.0);
+            row.spacing_mut().item_spacing = vec2(ROW_GAP, 2.0);
             let gate = with_gate(ui.ctx(), Mode::Strip { tab: tab.clone(), places }, || crate::ribbon::tab_groups(app, &mut row));
             let mut widths = known;
             widths.resize(gate.next, 0.0);
@@ -791,6 +792,8 @@ thread_local! {
     pub(crate) static DRAWN: std::cell::RefCell<Vec<(usize, f32, f32, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// The gap between two controls of the strip's row.
+const ROW_GAP: f32 = 2.0;
 /// Width of the divider after a group in the strip, its margins included.
 const DIVIDER_W: f32 = 11.0;
 

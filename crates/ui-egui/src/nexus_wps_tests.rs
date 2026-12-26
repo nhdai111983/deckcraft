@@ -311,7 +311,8 @@ fn no_group_is_lost_and_no_room_is_wasted_at_any_width() {
             let drawn = look(&mut h);
             let at = format!("{tab} at {width}: {drawn:?}");
             assert!(drawn.iter().enumerate().all(|(i, g)| g.0 == i), "in order, none skipped: {at}");
-            let end = width as f32 - 8.0 - OVERFLOW_W;
+            // The strip's right margin, and the test window's own.
+            let end = width as f32 - 8.0 - 8.0 - OVERFLOW_W;
             let right = drawn.last().map_or(0.0, |g| g.2);
             assert!(right <= end + 1.0, "inside the strip: {at}");
             let more = h.ctx.read_response(overflow_button_id()).is_some();
