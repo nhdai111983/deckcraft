@@ -299,8 +299,8 @@ fn selection_takes_background_fill(app: &SlideApp) -> bool {
 
 /// Format Shape ▸ Size & Properties: size, rotation, scale, position and alt text.
 fn size_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, x: deckcraft_model::Xfrm, single: bool, uid: u64) {
-    let lock_id = ui.scope_id().with("fmt-lock-aspect");
-    let mut lock: bool = ui.data_mut(|d| d.get_temp(lock_id).unwrap_or(false));
+    // NexusOffice: the shapes' own, saved with them; ticked when all of them have it.
+    let mut lock = app.session.active().is_some_and(|st| st.selected_shapes().iter().all(|s| s.keeps_aspect()));
     let locked = lock;
     // Scale is measured from the size the shape had when this tab first showed it, like the
     // Size and Position dialog; the origin choice is kept for the session.
@@ -345,7 +345,7 @@ fn size_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, x: dec
         });
     }
     if ui.check_box(&mut lock, tl(ui, "Lock aspect ratio")).changed() {
-        ui.data_mut(|d| d.insert_temp(lock_id, lock));
+        run(app, "shape.lockAspect", json!({"on": lock}));
     }
     ui.add_space(6.0);
     ui.label(egui::RichText::new(tl(ui, "Position")).font(theme::bold(13.0)));

@@ -1090,7 +1090,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Rotation (°):", "Xoay (°):"),
     ("Scale height (%):", "Tỉ lệ chiều cao (%):"),
     ("Scale width (%):", "Tỉ lệ chiều rộng (%):"),
-    ("Lock aspect ratio", "Khóa tỉ lệ khung"),
+    ("Lock aspect ratio", "Khóa tỉ lệ"),
     ("Position", "Vị trí"),
     ("From the top-left corner of the slide", "Tính từ góc trên bên trái của trang chiếu"),
     ("Horizontal (in):", "Ngang (cm):"),

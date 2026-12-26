@@ -31,7 +31,10 @@ struct SizeSpec {
     pub(crate) rot: Option<f64>,
     scale_w: Option<f64>,
     scale_h: Option<f64>,
-    lock: bool,
+    /// Asked for; `None`: as each shape has it.
+    lock: Option<bool>,
+    /// The shapes keep `lock` as their own.
+    set_lock: bool,
 }
 
 impl SizeSpec {
@@ -42,7 +45,7 @@ impl SizeSpec {
         self.h.is_some() || self.scale_h.is_some()
     }
     fn any(self) -> bool {
-        self.x.is_some() || self.y.is_some() || self.width_set() || self.height_set() || self.rot.is_some()
+        self.x.is_some() || self.y.is_some() || self.width_set() || self.height_set() || self.rot.is_some() || self.set_lock
     }
 }
 
@@ -67,8 +70,8 @@ fn in_range(v: Option<f64>, key: &str, lo: f64, hi: f64) -> Result<Option<f64>> 
 
 fn size_spec(p: &Value) -> Result<SizeSpec> {
     let lock = match p.get("lockAspect") {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
+        None | Some(Value::Null) => None,
+        Some(Value::Bool(b)) => Some(*b),
         Some(_) => return Err(bad(SIZE_POS, "`lockAspect` must be true or false")),
     };
     Ok(SizeSpec {
@@ -80,6 +83,7 @@ fn size_spec(p: &Value) -> Result<SizeSpec> {
         scale_w: in_range(finite_key(p, "scaleW")?, "scaleW", f64::MIN_POSITIVE, MAX_SCALE)?,
         scale_h: in_range(finite_key(p, "scaleH")?, "scaleH", f64::MIN_POSITIVE, MAX_SCALE)?,
         lock,
+        set_lock: lock.is_some() && p.get("setLock").and_then(Value::as_bool) == Some(true),
     })
 }
 
@@ -89,7 +93,7 @@ fn norm_deg(r: f64) -> f64 {
 }
 
 /// Width wins when both sides are set with the aspect locked, matching `shape.resize`.
-fn apply_size(x: &mut deckcraft_geom::Xfrm, spec: SizeSpec) {
+fn apply_size(x: &mut deckcraft_geom::Xfrm, spec: SizeSpec, keeps_aspect: bool) {
     let ar = if x.h > 0.0 { x.w / x.h } else { 1.0 };
     let mut nw = x.w;
     let mut nh = x.h;
@@ -105,7 +109,9 @@ fn apply_size(x: &mut deckcraft_geom::Xfrm, spec: SizeSpec) {
     if let Some(h) = spec.h {
         nh = h;
     }
-    if spec.lock && (spec.width_set() || spec.height_set()) {
+    // One side given follows the shape's own lock; both are both, unless the lock is asked for.
+    let lock = spec.lock.unwrap_or(keeps_aspect && spec.width_set() != spec.height_set());
+    if lock && (spec.width_set() || spec.height_set()) {
         if spec.width_set() {
             nh = if ar > 0.0 { nw / ar } else { nh };
         } else {
@@ -128,16 +134,16 @@ fn apply_size(x: &mut deckcraft_geom::Xfrm, spec: SizeSpec) {
 pub(super) fn size_position(s: &mut Session, p: &Value) -> Result<Value> {
     let spec = size_spec(p)?;
     if !spec.any() {
-        let (x, y, w, h, rot) = {
+        let (x, y, w, h, rot, lock) = {
             let st = s.doc()?;
             let id = targets(s, p)?.first().copied().ok_or_else(|| bad(SIZE_POS, "nothing selected"))?;
             let sh = st.shape(id).ok_or_else(|| bad(SIZE_POS, "no such shape"))?;
             let x = xfrm_of(&st.doc, &st.selection, sh);
-            (x.x, x.y, x.w, x.h, x.rot)
+            (x.x, x.y, x.w, x.h, x.rot, sh.keeps_aspect())
         };
         s.ui_requests.push(crate::UiRequest::Dialog {
             id: "sizePosition".into(),
-            params: json!({"x": x, "y": y, "w": w, "h": h, "rot": rot, "scaleW": 100.0, "scaleH": 100.0, "lockAspect": false}),
+            params: json!({"x": x, "y": y, "w": w, "h": h, "rot": rot, "scaleW": 100.0, "scaleH": 100.0, "lockAspect": lock}),
         });
         return Ok(Value::Null);
     }
@@ -152,8 +158,8 @@ pub(super) fn size_position(s: &mut Session, p: &Value) -> Result<Value> {
             st.shape(*id).is_some_and(|sh| {
                 let mut x = xfrm_of(&st.doc, &st.selection, sh);
                 let before = x;
-                apply_size(&mut x, spec);
-                x != before
+                apply_size(&mut x, spec, sh.keeps_aspect());
+                x != before || (spec.set_lock && spec.lock != Some(sh.keeps_aspect()))
             })
         })
     };
@@ -161,11 +167,33 @@ pub(super) fn size_position(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(Value::Null);
     }
     edit_geometry(s, p, SIZE_POS, |sh| {
+        let keeps = sh.keeps_aspect();
         if let Some(x) = sh.xfrm.as_mut() {
-            apply_size(x, spec);
+            apply_size(x, spec, keeps);
+        }
+        if spec.set_lock {
+            sh.lock_aspect = spec.lock;
         }
         Ok(())
     })
+}
+
+/// NexusOffice: Lock aspect ratio of the selected shapes.
+pub(super) fn lock_aspect(s: &mut Session, p: &Value) -> Result<Value> {
+    let on = match p.get("on").and_then(Value::as_bool) {
+        Some(on) => on,
+        // Like the check box: on unless every shape has it already.
+        None => {
+            let ids = targets(s, p)?;
+            let st = s.doc()?;
+            !ids.iter().all(|id| st.shape(*id).is_some_and(deckcraft_model::Shape::keeps_aspect))
+        }
+    };
+    super::edit_shapes(s, p, "shape.lockAspect", |sh| {
+        sh.lock_aspect = Some(on);
+        Ok(())
+    })?;
+    Ok(json!({"on": on}))
 }
 
 pub(super) fn rotate(s: &mut Session, p: &Value) -> Result<Value> {
@@ -331,5 +359,52 @@ mod size_position_tests {
         s.execute("edit.select", &json!({"ids": []})).unwrap();
         let err = s.execute("shape.sizePosition", &json!({})).unwrap_err();
         assert!(err.to_string().contains("nothing selected"), "{err}");
+    }
+
+    /// NexusOffice: the lock is the shape's own: a side typed or a corner dragged takes the other
+    /// side along, until the lock is taken off. Pictures have it from the start, shapes don't.
+    #[test]
+    fn the_shape_keeps_its_own_aspect_lock() {
+        use crate::tools::{PointerEvent, PointerKind};
+        let ratio = |s: &mut Session, id: u32| {
+            let g = geom(s, id);
+            g.2 / g.3
+        };
+        let drag_corner = |s: &mut Session, id: u32| {
+            s.execute("edit.select", &json!({"ids": [id]})).unwrap();
+            let (x, y, w, h, _) = geom(s, id);
+            for (kind, dx, dy) in [(PointerKind::Down, 0.0, 0.0), (PointerKind::Drag, 60.0, 5.0), (PointerKind::Up, 60.0, 5.0)] {
+                s.pointer(PointerEvent { kind, x: x + w + dx, y: y + h + dy, tol: 4.0, ..Default::default() }).unwrap();
+            }
+        };
+        let (mut s, id) = deck();
+        s.execute("shape.resize", &json!({"w": 300.0})).unwrap();
+        assert_eq!(geom(&mut s, id).3, 100.0, "a shape is free to begin with");
+        assert_eq!(s.execute("shape.lockAspect", &json!({})).unwrap()["on"], true);
+        s.execute("shape.resize", &json!({"w": 150.0})).unwrap();
+        assert_eq!(geom(&mut s, id).3, 50.0);
+        s.execute("shape.sizePosition", &json!({"h": 100.0})).unwrap();
+        assert_eq!(geom(&mut s, id).2, 300.0);
+        drag_corner(&mut s, id);
+        assert!(geom(&mut s, id).2 > 305.0 && (ratio(&mut s, id) - 3.0).abs() < 1e-6, "{:?}", geom(&mut s, id));
+        // Both sides given are both, and the lock stays.
+        s.execute("shape.resize", &json!({"w": 80.0, "h": 80.0})).unwrap();
+        assert_eq!(geom(&mut s, id).2, geom(&mut s, id).3);
+        // Off again, in one step that can be undone; the dialog can say so too.
+        s.execute("shape.sizePosition", &json!({"w": 90.0, "lockAspect": false, "setLock": true})).unwrap();
+        assert_eq!((geom(&mut s, id).2, geom(&mut s, id).3), (90.0, 80.0));
+        s.execute("shape.resize", &json!({"w": 100.0})).unwrap();
+        assert_eq!(geom(&mut s, id).3, 80.0);
+        drag_corner(&mut s, id);
+        assert!((ratio(&mut s, id) - 100.0 / 80.0).abs() > 0.1);
+
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        let pic = s.execute("insert.picture", &json!({"data": png, "name": "a.png"})).unwrap()["id"].as_u64().unwrap() as u32;
+        s.execute("shape.resize", &json!({"ids": [pic], "w": 40.0, "h": 40.0})).unwrap();
+        s.execute("shape.resize", &json!({"ids": [pic], "w": 100.0})).unwrap();
+        assert_eq!(geom(&mut s, pic).3, 100.0, "a picture has the lock from the start");
+        s.execute("shape.lockAspect", &json!({"ids": [pic], "on": false})).unwrap();
+        drag_corner(&mut s, pic);
+        assert!((ratio(&mut s, pic) - 1.0).abs() > 0.1, "and lets go of it");
     }
 }
