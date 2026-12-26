@@ -476,11 +476,12 @@ fn nav_item(ui: &mut Ui, nav: Nav, bs: &Backstage, index: usize, t: &Tokens, wps
     let p = ui.painter();
     let row = rect.shrink2(vec2(6.0, 1.0));
     if resp.hovered() {
-        p.rect_filled(row, CornerRadius::same(2), t.hover);
+        p.rect_filled(row, CornerRadius::same(if wps { 8 } else { 2 }), t.hover);
     }
+    let tint = crate::nexus_wps::band(t).lerp_to_gamma(t.accent, 0.12);
     if wps && selected {
         // NexusOffice WPS look: the open page on the accent's tint with an accent bar.
-        p.rect_filled(row, CornerRadius::same(4), t.chrome.lerp_to_gamma(t.accent, 0.12));
+        p.rect_filled(row, CornerRadius::same(8), tint);
         p.rect_filled(Rect::from_min_size(pos2(row.left(), row.top() + 8.0), vec2(3.0, row.height() - 16.0)), CornerRadius::same(1), t.accent);
     }
     if bs.focus == Some(index) || (selected && !wps) {
@@ -489,15 +490,20 @@ fn nav_item(ui: &mut Ui, nav: Nav, bs: &Backstage, index: usize, t: &Tokens, wps
         p.rect_stroke(row, CornerRadius::same(2), Stroke::new(1.0, ink), StrokeKind::Inside);
     }
     let ink = if selected && wps {
-        let fill = t.chrome.lerp_to_gamma(t.accent, 0.12);
-        crate::nexus_wps::file_ink(t, fill)
+        crate::nexus_wps::file_ink(t, tint)
     } else if selected {
         t.accent
     } else {
         t.text
     };
     icons::paint(p, Rect::from_center_size(pos2(rect.left() + 26.0, rect.center().y), vec2(16.0, 16.0)), nav.icon(), ink, false);
-    p.text(pos2(rect.left() + 44.0, rect.center().y), Align2::LEFT_CENTER, label, theme::font(13.0), ink);
+    p.text(
+        pos2(rect.left() + 44.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        if selected && wps { theme::bold(13.0) } else { theme::font(13.0) },
+        ink,
+    );
     resp
 }
 
