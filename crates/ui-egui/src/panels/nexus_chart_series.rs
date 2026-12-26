@@ -49,6 +49,32 @@ pub(super) fn show(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart) {
             color_button(app, ui, "Color", now, Some("The chart's colors"), |color| {
                 ("chart.series".into(), json!({"id": id, "index": i, "color": color.as_ref().map(cref_param)}))
             });
+            if c.kind == ChartType::Funnel && i == 0 {
+                stage_rows(app, ui, id, c, now.unwrap_or_else(|| palette(app, 0)));
+            }
+        });
+    }
+}
+
+/// Whether the chart has axes to name and set.
+pub(super) fn has_axes(kind: ChartType) -> bool {
+    use ChartType as T;
+    !matches!(kind, T::Pie | T::Doughnut | T::Funnel | T::Treemap | T::Sunburst | T::RegionMap)
+}
+
+/// A funnel's stages, each with its colour.
+fn stage_rows(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart, all: egui::Color32) {
+    let Some(s) = c.series.first() else { return };
+    ui.add_space(4.0);
+    for (i, name) in c.categories.iter().enumerate().take(MOST) {
+        let now = match s.point_fills.iter().find(|(k, _)| *k == i) {
+            Some((_, deckcraft_model::Fill::Solid { color })) => theme::to_color32(color.resolve(&super::scheme(app), None)),
+            _ => all,
+        };
+        ui.push_id(("chart-stage", i), |ui| {
+            color_button(app, ui, name, Some(now), Some("The chart's colors"), |color| {
+                ("chart.series".into(), json!({"id": id, "index": 0, "point": i, "color": color.as_ref().map(cref_param)}))
+            });
         });
     }
 }

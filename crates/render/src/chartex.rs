@@ -5,6 +5,7 @@
 use deckcraft_color::Rgba;
 use deckcraft_model::chart::{BoxStats, Chart, ChartType, TreeNode};
 use deckcraft_model::resolve::Ctx;
+use deckcraft_model::style::Fill;
 use deckcraft_model::text::{Align, Anchor};
 use kurbo::{Affine, BezPath, Point, Rect, Shape as _};
 use vello_cpu::RenderContext;
@@ -24,9 +25,9 @@ pub fn draw(ctx: &mut RenderContext, rctx: &Ctx, c: &Chart, m: Affine, area: Rec
         return;
     }
     let value_label = |v: f64| c.data_label(s, v);
-    let labels = c.series_data_labels(s) || c.kind == ChartType::Funnel;
+    let labels = c.series_data_labels(s);
     match c.kind {
-        ChartType::Funnel => funnel(ctx, rctx, c, m, area, base, text_col, &vals, &value_label),
+        ChartType::Funnel => funnel(ctx, rctx, c, m, area, base, text_col, &vals, labels.then_some(&value_label)),
         ChartType::Treemap if !c.category_levels.is_empty() => tree_treemap(ctx, rctx, c, m, area, base, labels.then_some(&value_label)),
         ChartType::Treemap => treemap(ctx, rctx, c, m, area, base, &vals, labels.then_some(&value_label)),
         _ if !c.category_levels.is_empty() => tree_sunburst(ctx, rctx, c, m, area, base),
@@ -46,9 +47,10 @@ fn funnel(
     base: f64,
     text_col: Rgba,
     vals: &[f64],
-    value_label: &dyn Fn(f64) -> String,
+    value_label: Option<&dyn Fn(f64) -> String>,
 ) {
     let n = vals.len().max(1);
+    let series = c.series.first();
     let gutter = c.categories.iter().map(|n| n.chars().count()).max().unwrap_or(0) as f64 * base * 0.55 + base;
     let plot = Rect::new(area.x0 + gutter.min(area.width() * 0.4), area.y0, area.x1, area.y1);
     let max = vals.iter().copied().fold(0.0, f64::max).max(1e-9);
@@ -59,7 +61,13 @@ fn funnel(
         let y = plot.y0 + band * i as f64;
         let r = Rect::new(cx - w / 2.0, y + band * 0.05, cx + w / 2.0, y + band * 0.95);
         ctx.set_transform(m);
-        ctx.set_paint(color(series_color(rctx, c, 0), 1.0));
+        // NexusOffice: a stage's own colour, else the series'.
+        let own = series.and_then(|s| s.point_fills.iter().find(|(k, _)| *k == i)).and_then(|(_, f)| match f {
+            Fill::Solid { color } => Some(rctx.color(color, None)),
+            _ => None,
+        });
+        let fill = own.unwrap_or_else(|| crate::chart::series_fill(rctx, c, 0, series));
+        ctx.set_paint(color(fill, 1.0));
         ctx.fill_rect(&r);
         if let Some(name) = c.categories.get(i) {
             label(
@@ -71,14 +79,18 @@ fn funnel(
                 crate::chart::LabelStyle { size: base, align: Align::Right, anchor: Anchor::Middle, col: text_col, bold: false },
             );
         }
-        label(
-            ctx,
-            rctx,
-            m,
-            &value_label(*v),
-            Rect::new(cx - 60.0, y, cx + 60.0, y + band),
-            crate::chart::LabelStyle { size: base, align: Align::Center, anchor: Anchor::Middle, col: Rgba::WHITE, bold: false },
-        );
+        let Some(text) = value_label.map(|l| l(*v)) else { continue };
+        // A bar too narrow for its number has it beside it, in the chart's text colour.
+        let need = text.chars().count() as f64 * base * 0.6 + base * 0.4;
+        let (at, align, col) = if need <= w {
+            // White, or dark on a light colour, whichever reads better.
+            let dark = Rgba::rgb(0x26, 0x26, 0x26);
+            let light = fill.contrast(dark) > 7.0;
+            (Rect::new(cx - need, y, cx + need, y + band), Align::Center, if light { dark } else { Rgba::WHITE })
+        } else {
+            (Rect::new(r.x1 + base * 0.4, y, r.x1 + base * 0.4 + need * 1.5, y + band), Align::Left, text_col)
+        };
+        label(ctx, rctx, m, &text, at, crate::chart::LabelStyle { size: base, align, anchor: Anchor::Middle, col, bold: false });
     }
 }
 

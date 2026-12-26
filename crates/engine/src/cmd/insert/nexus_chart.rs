@@ -116,6 +116,16 @@ pub(super) fn start_waterfall(c: &mut Chart) {
     repaint(c, Some([None, None, Some(total_fill())]));
 }
 
+/// A new funnel: the stages of a sale, each smaller than the one before, with their numbers.
+pub(super) fn start_funnel(c: &mut Chart) {
+    let vi = c.lang.as_deref().is_some_and(|l| l.to_ascii_lowercase().starts_with("vi"));
+    let names = if vi { ["Tiếp cận", "Quan tâm", "Báo giá", "Ký hợp đồng"] } else { ["Leads", "Interested", "Quotes", "Contracts"] };
+    c.categories = names.map(String::from).to_vec();
+    if let Some(s) = c.series.first_mut() {
+        s.values = [500.0, 320.0, 150.0, 60.0].map(Some).to_vec();
+    }
+}
+
 /// The names of a waterfall's kinds of bars, as [`Chart::waterfall_roles`] numbers them.
 const ROLES: [&str; 3] = ["increase", "decrease", "total"];
 
@@ -202,6 +212,10 @@ pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
         None => None,
         Some(r) => Some(ROLES.iter().position(|n| *n == r).ok_or_else(|| bad(ID, "`role` is increase, decrease or total"))?),
     };
+    let point = match p.get("point") {
+        None => None,
+        Some(v) => Some(v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| bad(ID, "`point` is the number of a point"))?),
+    };
     let kind = match str_param(p, "type") {
         None => None,
         Some(t) => Some(
@@ -234,6 +248,15 @@ pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
             return paint_role(c, role, color.clone());
         }
         let Some(sr) = c.series.get_mut(index) else { return Err(bad(ID, "no such series")) };
+        if let (Some(point), Some(color)) = (point, &color) {
+            if point >= sr.values.len() {
+                return Err(bad(ID, "no such point"));
+            }
+            sr.point_fills.retain(|(i, _)| *i != point);
+            sr.point_fills.extend(color.clone().map(|color| (point, Fill::Solid { color })));
+            c.raw = None;
+            return Ok(());
+        }
         if let Some(color) = &color {
             paint(sr, kind.unwrap_or(shown), color.clone());
         }
@@ -316,6 +339,27 @@ mod tests {
         assert!(s.execute(ID, &json!({"index": 0, "type": "line"})).is_err());
         assert!(s.execute(ID, &json!({"index": 9, "color": null})).is_err());
         assert_eq!(chart_of(&s), before);
+    }
+
+    #[test]
+    fn a_funnel_starts_with_shrinking_stages_and_colours_one() {
+        let mut s = deck();
+        s.execute("insert.chart", &json!({"type": "funnel", "language": "vi-VN"})).unwrap();
+        let c = chart_of(&s);
+        assert!(c.series[0].values.windows(2).all(|w| w[0] > w[1]) && c.series_data_labels(&c.series[0]));
+        s.execute(ID, &json!({"index": 0, "point": 3, "color": "#C00000"})).unwrap();
+        assert_eq!(chart_of(&s).series[0].point_fills.iter().map(|p| p.0).collect::<Vec<_>>(), [3]);
+        assert!(s.execute(ID, &json!({"index": 0, "point": 4, "color": "#C00000"})).is_err());
+        s.execute(ID, &json!({"index": 0, "point": 3, "color": null})).unwrap();
+        assert!(chart_of(&s).series[0].point_fills.is_empty());
+        // A chart made a funnel shows its numbers too, until they are turned off.
+        s.execute("insert.chart", &json!({"type": "column"})).unwrap();
+        s.execute("chart.type", &json!({"type": "funnel"})).unwrap();
+        let c = chart_of(&s);
+        assert!(c.series_data_labels(&c.series[0]));
+        s.execute("chart.options", &json!({"dataLabels": false})).unwrap();
+        let c = chart_of(&s);
+        assert!(!c.series_data_labels(&c.series[0]));
     }
 
     /// Axis steps are round numbers; the labels show the decimals the data has.
