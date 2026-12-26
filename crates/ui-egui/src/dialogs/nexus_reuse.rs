@@ -24,6 +24,8 @@ const NAME_H: f32 = 24.0;
 /// The tallest a picture gets, for an upright slide.
 const TILE_MAX_H: f32 = 200.0;
 const GAP: f32 = 12.0;
+/// Over a picture, for its frame.
+const EDGE: f32 = 4.0;
 const LIST_H: f32 = 380.0;
 /// Most pictures kept; the ones farthest from those in view go first.
 const KEPT: usize = 160;
@@ -193,10 +195,10 @@ fn tick(d: &mut Dialog, i: usize, on: bool) {
 /// was pressed (a click, or Space with the keyboard on it).
 fn tile(ui: &mut Ui, picture: Option<&TextureHandle>, size: egui::Vec2, on: bool, name: &str) -> bool {
     let t = Tokens::get(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(TILE_W, size.y + NAME_H), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(TILE_W, EDGE + size.y + NAME_H), Sense::click());
     let usable = ui.is_enabled();
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, usable, on, name));
-    let slide = Rect::from_center_size(pos2(rect.center().x, rect.top() + size.y / 2.0), size);
+    let slide = Rect::from_center_size(pos2(rect.center().x, rect.top() + EDGE + size.y / 2.0), size);
     let p = ui.painter();
     p.rect_filled(slide, 2.0, Color32::WHITE);
     match picture {
@@ -215,13 +217,14 @@ fn tile(ui: &mut Ui, picture: Option<&TextureHandle>, size: egui::Vec2, on: bool
     } else if resp.hovered() {
         p.rect_stroke(slide.expand(2.0), 3.0, Stroke::new(1.0, nexus_dialog::input_border_hover(&t)), StrokeKind::Outside);
     }
-    let mark = Rect::from_min_size(slide.min + vec2(6.0, 6.0), vec2(18.0, 18.0));
+    // In the right corner: a slide's title starts in the left one.
+    let mark = Rect::from_min_size(slide.right_top() + vec2(-24.0, 6.0), vec2(18.0, 18.0));
     p.rect_filled(mark, 3.0, if on { t.accent } else { t.field_bg });
     p.rect_stroke(mark, 3.0, Stroke::new(1.0, if on { t.accent } else { ink }), StrokeKind::Inside);
     if on {
         crate::icons::paint_mono(p, mark.shrink(2.0), crate::icons::Icon::Check, t.accent_text);
     }
-    let at = Rect::from_min_max(pos2(rect.left(), rect.top() + size.y + 4.0), rect.max);
+    let at = Rect::from_min_max(pos2(rect.left(), rect.top() + EDGE + size.y + 4.0), rect.max);
     let mut job = egui::text::LayoutJob::simple_singleline(name.to_owned(), theme::font(12.5), t.text);
     job.wrap = egui::text::TextWrapping::truncate_at_width(at.width());
     let galley = p.layout_job(job);
@@ -284,14 +287,14 @@ pub(super) fn show(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ui.spacing_mut().item_spacing = vec2(GAP, GAP);
         egui::ScrollArea::vertical().max_height(LIST_H).auto_shrink([false, true]).show_rows(
             ui,
-            size.y + NAME_H,
+            EDGE + size.y + NAME_H,
             slides.len().div_ceil(COLUMNS),
             |ui, rows| {
                 seen = rows.start * COLUMNS..(rows.end * COLUMNS).min(slides.len());
                 for row in rows {
                     ui.horizontal(|ui| {
-                        // Room for the frames of the first column and the first row.
-                        ui.add_space(4.0);
+                        // Room for the frames of the first column.
+                        ui.add_space(EDGE);
                         for (i, title) in slides.iter().skip(row * COLUMNS).take(COLUMNS) {
                             let on = !is_off(d, *i);
                             let said = if title.is_empty() {
