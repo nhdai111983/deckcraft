@@ -30,8 +30,8 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
         }
         // The label without its "…" in a translated interface; the accessible name keeps it.
         let label = crate::i18n::face(ui.ctx(), "Browse for Themes…").into_owned();
-        if widgets::small_button_named(ui, Icon::Themes, &label, "Browse for Themes…", enabled(app, "design.browseTheme"), false, false).0.clicked()
-        {
+        let on = enabled(app, "design.browseTheme");
+        if widgets::alone(ui, |ui| widgets::small_button_named(ui, Icon::Themes, &label, "Browse for Themes…", on, false, false).0).clicked() {
             run(app, "app.browseThemeDialog", json!({}));
         }
     });

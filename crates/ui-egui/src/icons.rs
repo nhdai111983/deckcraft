@@ -12,18 +12,15 @@ use std::f32::consts::PI;
 use egui::epaint::{Mesh, PathShape, TextShape};
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, pos2, vec2};
 
-/// Accent blue.
-pub const BLUE: Color32 = Color32::from_rgb(0x2E, 0x6F, 0xD8);
-/// Accent orange: Nexus Slide's Amber (600), not upstream's Office-like orange.
-pub const ORANGE: Color32 = Color32::from_rgb(0xD9, 0x77, 0x06);
-/// Accent green.
-pub const GREEN: Color32 = Color32::from_rgb(0x2E, 0xA3, 0x6F);
-/// Accent purple.
-pub const PURPLE: Color32 = Color32::from_rgb(0x8A, 0x5C, 0xD8);
+/// NexusOffice: icons have one accent, the app's own colour, in two strengths, as in the other
+/// NexusOffice apps (DESIGN_SYSTEM.md §4): this deep Amber for lines and shapes…
+pub const DEEP: Color32 = Color32::from_rgb(0xC2, 0x6A, 0x0A);
+/// …and Amber itself for fills and second parts.
+pub const BRIGHT: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);
+/// The ink of the blue pen, which has to look blue.
+const PEN_BLUE: Color32 = Color32::from_rgb(0x2E, 0x6F, 0xD8);
 /// Accent red.
 pub const RED: Color32 = Color32::from_rgb(0xD8, 0x3F, 0x6B);
-/// Accent gold.
-pub const GOLD: Color32 = Color32::from_rgb(0xE3, 0xB2, 0x1C);
 /// Fixed dark ink used for marks drawn on top of gold fills (readable in both themes).
 const DARK: Color32 = Color32::from_rgb(0x2B, 0x2B, 0x2B);
 
