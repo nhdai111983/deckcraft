@@ -31,6 +31,8 @@ pub(super) fn chart_axis_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog)
     };
     let lang = lang_of(d);
     let shown = |v: Option<f64>| v.map(|n| units::localize(lang, &num_text(n)).into_owned()).unwrap_or_default();
+    // The chart's own format is an empty box.
+    let shown_format = |f: &Option<String>| f.clone().filter(|f| !f.eq_ignore_ascii_case("general")).unwrap_or_default();
     crate::nexus_dialog::section(ui, "Bounds");
     field(ui, d, "Minimum:", "min", &shown(c.y_min));
     field(ui, d, "Maximum:", "max", &shown(c.y_max));
@@ -40,7 +42,7 @@ pub(super) fn chart_axis_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog)
     if log {
         field(ui, d, "  Base:", "base", &shown(Some(c.y_log_base.unwrap_or(10.0))));
     }
-    field(ui, d, "Number format:", "format", c.y_format.as_deref().unwrap_or(""));
+    field(ui, d, "Number format:", "format", &shown_format(&c.y_format));
     let reverse = check(ui, d, "Categories in reverse order", "reverse", c.cat_reversed);
     let second = c.series.iter().any(|s| c.on_secondary(s));
     if second {
@@ -48,7 +50,7 @@ pub(super) fn chart_axis_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog)
         crate::nexus_dialog::section(ui, "Secondary axis");
         field(ui, d, "Minimum:", "min2", &shown(c.y2_min));
         field(ui, d, "Maximum:", "max2", &shown(c.y2_max));
-        field(ui, d, "Number format:", "format2", c.y2_format.as_deref().unwrap_or(""));
+        field(ui, d, "Number format:", "format2", &shown_format(&c.y2_format));
     }
     if let Some(err) = d.fields.get("error").cloned().filter(|s| !s.is_empty()) {
         ui.add_space(4.0);

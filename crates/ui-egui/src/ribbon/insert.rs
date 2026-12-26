@@ -307,6 +307,8 @@ pub(super) fn chart_menu_types() -> Vec<Option<deckcraft_model::chart::ChartType
     // NexusOffice: columns with a line, next to the lines.
     let after = v.iter().position(|k| *k == Some(ChartType::Line)).map_or(v.len(), |i| i + 1);
     v.insert(after, Some(ChartType::Combo));
+    let after = v.iter().position(|k| *k == Some(ChartType::Radar)).map_or(v.len(), |i| i + 1);
+    v.insert(after, Some(ChartType::FilledRadar));
     v.push(None);
     v.extend(ChartType::OFFICE_2016.iter().copied().filter(|k| !ChartType::MAIN.contains(k)).map(Some));
     v

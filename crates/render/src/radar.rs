@@ -77,23 +77,6 @@ pub fn draw(ctx: &mut RenderContext, rctx: &Ctx, c: &Chart, m: Affine, area: Rec
             );
         }
     }
-    // Value labels up the first spoke.
-    if !c.y_hidden {
-        for k in 0..=ticks {
-            let v = min + step * k as f64;
-            let q = spoke(cen, r, 0, n, k as f64 / ticks as f64);
-            let t = c.axis_label(false, v);
-            let w = t.chars().count() as f64 * base * 0.55 + base * 0.4;
-            label(
-                ctx,
-                rctx,
-                m,
-                &t,
-                Rect::new(q.x - w - base * 0.3, q.y - base * 0.6, q.x - base * 0.3, q.y + base * 0.6),
-                crate::chart::LabelStyle { size: base * 0.9, align: Align::Right, anchor: Anchor::Middle, col: text_col, bold: false },
-            );
-        }
-    }
     let filled = c.kind == ChartType::FilledRadar;
     for (si, s) in c.series.iter().enumerate() {
         let pts: Vec<Point> = (0..n)
@@ -137,6 +120,23 @@ pub fn draw(ctx: &mut RenderContext, rctx: &Ctx, c: &Chart, m: Affine, area: Rec
                     );
                 }
             }
+        }
+    }
+    // Value labels up the first spoke, over a filled series, which would hide them.
+    if !c.y_hidden {
+        for k in 0..=ticks {
+            let v = min + step * k as f64;
+            let q = spoke(cen, r, 0, n, k as f64 / ticks as f64);
+            let t = c.axis_label(false, v);
+            let w = t.chars().count() as f64 * base * 0.55 + base * 0.4;
+            label(
+                ctx,
+                rctx,
+                m,
+                &t,
+                Rect::new(q.x - w - base * 0.3, q.y - base * 0.6, q.x - base * 0.3, q.y + base * 0.6),
+                crate::chart::LabelStyle { size: base * 0.9, align: Align::Right, anchor: Anchor::Middle, col: text_col, bold: false },
+            );
         }
     }
 }

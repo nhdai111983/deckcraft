@@ -71,7 +71,8 @@ pub(super) fn chart(s: &mut Session, p: &Value) -> Result<Value> {
     if kind == ChartType::Waterfall && p.get("categories").is_none() && p.get("series").is_none() {
         nexus_chart::start_waterfall(&mut c);
     }
-    nexus_chart::dress(&mut c);
+    let free = nexus_chart::unchosen_formats(&c);
+    nexus_chart::dress(&mut c, &free);
     let size = s.doc()?.doc.slide_size;
     let rect = rect_param(p, "rect").unwrap_or(Xfrm::new(size.width * 0.15, size.height * 0.15, size.width * 0.7, size.height * 0.7));
     let id = add_shape(s, "insert.chart", Shape { xfrm: Some(rect), kind: ShapeKind::Chart(Box::new(c)), ..Default::default() }, true)?;
@@ -93,6 +94,7 @@ pub(super) fn with_chart(s: &mut Session, p: &Value, cmd: &str, f: impl Fn(&mut 
 pub(super) fn chart_type_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let k = chart_type(str_param(p, "type").unwrap_or("column"));
     with_chart(s, p, "chart.type", |c| {
+        let free = nexus_chart::unchosen_formats(c);
         if k == ChartType::Combo && c.kind != k && c.series.iter().all(|s| s.kind.is_none()) {
             nexus_chart::start_combo(c);
         }
@@ -102,7 +104,7 @@ pub(super) fn chart_type_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         c.kind = k;
         let roles = nexus_chart::role_fills(c);
         nexus_chart::repaint(c, roles);
-        nexus_chart::dress(c);
+        nexus_chart::dress(c, &free);
         c.vary_colors =
             matches!(k, ChartType::Pie | ChartType::Doughnut | ChartType::Funnel | ChartType::Treemap | ChartType::Sunburst | ChartType::Waterfall)
                 || c.series.len() == 1 && c.vary_colors;
@@ -139,6 +141,7 @@ pub(super) fn chart_data(s: &mut Session, p: &Value) -> Result<Value> {
     let subtotals: Option<Vec<usize>> =
         p.get("subtotals").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(|i| i as usize).collect());
     with_chart(s, p, "chart.data", |c| {
+        let free = nexus_chart::unchosen_formats(c);
         let roles = nexus_chart::role_fills(c);
         if let Some(cs) = &cats {
             c.categories = cs.clone();
@@ -165,7 +168,7 @@ pub(super) fn chart_data(s: &mut Session, p: &Value) -> Result<Value> {
         }
         apply_subtotals_and_bars(c, &Value::Null, subtotals.as_deref());
         nexus_chart::repaint(c, roles);
-        nexus_chart::dress(c);
+        nexus_chart::dress(c, &free);
         c.raw = None;
         Ok(())
     })
@@ -267,12 +270,11 @@ impl AxisOptions {
     }
 }
 
-/// Labels that say "General", as a file writes for data without a format, take the format the axis
-/// has just been given.
+/// Labels nobody chose a format for take the one the axis has just been given.
 fn labels_follow(c: &mut Chart, secondary: bool) {
     let combo = c.kind == ChartType::Combo;
     for s in &mut c.series {
-        if (combo && s.secondary_axis) == secondary && s.number_format.as_deref().is_some_and(|f| f.eq_ignore_ascii_case("general")) {
+        if (combo && s.secondary_axis) == secondary && nexus_chart::label_unchosen(s) {
             s.number_format = None;
         }
     }
@@ -346,6 +348,11 @@ pub(super) fn chart_options(s: &mut Session, p: &Value) -> Result<Value> {
         }
         if let Some(a) = &axis2 {
             a.apply_second(c)?;
+        }
+        if [&axis, &axis2].into_iter().flatten().any(|a| a.format == Some(None)) {
+            // A format taken away leaves the chart's own.
+            let free = nexus_chart::unchosen_formats(c);
+            nexus_chart::dress(c, &free);
         }
         if let Some(t) = &text_color {
             c.text_color = t.clone();

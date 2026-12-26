@@ -17,11 +17,6 @@ pub const COMBO_TYPES: [ChartType; 5] = [ChartType::Column, ChartType::StackedCo
 /// The formats [`dress`] gives by itself, by how many decimals the data has.
 const AUTO: [&str; 3] = ["#,##0", "#,##0.0", "#,##0.00"];
 
-/// Whether nobody chose the format: none, General or one of [`AUTO`].
-fn automatic(format: Option<&str>) -> bool {
-    format.is_none_or(|f| f.is_empty() || f.eq_ignore_ascii_case("general") || AUTO.contains(&f))
-}
-
 /// The format that shows every value with its decimals (two at most) and groups thousands.
 fn format_for(values: impl Iterator<Item = f64>) -> &'static str {
     let mut decimals = 0;
@@ -41,26 +36,58 @@ fn format_for(values: impl Iterator<Item = f64>) -> &'static str {
     AUTO.get(decimals).copied().unwrap_or("#,##0.00")
 }
 
+/// The format a value axis has by itself: its steps are round, with decimals only where a step has
+/// them, and thousands are grouped.
+fn axis_format(c: &Chart, secondary: bool) -> &'static str {
+    let on_it = c.series.iter().filter(|s| c.on_secondary(s) == secondary);
+    let largest = on_it.flat_map(|s| s.values.iter().flatten()).fold(0.0_f64, |m, v| m.max(v.abs()));
+    if largest >= 1000.0 { AUTO[0] } else { "General" }
+}
+
+/// Whether nobody chose the format: there is none, or it is the one given by itself.
+fn unchosen(format: Option<&str>, own: &str) -> bool {
+    format.is_none_or(|f| f.is_empty() || f.eq_ignore_ascii_case("general") || f == own)
+}
+
+/// Whether nobody chose the format of a series' labels.
+pub(super) fn label_unchosen(s: &Series) -> bool {
+    unchosen(s.number_format.as_deref(), format_for(s.values.iter().flatten().copied()))
+}
+
+/// Which formats nobody chose: the value axes' and each series'. Asked before the data changes,
+/// after which a format given by itself couldn't be told from a chosen one.
+pub(super) struct Unchosen {
+    axes: [bool; 2],
+    labels: Vec<bool>,
+}
+
+pub(super) fn unchosen_formats(c: &Chart) -> Unchosen {
+    Unchosen {
+        axes: [unchosen(c.y_format.as_deref(), axis_format(c, false)), unchosen(c.y2_format.as_deref(), axis_format(c, true))],
+        labels: c.series.iter().map(label_unchosen).collect(),
+    }
+}
+
 /// Shows a Vietnamese chart's numbers with their thousands grouped ("1.500.000", "4,2"), on the
-/// axes and in the labels, unless a format was chosen. Other charts are left alone.
-pub(super) fn dress(c: &mut Chart) {
+/// axes and in the labels, where no format was chosen. Other charts are left alone.
+pub(super) fn dress(c: &mut Chart, free: &Unchosen) {
     if !c.lang.as_deref().is_some_and(|l| l.to_ascii_lowercase().starts_with("vi")) {
         return;
     }
-    for secondary in [false, true] {
-        let values = |c: &Chart| {
-            c.series.iter().filter(|s| c.on_secondary(s) == secondary).flat_map(|s| s.values.iter().flatten().copied()).collect::<Vec<_>>()
-        };
-        let format = Some(format_for(values(c).into_iter()).to_owned());
-        // A 100 % chart's axis counts in percent by itself.
-        let slot = if secondary { &mut c.y2_format } else { &mut c.y_format };
-        if automatic(slot.as_deref()) && !c.kind.percent() {
-            *slot = format;
-        }
+    let [first, second] = free.axes;
+    // A 100 % chart's axis counts in percent by itself.
+    if first && !c.kind.percent() {
+        c.y_format = Some(axis_format(c, false).to_owned());
     }
-    for s in &mut c.series {
-        if automatic(s.number_format.as_deref()) {
-            s.number_format = None;
+    if second {
+        c.y2_format = Some(axis_format(c, true).to_owned());
+    }
+    let combo = c.kind == ChartType::Combo;
+    for (i, s) in c.series.iter_mut().enumerate() {
+        if free.labels.get(i).copied().unwrap_or(true) {
+            // Labels follow a format chosen for their axis, else show their data's decimals.
+            let axis = if combo && s.secondary_axis { second } else { first };
+            s.number_format = axis.then(|| format_for(s.values.iter().flatten().copied()).to_owned());
         }
     }
 }
@@ -187,8 +214,10 @@ pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
     let second = given(p, "secondaryAxis", Value::as_bool)?.flatten();
     let color = given(p, "color", color_value)?;
     let labels = given(p, "dataLabels", Value::as_bool)?;
+    let markers = given(p, "markers", Value::as_bool)?;
     let format = given(p, "numberFormat", |v| v.as_str().filter(|f| f.chars().count() <= 255).map(str::to_owned))?;
     with_chart(s, p, ID, |c| {
+        let free = unchosen_formats(c);
         if (kind.is_some() || second.is_some()) && c.kind != ChartType::Combo {
             return Err(bad(ID, "only a combo chart's series have a type and an axis of their own"));
         }
@@ -208,6 +237,9 @@ pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(color) = &color {
             paint(sr, kind.unwrap_or(shown), color.clone());
         }
+        if let Some(on) = markers {
+            sr.marker = on.unwrap_or(false).then(|| "circle".to_owned());
+        }
         if let Some(on) = labels {
             sr.data_labels = on;
         }
@@ -215,7 +247,7 @@ pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
             sr.number_format = f.clone().filter(|f| !f.trim().is_empty());
         }
         axes_hold(c)?;
-        dress(c);
+        dress(c, &free);
         c.raw = None;
         Ok(())
     })
@@ -284,6 +316,33 @@ mod tests {
         assert!(s.execute(ID, &json!({"index": 0, "type": "line"})).is_err());
         assert!(s.execute(ID, &json!({"index": 9, "color": null})).is_err());
         assert_eq!(chart_of(&s), before);
+    }
+
+    /// Axis steps are round numbers; the labels show the decimals the data has.
+    #[test]
+    fn vietnamese_axes_are_round_and_labels_exact() {
+        let mut s = deck();
+        s.execute("insert.chart", &json!({"type": "radar", "language": "vi-VN"})).unwrap();
+        s.execute("chart.data", &json!({"series": [{"name": "a", "values": [8.5, 6, 7.25]}]})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!((c.axis_label(false, 10.0), c.axis_label(false, 0.5)), ("10".into(), "0,5".into()));
+        assert_eq!(c.data_label(&c.series[0], 8.5), "8,50");
+        // A format that was chosen stays, though it could have been the chart's own.
+        s.execute("chart.options", &json!({"axis": {"format": "#,##0.00"}})).unwrap();
+        s.execute("chart.data", &json!({"series": [{"name": "a", "values": [1, 2, 3]}]})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!((c.axis_label(false, 2.0), c.data_label(&c.series[0], 2.0)), ("2,00".into(), "2,00".into()));
+        // Taken away, the chart's own is back.
+        s.execute("chart.options", &json!({"axis": {"format": null}})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!((c.axis_label(false, 2.0), c.data_label(&c.series[0], 2.0)), ("2".into(), "2".into()));
+        // The labels take a format chosen for the axis, and keep it when the data changes.
+        s.execute("chart.options", &json!({"axis": {"format": "0%"}})).unwrap();
+        s.execute("chart.data", &json!({"series": [{"name": "a", "values": [0.5, 0.25, 1]}]})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!(c.data_label(&c.series[0], 0.5), "50%");
+        s.execute(ID, &json!({"index": 0, "markers": true})).unwrap();
+        assert!(chart_of(&s).series[0].marker.is_some());
     }
 
     /// A waterfall's colours belong to its increases, decreases and totals, and follow the data.
