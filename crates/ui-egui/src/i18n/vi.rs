@@ -23,6 +23,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Undo", "Hoàn tác"),
     ("Redo", "Làm lại"),
     ("More tabs", "Thêm thẻ"),
+    ("Search", "Tìm kiếm"),
     ("More commands", "Thêm lệnh"),
     ("More options", "Tùy chọn khác"),
     ("Search commands and help", "Tìm lệnh và trợ giúp"),
