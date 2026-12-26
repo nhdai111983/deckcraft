@@ -76,6 +76,8 @@ pub(super) fn start_combo(c: &mut Chart) {
         let line = i == last && last > 0;
         s.kind = Some(if line { ChartType::Line } else { ChartType::Column });
         s.secondary_axis = line;
+        // Its numbers are the ones the columns' axis doesn't show.
+        s.data_labels = line.then_some(true);
     }
 }
 
@@ -88,10 +90,16 @@ pub(super) fn start_waterfall(c: &mut Chart) {
         s.values = [120.0, 45.0, -30.0, 135.0].map(Some).to_vec();
     }
     c.subtotals = vec![0, 3];
+    repaint(c, Some([None, None, Some(total_fill())]));
 }
 
 /// The names of a waterfall's kinds of bars, as [`Chart::waterfall_roles`] numbers them.
 const ROLES: [&str; 3] = ["increase", "decrease", "total"];
+
+/// Totals are grey unless chosen otherwise: neither an increase nor a decrease.
+fn total_fill() -> Fill {
+    Fill::Solid { color: deckcraft_model::ColorRef::rgb(deckcraft_color::Rgba::rgb(0x7F, 0x7F, 0x7F)) }
+}
 
 /// The colours of a waterfall's increases, decreases and totals, when every bar of a kind has the
 /// kind's; `None` when bars were coloured one by one, or it is no waterfall.
@@ -109,7 +117,9 @@ pub(super) fn role_fills(c: &Chart) -> Option<[Option<Fill>; 3]> {
             _ => *slot = Some(own),
         }
     }
-    Some(fills.map(Option::flatten))
+    let [up, down, total] = fills;
+    // Without a total there is no telling: the first one will be grey.
+    Some([up.flatten(), down.flatten(), total.unwrap_or_else(|| Some(total_fill()))])
 }
 
 /// Gives each bar of a waterfall its kind's colour again, after the bars changed.
@@ -248,6 +258,7 @@ mod tests {
             [(ChartType::Column, false), (ChartType::Column, false), (ChartType::Line, true)]
         );
         assert_eq!(c.data_label(&c.series[0], 1234.5), "1.234,5");
+        assert_eq!(c.series.iter().map(|x| c.series_data_labels(x)).collect::<Vec<_>>(), [false, false, true], "only the line's numbers show");
         // Big whole numbers lose the decimals and keep the grouping.
         s.execute("chart.data", &json!({"categories": ["A"], "series": [{"name": "x", "values": [1_500_000]}, {"name": "y", "values": [2_000_000]}, {"name": "z", "values": [0.25]}]})).unwrap();
         let c = chart_of(&s);
@@ -311,16 +322,17 @@ mod tests {
         assert_eq!(c.waterfall_bars().last().map(|b| b.1), c.waterfall_bars().get(2).map(|b| b.1), "the closing total is what the bars add up to");
         s.execute(ID, &json!({"index": 0, "role": "decrease", "color": "#C00000"})).unwrap();
         let colored = |s: &Session| chart_of(s).series[0].point_fills.iter().map(|p| p.0).collect::<Vec<_>>();
-        assert_eq!(colored(&s), [2]);
+        assert_eq!(colored(&s), [0, 2, 3], "and the totals are grey");
+        assert_ne!(chart_of(&s).series[0].point_fills[0].1, chart_of(&s).series[0].point_fills[1].1);
         s.execute(
             "chart.data",
             &json!({"categories": ["a", "b", "c", "d", "e"], "series": [{"name": "x", "values": [10, -2, -3, 4, 9]}], "subtotals": [4]}),
         )
         .unwrap();
         assert_eq!(chart_of(&s).subtotals, [4]);
-        assert_eq!(colored(&s), [1, 2]);
+        assert_eq!(colored(&s), [1, 2, 4]);
         s.execute("chart.options", &json!({"subtotals": [1, 4]})).unwrap();
-        assert_eq!(colored(&s), [2]);
+        assert_eq!(colored(&s), [1, 2, 4]);
         s.execute("chart.type", &json!({"type": "column"})).unwrap();
         assert!(colored(&s).is_empty());
         assert!(s.execute(ID, &json!({"index": 0, "role": "total", "color": "#C00000"})).is_err());

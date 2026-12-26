@@ -100,6 +100,8 @@ pub(super) fn chart_type_cmd(s: &mut Session, p: &Value) -> Result<Value> {
             nexus_chart::repaint(c, Some(Default::default()));
         }
         c.kind = k;
+        let roles = nexus_chart::role_fills(c);
+        nexus_chart::repaint(c, roles);
         nexus_chart::dress(c);
         c.vary_colors =
             matches!(k, ChartType::Pie | ChartType::Doughnut | ChartType::Funnel | ChartType::Treemap | ChartType::Sunburst | ChartType::Waterfall)

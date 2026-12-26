@@ -97,6 +97,10 @@ fn combo_rows(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart, i: usize) {
     if ui.check_box(&mut on, tl(ui, "Secondary axis")).changed() {
         pick = Some(json!({"secondaryAxis": on}));
     }
+    let mut labels = c.series_data_labels(s);
+    if ui.check_box(&mut labels, tl(ui, "Data Labels")).changed() {
+        pick = Some(json!({"dataLabels": labels}));
+    }
     if let Some(mut p) = pick {
         p["id"] = json!(id);
         p["index"] = json!(i);

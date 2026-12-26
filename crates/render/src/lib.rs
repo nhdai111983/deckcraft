@@ -14,6 +14,7 @@ mod chartex;
 mod colr;
 mod extrude;
 mod light;
+mod nexus_labels;
 
 mod compound;
 mod extent;
