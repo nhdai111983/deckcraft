@@ -50,7 +50,7 @@ pub(super) fn body(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         "action" => dlg_action(app, ui, d),
         "altText" => dlg_alt_text(app, ui, d),
         "outline" => dlg_outline(app, ui, d),
-        "reuseSlides" => dlg_reuse_slides(app, ui, d),
+        "reuseSlides" => super::nexus_reuse::show(app, ui, d),
         "renameSection" | "renameShape" | "renameLayout" => dlg_rename_section(app, ui, d),
         "font" => font_dialog(app, ui, d),
         "paragraph" => paragraph_dialog(app, ui, d),
@@ -629,75 +629,6 @@ fn dlg_outline(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         run(app, "slide.fromOutline", json!({"text": v}));
     }
     ok || cancel
-}
-
-fn dlg_reuse_slides(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
-    let path = d.params.get("path").and_then(Value::as_str).unwrap_or("").to_string();
-    let slides: Vec<(usize, String)> = d
-        .params
-        .get("slides")
-        .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| {
-                    Some((usize::try_from(x.get("index")?.as_u64()?).ok()?, x.get("title").and_then(Value::as_str).unwrap_or("").to_string()))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or(path.clone());
-    let lang = crate::i18n::current(ui.ctx());
-    ui.label(lang.fill("Insert slides from {name} after the current slide:", &[("name", &name)]));
-    // Unticked slides are remembered by index; everything starts ticked.
-    let off = |d: &Dialog, i: usize| d.fields.get(&format!("off{i}")).is_some_and(|v| v == "1");
-    ui.horizontal(|ui| {
-        if ui.button(tl(ui, "Select All")).clicked() {
-            for (i, _) in &slides {
-                d.fields.remove(&format!("off{i}"));
-            }
-        }
-        if ui.button(tl(ui, "Select None")).clicked() {
-            for (i, _) in &slides {
-                d.fields.insert(format!("off{i}"), "1".into());
-            }
-        }
-    });
-    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-        for (i, title) in &slides {
-            let mut on = !off(d, *i);
-            let label = if title.trim().is_empty() {
-                lang.fill("{n}  (no title)", &[("n", &(i + 1).to_string())])
-            } else {
-                format!("{}  {}", i + 1, title.trim())
-            };
-            if ui.check_box(&mut on, label).changed() {
-                if on {
-                    d.fields.remove(&format!("off{i}"));
-                } else {
-                    d.fields.insert(format!("off{i}"), "1".into());
-                }
-            }
-        }
-    });
-    let mut keep = d.params.get("keep").and_then(Value::as_bool).unwrap_or(false);
-    if ui.check_box(&mut keep, tl(ui, "Keep source formatting")).changed()
-        && let Some(o) = d.params.as_object_mut()
-    {
-        o.insert("keep".into(), json!(keep));
-    }
-    let picked: Vec<usize> = slides.iter().map(|(i, _)| *i).filter(|i| !off(d, *i)).collect();
-    let (ok, cancel) = buttons(ui, "Insert");
-    if ok {
-        if picked.is_empty() {
-            let msg = app.ui.language.tr("Tick at least one slide to insert").into_owned();
-            app.set_status(msg);
-            return false;
-        }
-        // A failed insert keeps the dialog (and the ticked slides) open; the error is in the status bar.
-        let source = d.params.get("source").cloned().unwrap_or_default();
-        return app.reuse_slides(&source, keep, &picked);
-    }
-    cancel
 }
 
 fn dlg_rename_section(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {

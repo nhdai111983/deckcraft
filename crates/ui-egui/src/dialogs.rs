@@ -86,7 +86,11 @@ fn title(id: &str) -> &'static str {
 /// Render the active dialog, clearing it when dismissed and preserving or restoring application
 /// state as its close path requires.
 pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
-    let Some(mut d) = app.dialog.take() else { return };
+    let Some(mut d) = app.dialog.take() else {
+        // NexusOffice: the file Reuse Slides was choosing from goes with its dialog.
+        app.reuse_preview = None;
+        return;
+    };
     // NexusOffice: as a tab of the NexusOffice window, the prompt every Nexus app shows.
     if app.embedded && matches!(d.id.as_str(), "close" | "quit") {
         match embedded_save_prompt(app, ctx, &d) {
@@ -310,6 +314,8 @@ mod font;
 mod grid_options;
 mod hyperlink;
 mod language;
+// NexusOffice: Reuse Slides with a picture of each slide.
+pub(crate) mod nexus_reuse;
 mod paragraph;
 mod password;
 mod photo_album;
