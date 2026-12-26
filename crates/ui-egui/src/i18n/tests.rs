@@ -119,9 +119,10 @@ fn engine_and_file_errors_show_no_english() {
 /// written in the engine's sources, but for those about a parameter only an agent can get wrong.
 #[test]
 fn every_reason_for_turning_a_command_down_is_translated() {
-    const FOR_AGENTS: [&str; 8] = [
+    const FOR_AGENTS: [&str; 9] = [
         "slide",
         "media",
+        "spacing kind must be pts or pct",
         "index is required",
         "give title or footers",
         "at most 8 adjust values",
