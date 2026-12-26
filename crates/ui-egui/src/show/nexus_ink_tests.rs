@@ -157,6 +157,57 @@ fn the_eraser_takes_the_lines_it_touches_and_e_wipes_the_slide() {
     assert_eq!(dialog(&h), None, "nothing left to ask about");
 }
 
+/// A host closing the tab in the middle of a show gets the question instead of losing the ink.
+#[test]
+fn a_host_closing_the_tab_asks_about_the_ink_first() {
+    let mut h = show();
+    h.state_mut().embedded = true;
+    let ctx = h.ctx.clone();
+    assert!(!h.state_mut().end_show_for_close(&ctx), "nothing was written: the tab can close");
+    assert!(h.state().show.is_none(), "the show is over either way");
+    h.state_mut().start_show(0, false);
+    h.run_steps(2);
+    command(&mut h, Key::P);
+    drag(&mut h, &[(300.0, 300.0), (400.0, 300.0)]);
+    assert!(h.state_mut().end_show_for_close(&ctx));
+    h.run_steps(3);
+    assert!(h.state_mut().end_show_for_close(&ctx), "still asking");
+    h.get_by_label("Keep").click();
+    h.run_steps(3);
+    assert!(!h.state_mut().end_show_for_close(&ctx), "answered");
+    assert_eq!(ink(&h, 0).len(), 1);
+}
+
+/// Lines drawn on the slide in the presenter's window: how many, and where they start in the slide.
+fn presenter_draws(show: super::Show, doc: std::sync::Arc<deckcraft_model::Presentation>) -> Vec<egui::Pos2> {
+    let mut h = Harness::builder().with_size(egui::vec2(1100.0, 700.0)).build_ui_state(
+        |ui, (doc, show, keep): &mut (std::sync::Arc<deckcraft_model::Presentation>, super::Show, bool)| {
+            crate::show::presenter_window(ui.ctx(), show, doc, 0.0, keep);
+        },
+        (doc, show, true),
+    );
+    h.run_steps(2);
+    let lines = |s: &egui::Shape| if let egui::Shape::Path(p) = s { (!p.closed).then(|| p.points[0]) } else { None };
+    h.output().shapes.iter().filter_map(|s| lines(&s.shape)).collect()
+}
+
+/// The presenter's own window shows the ink of the slide on screen, and only that slide's.
+#[test]
+fn the_presenters_window_shows_the_ink() {
+    let doc = show().state().session.active().unwrap().doc.clone();
+    let written = |slide: usize| {
+        let mut show = super::Show::new(&doc, slide, false, true);
+        for x in [0.25, 0.75] {
+            show.ink.draw_to(1, Some(doc.slides[0].id), pos2(x, 0.5));
+        }
+        show
+    };
+    let drawn = presenter_draws(written(0), doc.clone());
+    assert_eq!(drawn.len(), 1);
+    assert!(drawn[0].x < 550.0, "on the current slide, left of the next one: {drawn:?}");
+    assert!(presenter_draws(written(1), doc.clone()).is_empty());
+}
+
 /// The black screen is a board to write on; what is written there is on no slide.
 #[test]
 fn marks_on_the_black_screen_are_not_the_slides() {
