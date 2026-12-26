@@ -1727,8 +1727,13 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Slide timings recorded.", "Đã ghi thời gian trang chiếu."),
     ("Slide {slide}   Total {total}", "Trang chiếu {slide}   Tổng {total}"),
     ("Zoom on", "Thu phóng (bật)"),
-    ("✏ on", "✏ bật"),
-    ("◉ on", "◉ bật"),
+    // ---- NexusOffice: marks made while presenting
+    ("Keep ink annotations?", "Giữ nét vẽ?"),
+    ("You drew on the slides while presenting. Keep the ink?", "Bạn đã vẽ lên trang chiếu khi trình chiếu. Giữ nét vẽ?"),
+    ("Kept ink becomes a drawing on the slide. One Undo removes it.", "Nét vẽ được giữ sẽ thành hình trên trang chiếu. Hoàn tác một lần là bỏ hết."),
+    ("Keep", "Giữ"),
+    ("Discard", "Bỏ"),
+    ("The ink is kept on the slides. Undo removes it.", "Đã giữ nét vẽ trên trang chiếu. Hoàn tác để bỏ."),
     ("Zoom…", "Thu phóng…"),
     // ---- NexusOffice QC: built-in layout names (shown only), shape groups, chart types, effect schemes
     ("Title Slide", "Trang chiếu tiêu đề"),

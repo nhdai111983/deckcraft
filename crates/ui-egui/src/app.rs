@@ -477,8 +477,16 @@ impl SlideApp {
         if !self.synthetic.is_empty() || !self.synthetic_next.is_empty() || self.synthetic_pending {
             ctx.request_repaint();
         }
-        // Closing the window with unsaved changes asks first (a host window asks for its tabs).
+        // NexusOffice: closing the window over a show with marks on it asks about them first.
         if !self.embedded
+            && ctx.input(|i| i.viewport().close_requested())
+            && !self.quit_confirmed
+            && let Some(mut show) = self.show.take_if(|s| s.ink.has_marks())
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            show::nexus_ink::ask(self, &mut show);
+        } else if !self.embedded
+            // Closing the window with unsaved changes asks first (a host window asks for its tabs).
             && ctx.input(|i| i.viewport().close_requested())
             && !self.quit_confirmed
             && self.session.documents().iter().any(|d| d.is_dirty())

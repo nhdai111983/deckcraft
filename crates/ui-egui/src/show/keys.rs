@@ -1,3 +1,4 @@
+use super::nexus_ink::Tip;
 use super::presenter::NOTES_STEP;
 use super::zoom::{plain, toggle_blank};
 use super::{Color32, Presentation, Show, ShowAction};
@@ -40,7 +41,7 @@ pub(super) fn handle_keys(
                 false
             }
         } else {
-            navigation_key(show, doc, k, m, presenter, &mut keep, &mut actions) || tool_key(show, k, m, now, presenter)
+            navigation_key(show, doc, k, m, presenter, &mut keep, &mut actions) || tool_key(show, doc, k, m, now, presenter)
         };
         if !handled {
             continue;
@@ -116,7 +117,7 @@ fn navigation_key(
             show.ended = false;
             actions.push(show.state.prev(doc));
         }
-        P if m.command => show.set_pen(!show.pen),
+        P if m.command => show.toggle_tip(Tip::Pen),
         P => {
             show.ended = false;
             actions.push(show.state.prev(doc));
@@ -136,16 +137,18 @@ fn navigation_key(
     true
 }
 
-/// Pen, laser, blanking, zoom, the timer, note size and typed slide numbers. False when `k`
+/// Pen, highlighter, eraser, laser, blanking, zoom, the timer, note size and typed slide numbers. False when `k`
 /// isn't one of them.
-fn tool_key(show: &mut Show, k: egui::Key, m: egui::Modifiers, now: f64, presenter: bool) -> bool {
+fn tool_key(show: &mut Show, doc: &Presentation, k: egui::Key, m: egui::Modifiers, now: f64, presenter: bool) -> bool {
     use egui::Key::*;
     match k {
         L if m.command => show.set_laser(!show.laser),
         A if m.command => show.arrow(),
+        I if m.command => show.toggle_tip(Tip::Highlighter),
+        E if m.command => show.toggle_tip(Tip::Eraser),
         B | Period => toggle_blank(show, Color32::BLACK),
         W | Comma => toggle_blank(show, Color32::WHITE),
-        E => show.strokes.clear(),
+        E => show.clear_ink(doc),
         G if plain(m) => show.open_grid(presenter),
         Z if plain(m) => show.zoom_key(),
         T if plain(m) => show.timer.toggle(now),
