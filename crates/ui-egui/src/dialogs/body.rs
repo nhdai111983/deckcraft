@@ -39,6 +39,7 @@ pub(super) fn body(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         "headerFooter" => dlg_header_footer(app, ui, d),
         "hyperlink" => dlg_hyperlink(app, ui, d),
         "setupShow" => dlg_setup_show(app, ui, d),
+        "keepInk" => crate::show::nexus_ink::question(app, ui, d),
         "quit" => dlg_quit(app, ui, d),
         "close" => dlg_close(app, ui, d),
         "zoom" => zoom_dialog(app, ui, d),

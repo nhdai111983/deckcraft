@@ -59,6 +59,11 @@ impl SlideApp {
                 show.audience_display = self.services.show_display.as_mut().and_then(|f| f());
             }
             show.keep_cursor = self.ui.show_keep_cursor;
+            // NexusOffice: a show started over a running one takes its marks along.
+            if let Some(old) = self.show.as_mut() {
+                show.ink = std::mem::take(&mut old.ink);
+                show.ink.leave_slide();
+            }
             self.show = Some(show);
         }
     }
@@ -202,7 +207,9 @@ impl SlideApp {
         let keep = show.advance_hidden(&doc, show_time);
         let time_driven = show.hidden_time_driven(&doc);
         if !keep {
-            self.show = None;
+            if let Some(mut s) = self.show.take() {
+                show::nexus_ink::ask(self, &mut s);
+            }
             return;
         }
         if time_driven {

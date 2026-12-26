@@ -2,15 +2,13 @@ use super::keys::{handle_keys, keyboard};
 use super::media::{
     Pick, Under, gif_hit, media_bar_target, media_hit, on_screen, pointer_on_media_bar, run_media_cues, shapes_under_pointer, show_media,
 };
+use super::nexus_ink::{self, Tip};
 use super::presenter::{PresenterTimer, format_elapsed, presenter_window};
 use super::render::{below_playing_video, fit, part_textures, quad_mesh, render_frame, render_overlay, render_threads, start_prefetch};
-use super::zoom::{
-    Zoom, grid_indices, lay_out_controls, norm_on_slide, paint_grid, see_all_hit, slide_aspect, slide_box, slide_to_screen, toggle_blank, unit_uv,
-    wheel_zoom_lines,
-};
+use super::zoom::{Zoom, grid_indices, norm_on_slide, paint_grid, see_all_hit, slide_aspect, slide_box, toggle_blank, unit_uv, wheel_zoom_lines};
 use super::{
-    Align2, BackKey, Click, Color32, CornerRadius, Key, Layer, LinkJump, Pos2, Rect, RenderOpts, Sense, ShapeId, ShapeState, Show, ShowAction,
-    ShowState, SlideApp, Source, Stroke, TextureHandle, Ui, json, pos2, show_fills_screen, state_for, theme, vec2, viewport_visible,
+    Align2, BackKey, Click, Color32, CornerRadius, Key, Layer, LinkJump, Pos2, Rect, RenderOpts, ShapeId, ShapeState, Show, ShowAction, ShowState,
+    SlideApp, Source, Stroke, TextureHandle, Ui, json, pos2, show_fills_screen, state_for, theme, vec2, viewport_visible,
 };
 use deckcraft_anim::{StepStamp, TriggerPlay};
 use deckcraft_model::Presentation;
@@ -698,7 +696,7 @@ fn draw_slide(app: &mut SlideApp, ui: &mut Ui, show: &mut Show, f: &Fr, painter:
 }
 
 fn draw_pen_and_hints(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, pointing: bool) {
-    let Fr { ctx, doc, now, full, srect, .. } = *f;
+    let Fr { ctx, doc, doc_uid, now, full, srect, .. } = *f;
     if let Some(c) = show.blank {
         painter.rect_filled(full, CornerRadius::ZERO, c);
     }
@@ -710,27 +708,9 @@ fn draw_pen_and_hints(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Pain
         painter.text(r.center(), Align2::CENTER_CENTER, label, theme::font(18.0), Color32::WHITE);
         ctx.request_repaint_after(std::time::Duration::from_millis(200));
     }
-    // Pen.
-    let resp = ui.interact(full, ui.scope_id().with("show_pen"), if show.pen { Sense::drag() } else { Sense::hover() });
-    if show.pen {
-        resp.widget_info({
-            let said = crate::i18n::tl(ui, "Pen").to_string();
-            move || egui::WidgetInfo::labeled(egui::Role::Button, true, said.as_str())
-        });
-    }
-    if show.pen {
-        if resp.drag_started() {
-            show.strokes.push(vec![]);
-        }
-        let uv = show.zoom_uv();
-        if resp.dragged()
-            && let Some(p) = resp.interact_pointer_pos()
-            && let Some((nx, ny)) = norm_on_slide(srect, uv, p)
-            && let Some(s) = show.strokes.last_mut()
-        {
-            s.push(pos2(nx, ny));
-        }
-        ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+    // Pen, highlighter and eraser (`nexus_ink`).
+    if nexus_ink::input(ui, show, doc, doc_uid, full, srect) {
+        // The tool set the pointer.
     } else if show.laser {
         ctx.set_cursor_icon(egui::CursorIcon::None);
     } else if show.zoom_arm || show.grid {
@@ -743,12 +723,7 @@ fn draw_pen_and_hints(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Pain
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
     }
-    let pen_col = theme::to_color32(doc.show.pen_color);
-    let uv = show.zoom_uv();
-    for s in &show.strokes {
-        let pts: Vec<Pos2> = s.iter().map(|q| slide_to_screen(srect, uv, q.x, q.y)).collect();
-        painter.add(egui::Shape::line(pts, Stroke::new(3.0, pen_col)));
-    }
+    nexus_ink::paint(ctx, show, doc, doc_uid, srect, painter);
     if show.laser
         && !show.ended
         && let Some(p) = ctx.input(|i| i.pointer.hover_pos())
@@ -810,6 +785,8 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
             Previous,
             Next,
             Pen,
+            Highlighter,
+            Eraser,
             Laser,
             Black,
             White,
@@ -820,8 +797,11 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
         let controls = [
             (Control::Previous, "◀"),
             (Control::Next, "▶"),
-            (Control::Pen, if show.pen { "✏ on" } else { "✏" }),
-            (Control::Laser, if show.laser { "◉ on" } else { "◉" }),
+            // Drawn, not written: `nexus_ink::tool_button`.
+            (Control::Pen, ""),
+            (Control::Highlighter, ""),
+            (Control::Eraser, ""),
+            (Control::Laser, ""),
             (Control::Black, "Black"),
             (Control::White, "White"),
             (Control::All, "All"),
@@ -833,14 +813,30 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
         // further away than a ribbon), and never smaller than a ribbon button's label.
         let label = crate::widgets::LABEL_SIZE.max(crate::widgets::COMPACT_LABEL_SIZE);
         let roomy = (egui::TextStyle::Button.resolve(&ctx.global_style()).size + 2.0).max(label);
-        let width_of = |name: &str, size: f32| painter.layout_no_wrap(name.to_owned(), theme::font(size), t.text).size().x;
-        let bar = lay_out_controls(full, (roomy, label), &names, &width_of);
-        let pill = bar.pill;
-        painter.add(egui::epaint::RectShape::new(pill, CornerRadius::same(18), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside));
+        let width_of = |name: &str, size: f32| {
+            if name.is_empty() { nexus_ink::TOOL_ICON } else { painter.layout_no_wrap(name.to_owned(), theme::font(size), t.text).size().x }
+        };
+        let bars = nexus_ink::lay_out(full, (roomy, label), &names, &width_of);
+        for pill in &bars.pills {
+            painter.add(egui::epaint::RectShape::new(*pill, CornerRadius::same(18), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside));
+        }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(full));
         let mut clicked = None;
-        for (((control, _), name), rect) in controls.iter().zip(&names).zip(&bar.buttons) {
-            let text = egui::RichText::new(name.as_str()).color(t.text).size(bar.text);
+        for (((control, _), name), (rect, size)) in controls.iter().zip(&names).zip(&bars.buttons) {
+            let tool = match control {
+                Control::Pen => Some(nexus_ink::Tool::Mark(Tip::Pen)),
+                Control::Highlighter => Some(nexus_ink::Tool::Mark(Tip::Highlighter)),
+                Control::Eraser => Some(nexus_ink::Tool::Mark(Tip::Eraser)),
+                Control::Laser => Some(nexus_ink::Tool::Laser),
+                _ => None,
+            };
+            if let Some(tool) = tool {
+                if nexus_ink::tool_button(&mut child, *rect, tool, show.uses(tool), doc).clicked() {
+                    clicked = Some(*control);
+                }
+                continue;
+            }
+            let text = egui::RichText::new(name.as_str()).color(t.text).size(*size);
             if child.put(*rect, egui::Button::new(text).frame(false)).clicked() {
                 clicked = Some(*control);
             }
@@ -856,7 +852,9 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
                     out.keep = false;
                 }
             }
-            Some(Control::Pen) => show.set_pen(!show.pen),
+            Some(Control::Pen) => show.toggle_tip(Tip::Pen),
+            Some(Control::Highlighter) => show.toggle_tip(Tip::Highlighter),
+            Some(Control::Eraser) => show.toggle_tip(Tip::Eraser),
             Some(Control::Laser) => show.set_laser(!show.laser),
             Some(Control::Black) => toggle_blank(show, Color32::BLACK),
             Some(Control::White) => toggle_blank(show, Color32::WHITE),
@@ -865,7 +863,7 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
             Some(Control::End) => out.keep = false,
             None => {}
         }
-        show.bar = Some(pill);
+        show.bar = bars.pills.iter().copied().reduce(Rect::union);
         ctx.request_repaint_after(std::time::Duration::from_millis(300));
     }
 }
@@ -928,5 +926,6 @@ fn finish(app: &mut SlideApp, mut show: Show, f: &Fr, keep: bool) {
         }
         let last = show.state.slide;
         let _ = app.run("slide.go", json!({"index": last}));
+        nexus_ink::ask(app, &mut show);
     }
 }

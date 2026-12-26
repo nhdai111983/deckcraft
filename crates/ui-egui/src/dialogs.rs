@@ -76,6 +76,7 @@ fn title(id: &str) -> &'static str {
         "smartart" => "Choose a Diagram Graphic",
         "bullets" => "Bullets and Numbering",
         "action" => "Action Settings",
+        "keepInk" => "Keep ink annotations?",
         "quit" => deckcraft_engine::nexus::APP_NAME,
         "themeColors" => "Create New Theme Colors",
         "themeFonts" => "Create New Theme Fonts",
@@ -131,6 +132,11 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
     let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     if open && !close && !escape {
         app.dialog = Some(d);
+    } else if !close && d.id == "keepInk" {
+        // Closed without an answer: the marks stay (one undo takes them away again).
+        if !crate::show::nexus_ink::keep(app, &d) {
+            app.dialog = Some(d);
+        }
     } else if !close && d.id == "preferences" {
         // Esc or the window's close button: the same as Cancel.
         restore_preferences(app, &d);

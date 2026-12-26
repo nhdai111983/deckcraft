@@ -14,6 +14,7 @@ use crate::theme;
 
 mod keys;
 mod media;
+pub(crate) mod nexus_ink;
 mod presenter;
 mod render;
 mod ui;
@@ -96,7 +97,8 @@ pub struct Show {
     pen: bool,
     /// A dot that follows the pointer and leaves no ink (`Cmd/Ctrl+L`).
     laser: bool,
-    strokes: Vec<Vec<Pos2>>,
+    /// NexusOffice: the marks of every slide written on, and what a drag does while `pen` is on.
+    pub(crate) ink: nexus_ink::Ink,
     /// Digits typed for Go to Slide, shown until Enter, Esc, or a short pause.
     goto: String,
     goto_at: f64,
@@ -211,6 +213,8 @@ pub(crate) struct ShowInputState {
     pub presenter: bool,
     pub grid: bool,
     pub pen: bool,
+    /// What a drag does while `pen` is on.
+    pub tip: nexus_ink::Tip,
     pub laser: bool,
     pub blank: Option<[u8; 4]>,
     pub zoom: Option<[u32; 3]>,
@@ -265,7 +269,7 @@ impl Show {
             thumbs: vec![],
             pen: false,
             laser: false,
-            strokes: vec![],
+            ink: nexus_ink::Ink::default(),
             goto: String::new(),
             goto_at: 0.0,
             started: false,
@@ -318,6 +322,7 @@ impl Show {
             presenter: self.presenter,
             grid: self.grid,
             pen: self.pen,
+            tip: self.ink.tip,
             laser: self.laser,
             blank: self.blank.map(|c| [c.r(), c.g(), c.b(), c.a()]),
             zoom: self.zoom.map(|z| [bits(z.nx), bits(z.ny), bits(z.scale)]),
@@ -433,6 +438,7 @@ impl Show {
     /// Pen and laser are different pointers: turning one on puts the other away.
     fn set_pen(&mut self, on: bool) {
         self.pen = on;
+        self.ink.tip = nexus_ink::Tip::Pen;
         if on {
             self.laser = false;
         }
@@ -546,7 +552,7 @@ impl Show {
                 self.step_start = now;
                 self.step_end = now;
                 self.media_clock = None;
-                self.strokes.clear();
+                self.ink.leave_slide();
                 if self.preview_only {
                     return false;
                 }

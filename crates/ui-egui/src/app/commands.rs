@@ -246,7 +246,9 @@ impl SlideApp {
                 }
             }
             "show.end" => {
-                self.show = None;
+                if let Some(mut s) = self.show.take() {
+                    crate::show::nexus_ink::ask(self, &mut s);
+                }
                 self.media.stop_owned(media::Owner::Show);
             }
             "animation.preview" => {
