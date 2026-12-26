@@ -200,7 +200,9 @@ fn tile(ui: &mut Ui, picture: Option<&TextureHandle>, size: egui::Vec2, on: bool
     let p = ui.painter();
     p.rect_filled(slide, 2.0, Color32::WHITE);
     match picture {
-        Some(tex) => p.image(tex.id(), slide, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE),
+        Some(tex) => {
+            p.image(tex.id(), slide, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        }
         None => {
             p.text(slide.center(), Align2::CENTER_CENTER, "…", theme::font(16.0), Color32::from_gray(110));
         }
