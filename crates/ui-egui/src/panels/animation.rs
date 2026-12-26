@@ -227,11 +227,14 @@ fn toolbar(app: &mut SlideApp, ui: &mut Ui, pick_id: egui::Id, count: usize, cur
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let last = count.saturating_sub(1);
             // From the right: Remove, Move Down, Move Up.
-            for (glyph, name, on) in
-                [("✕", "Remove", cur.is_some()), ("▼", "Move Down", cur.is_some_and(|i| i < last)), ("▲", "Move Up", cur.is_some_and(|i| i > 0))]
-            {
+            for (icon, name, on) in [
+                (Icon::Close, "Remove", cur.is_some()),
+                (Icon::ChevronDown, "Move Down", cur.is_some_and(|i| i < last)),
+                (Icon::ChevronUp, "Move Up", cur.is_some_and(|i| i > 0)),
+            ] {
                 let said = crate::i18n::tl(ui, name).into_owned();
-                let r = ui.add_enabled(on, egui::Button::new(glyph).min_size(vec2(24.0, 22.0)));
+                let r = ui.add_enabled(on, egui::Button::new("").min_size(vec2(24.0, 22.0)));
+                icons::paint(ui.painter(), Rect::from_center_size(r.rect.center(), vec2(14.0, 14.0)), icon, Tokens::get(ui.ctx()).text, !on);
                 r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, said.as_str()));
                 if let Some(i) = cur.filter(|_| r.on_hover_text(said.as_str()).clicked()) {
                     match name {
