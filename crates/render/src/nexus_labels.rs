@@ -208,8 +208,20 @@ pub(crate) fn place(labels: &Labels, bounds: Rect, size: f64, level: bool) -> Ve
     placed
 }
 
+/// How a chart's labels are drawn.
+pub(crate) struct Look {
+    pub(crate) transform: Affine,
+    /// How far they may reach.
+    pub(crate) bounds: Rect,
+    pub(crate) size: f64,
+    /// The bars lie on their side.
+    pub(crate) level: bool,
+    pub(crate) text: Rgba,
+}
+
 /// Places the labels and draws them.
-pub(crate) fn draw(ctx: &mut RenderContext, rctx: &Ctx, m: Affine, labels: &Labels, bounds: Rect, size: f64, level: bool, text: Rgba) {
+pub(crate) fn draw(ctx: &mut RenderContext, rctx: &Ctx, labels: &Labels, look: &Look) {
+    let Look { transform: m, bounds, size, level, text } = *look;
     let placed = place(labels, bounds, size, level);
     for p in &placed {
         let dark = Rgba::rgb(0x26, 0x26, 0x26);

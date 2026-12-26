@@ -12,7 +12,7 @@ use kurbo::{Affine, BezPath, Point, Rect, Shape as _};
 use vello_cpu::RenderContext;
 
 use crate::color;
-use crate::nexus_labels::{BarLabel, Labels, PointLabel};
+use crate::nexus_labels::{BarLabel, Labels, Look, PointLabel};
 
 const SLOTS: [SchemeSlot; 6] =
     [SchemeSlot::Accent1, SchemeSlot::Accent2, SchemeSlot::Accent3, SchemeSlot::Accent4, SchemeSlot::Accent5, SchemeSlot::Accent6];
@@ -523,7 +523,7 @@ fn draw_inner(ctx: &mut RenderContext, rctx: &Ctx, c: &Chart, frame: ChartFrame<
     ctx.stroke_path(&ax);
     // NexusOffice: the values last, none over another. They may reach a little past the plot.
     let bounds = Rect::new(plot.x0 - base * 2.0, plot.y0 - base * 1.5, plot.x1 + base * 2.0, plot.y1);
-    crate::nexus_labels::draw(ctx, rctx, m, &labels, bounds, base * 0.9, horiz, text_col);
+    crate::nexus_labels::draw(ctx, rctx, &labels, &Look { transform: m, bounds, size: base * 0.9, level: horiz, text: text_col });
 }
 
 struct LegendDraw<'a, 'ctx> {
