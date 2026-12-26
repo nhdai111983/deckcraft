@@ -129,7 +129,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit Data",
             ["Chart Design", "Data"],
             None,
-            "{categories?: [..], levels?: [[..]] (outer category levels, innermost first), series?: [{name, values}], id?}",
+            "{categories?: [..], levels?: [[..]] (outer category levels, innermost first), series?: [{name, values}], subtotals?: [point index] (a waterfall's totals), id?}",
             has_selection,
             chart_data
         ),
@@ -138,7 +138,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Format Chart Series",
             ["Chart Design", "Type"],
             None,
-            "{index: series, type?: column|stackedColumn|line|lineMarkers|area, secondaryAxis?: bool (both only in a combo chart), color?: #RRGGBB|accent1…6|null for the palette's, dataLabels?: bool|null for the chart's, numberFormat?: string|null, id?}",
+            "{index: series, type?: column|stackedColumn|line|lineMarkers|area, secondaryAxis?: bool (both only in a combo chart), color?: #RRGGBB|accent1…6|null for the palette's, role?: increase|decrease|total (a waterfall's bars the colour is for), dataLabels?: bool|null for the chart's, numberFormat?: string|null, id?}",
             has_selection,
             nexus_chart::series
         ),

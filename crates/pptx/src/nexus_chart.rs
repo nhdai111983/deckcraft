@@ -14,7 +14,7 @@ const SECONDARY: [&str; 2] = ["50003", "50004"];
 
 /// Completes `out`, the chart `c` on its way to the writer.
 pub(crate) fn complete(c: &Chart, out: &mut cd::Chart) {
-    if out.raw.is_some() || out.verbatim || c.kind.is_chartex() || !lacks(c) {
+    if out.raw.is_some() || out.verbatim || !lacks(c) {
         return;
     }
     let (bytes, _) = cd::write::chart_xml(out);
@@ -245,6 +245,41 @@ mod tests {
             back.series.iter().map(|s| (back.series_kind(s), back.on_secondary(s))).collect::<Vec<_>>(),
             [(ChartType::Column, false), (ChartType::Line, false), (ChartType::Line, true)]
         );
+    }
+
+    /// The newer parts: a waterfall's totals, colours and axis, and Vietnamese labels everywhere.
+    #[test]
+    fn a_waterfall_keeps_its_colours_axis_and_formats() {
+        let red = deckcraft_model::Fill::Solid { color: deckcraft_model::ColorRef::rgb(deckcraft_color::Rgba::rgb(200, 0, 0)) };
+        let mut c = Chart::sample(ChartType::Waterfall);
+        c.subtotals = vec![3];
+        c.series[0].point_fills = vec![(0, red.clone()), (3, red.clone())];
+        c.lang = Some("vi-VN".into());
+        c.y_format = Some("#,##0.0".into());
+        (c.y_min, c.y_max, c.y_major) = (Some(0.0), Some(20.0), Some(5.0));
+        c.axis_titles = (Some("Quý".into()), Some("Tỉ đồng".into()));
+        c.gridlines = false;
+        c.minor_gridlines = true;
+        c.data_labels = true;
+        let back = saved(&c);
+        assert_eq!((back.kind, &back.subtotals, &back.series[0].point_fills), (c.kind, &c.subtotals, &c.series[0].point_fills));
+        assert_eq!((back.y_min, back.y_max, back.y_major, &back.axis_titles), (c.y_min, c.y_max, c.y_major, &c.axis_titles));
+        assert_eq!((back.gridlines, back.minor_gridlines, back.y_hidden), (false, true, false));
+        assert_eq!((back.axis_label(false, 1234.5), back.data_label(&back.series[0], 1234.5)), ("1.234,5".into(), "1.234,5".into()));
+        assert_eq!(saved(&back), back, "unchanged, it goes back as it was");
+        let mut edited = back.clone();
+        edited.series[0].values[1] = Some(9.0);
+        let again = saved(&edited);
+        assert_eq!((again.series[0].values.clone(), again.y_max), (edited.series[0].values.clone(), Some(20.0)));
+        for kind in ChartType::OFFICE_2016 {
+            let mut c = Chart::sample(kind);
+            c.lang = Some("vi-VN".into());
+            c.y_format = Some("#,##0.0".into());
+            c.series[0].fill = Some(red.clone());
+            let back = saved(&c);
+            assert_eq!((back.kind, back.data_label(&back.series[0], 1234.5)), (kind, "1.234,5".into()));
+            assert_eq!(back.series[0].fill, c.series[0].fill, "{kind:?}");
+        }
     }
 
     #[test]

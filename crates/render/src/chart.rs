@@ -605,7 +605,15 @@ fn draw_legend(ctx: &mut RenderContext, draw: &LegendDraw<'_, '_>, mut area: Rec
 
 fn build_legend_items(rctx: &Ctx, c: &Chart, pie: bool, waterfall: bool) -> Vec<(String, Paint, Option<(Rgba, f64)>)> {
     if waterfall {
-        ["Increase", "Decrease", "Total"].iter().enumerate().map(|(i, n)| (n.to_string(), Paint::Color(series_color(rctx, c, i)), None)).collect()
+        // NexusOffice: in the chart's language, each key in the colour of its bars.
+        let vi = c.lang.as_deref().is_some_and(|l| l.to_ascii_lowercase().starts_with("vi"));
+        let names = if vi { ["Tăng", "Giảm", "Tổng"] } else { ["Increase", "Decrease", "Total"] };
+        let roles = c.waterfall_roles();
+        let own = |role: usize| {
+            let fills = c.series.first().map_or(&[][..], |s| s.point_fills.as_slice());
+            fills.iter().find(|(i, _)| roles.get(*i) == Some(&role)).map(|(_, f)| f)
+        };
+        names.iter().enumerate().map(|(i, n)| (n.to_string(), paint_of(rctx, own(i), series_color(rctx, c, i)), None)).collect()
     } else if matches!(c.kind, ChartType::Treemap | ChartType::Sunburst) {
         // A hierarchy's legend names its top-level groups.
         c.category_tree().iter().enumerate().map(|(i, n)| (n.name.clone(), Paint::Color(series_color(rctx, c, i)), None)).collect()
@@ -1082,7 +1090,7 @@ fn draw_bars(ctx: &mut RenderContext, draw: &BarDrawing<'_, '_>) -> Vec<(f64, f6
                     } else {
                         0
                     };
-                    Paint::Color(series_color(rctx, c, slot))
+                    paint_of(rctx, point_fills.get(bi).and_then(|m| m.get(&i)).copied(), series_color(rctx, c, slot))
                 } else {
                     bar_paint(rctx, c, *si, i, s, point_fills.get(bi))
                 };

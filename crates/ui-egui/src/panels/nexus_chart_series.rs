@@ -17,13 +17,17 @@ const MOST: usize = 24;
 
 pub(super) fn show(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart) {
     // One value per point: these colour their points, not their series.
-    let by_point = matches!(c.kind, ChartType::Pie | ChartType::Doughnut | ChartType::Treemap | ChartType::Sunburst | ChartType::Waterfall);
+    let by_point = matches!(c.kind, ChartType::Pie | ChartType::Doughnut | ChartType::Treemap | ChartType::Sunburst);
     if by_point || c.series.is_empty() {
         return;
     }
     ui.add_space(8.0);
     ui.separator();
     ui.label(egui::RichText::new(tl(ui, "Chart Series")).font(theme::bold(13.0)));
+    if c.kind == ChartType::Waterfall {
+        waterfall_rows(app, ui, id, c);
+        return;
+    }
     for (i, s) in c.series.iter().enumerate().take(MOST) {
         ui.push_id(("chart-series", i), |ui| {
             ui.add_space(4.0);
@@ -34,10 +38,34 @@ pub(super) fn show(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart) {
             let line = s.line.as_ref().and_then(|l| l.fill.as_ref());
             let now = match line.or(s.fill.as_ref()) {
                 Some(deckcraft_model::Fill::Solid { color }) => Some(theme::to_color32(color.resolve(&super::scheme(app), None))),
-                _ => None,
+                _ => Some(palette(app, i)),
             };
             color_button(app, ui, "Color", now, Some("The chart's colors"), |color| {
                 ("chart.series".into(), json!({"id": id, "index": i, "color": color.as_ref().map(cref_param)}))
+            });
+        });
+    }
+}
+
+/// The colour the theme gives series (or kind of bar) `i`.
+fn palette(app: &SlideApp, i: usize) -> egui::Color32 {
+    use deckcraft_color::SchemeSlot as S;
+    let slot = [S::Accent1, S::Accent2, S::Accent3, S::Accent4, S::Accent5, S::Accent6].get(i % 6).copied().unwrap_or(S::Accent1);
+    theme::to_color32(deckcraft_model::ColorRef::scheme(slot).resolve(&super::scheme(app), None))
+}
+
+/// A waterfall's three kinds of bars, each with its colour.
+fn waterfall_rows(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart) {
+    let roles = c.waterfall_roles();
+    let fills = c.series.first().map_or(&[][..], |s| s.point_fills.as_slice());
+    for (role, (name, label)) in [("increase", "Increase"), ("decrease", "Decrease"), ("total", "Total")].into_iter().enumerate() {
+        let now = match fills.iter().find(|(i, _)| roles.get(*i) == Some(&role)) {
+            Some((_, deckcraft_model::Fill::Solid { color })) => theme::to_color32(color.resolve(&super::scheme(app), None)),
+            _ => palette(app, role),
+        };
+        ui.push_id(("chart-role", role), |ui| {
+            color_button(app, ui, label, Some(now), Some("The chart's colors"), |color| {
+                ("chart.series".into(), json!({"id": id, "index": 0, "role": name, "color": color.as_ref().map(cref_param)}))
             });
         });
     }

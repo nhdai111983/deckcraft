@@ -1212,10 +1212,20 @@ fn dlg_chart_data(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         }
         g
     });
+    // NexusOffice: a waterfall's points that are totals, ticked at the end of their rows.
+    let waterfall = c.kind == deckcraft_model::chart::ChartType::Waterfall;
+    let mut totals: Vec<usize> = d.params.get("totals").and_then(|t| serde_json::from_value(t.clone()).ok()).unwrap_or_else(|| c.subtotals.clone());
     egui::Grid::new("chartdata").striped(true).show(ui, |ui| {
-        for row in grid.iter_mut() {
+        for (i, row) in grid.iter_mut().enumerate() {
             for cell in row.iter_mut() {
                 ui.add(crate::nexus_dialog::line(cell).hint_text(tl(ui, "Chart cell")).desired_width(70.0));
+            }
+            if waterfall && let Some(point) = i.checked_sub(1) {
+                let mut on = totals.contains(&point);
+                if ui.check_box(&mut on, tl(ui, "Total")).changed() {
+                    totals.retain(|t| *t != point);
+                    totals.extend(on.then_some(point));
+                }
             }
             ui.end_row();
         }
@@ -1231,13 +1241,18 @@ fn dlg_chart_data(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             }
         }
     });
-    d.params = json!({"grid": grid});
+    d.params = json!({"grid": grid, "totals": totals});
     // NexusOffice: a cell that isn't a number is said, not dropped (the chart keeps its data).
     if let Some(err) = d.fields.get("chartError").filter(|e| !e.is_empty()) {
         ui.label(crate::nexus_dialog::roomy(egui::RichText::new(err.as_str()).color(ui.visuals().error_fg_color), 13.0));
     }
     let (ok, cancel) = buttons(ui, "OK");
     if ok {
+        // NexusOffice: a row emptied is a point taken out; the totals move up with their rows.
+        let blank = |i: usize, r: &Vec<String>| i > 0 && r.iter().all(|cell| cell.trim().is_empty());
+        let left: Vec<usize> = grid.iter().enumerate().filter(|(i, r)| !blank(*i, r)).map(|(i, _)| i).skip(1).collect();
+        let totals: Vec<usize> = left.iter().enumerate().filter(|(_, i)| totals.contains(&i.saturating_sub(1))).map(|(k, _)| k).collect();
+        let grid: Vec<Vec<String>> = grid.iter().enumerate().filter(|(i, r)| !blank(*i, r)).map(|(_, r)| r.clone()).collect();
         let names: Vec<String> = grid.first().map(|r| r.iter().skip(1).cloned().collect()).unwrap_or_default();
         let cats: Vec<String> = grid.iter().skip(1).map(|r| r.first().cloned().unwrap_or_default()).collect();
         let mut bad: Option<String> = None;

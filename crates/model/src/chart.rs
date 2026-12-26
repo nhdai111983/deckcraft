@@ -721,6 +721,11 @@ impl Chart {
             .collect()
     }
 
+    /// NexusOffice: what each of a waterfall's bars is: 0 an increase, 1 a decrease, 2 a total.
+    pub fn waterfall_roles(&self) -> Vec<usize> {
+        self.waterfall_bars().iter().enumerate().map(|(i, (a, b))| if self.subtotals.contains(&i) { 2 } else { usize::from(b < a) }).collect()
+    }
+
     /// A value axis' scale — (min, max, major unit) — with at most `max_intervals` intervals:
     /// the bounds and unit the chart fixes, else Office's automatic ones ([`axis_scale`](fn@axis_scale)).
     /// `None` when no series uses the axis.
