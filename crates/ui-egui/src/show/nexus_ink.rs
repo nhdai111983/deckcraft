@@ -8,7 +8,7 @@ use egui::{Color32, CornerRadius, Pos2, Rect, Response, Sense, Stroke, StrokeKin
 use serde_json::{Value, json};
 
 use super::Show;
-use super::zoom::{norm_on_slide, slide_to_screen};
+use super::zoom::{lay_out_controls, norm_on_slide, slide_to_screen};
 use crate::SlideApp;
 use crate::dialogs::Dialog;
 use crate::icons::{self, Icon};
@@ -40,6 +40,33 @@ const HIGHLIGHTER_ALPHA: u8 = 102;
 const ERASER_RADIUS: f32 = 12.0;
 /// Side of a tool's picture in the show's bar.
 pub(super) const TOOL_ICON: f32 = 20.0;
+
+/// The show's bar laid out: each button with its text size, and the background or two behind them.
+pub(super) struct Bars {
+    pub(super) buttons: Vec<(Rect, f32)>,
+    pub(super) pills: Vec<Rect>,
+}
+
+/// Lay the bar out in one row. In a window too narrow for that the tools (the controls without a
+/// name) stand in a row of their own right above the rest.
+pub(super) fn lay_out(full: Rect, sizes: (f32, f32), names: &[String], width_of: &dyn Fn(&str, f32) -> f32) -> Bars {
+    let whole = lay_out_controls(full, sizes, names, width_of);
+    let top = |rects: &[Rect]| rects.iter().map(|r| r.min.y).fold(f32::INFINITY, f32::min);
+    if whole.buttons.iter().all(|r| r.min.y <= top(&whole.buttons)) {
+        return Bars { buttons: whole.buttons.iter().map(|r| (*r, whole.text)).collect(), pills: vec![whole.pill] };
+    }
+    let (tools, words): (Vec<String>, Vec<String>) = names.iter().cloned().partition(|n| n.is_empty());
+    let words = lay_out_controls(full, sizes, &words, width_of);
+    let above = Rect::from_min_max(full.min, pos2(full.max.x, words.pill.min.y + BAR_GAP));
+    let tools = lay_out_controls(above, sizes, &tools, width_of);
+    let (mut w, mut d) = (words.buttons.iter(), tools.buttons.iter());
+    let buttons =
+        names.iter().filter_map(|n| if n.is_empty() { d.next().map(|r| (*r, tools.text)) } else { w.next().map(|r| (*r, words.text)) }).collect();
+    Bars { buttons, pills: vec![words.pill, tools.pill] }
+}
+
+/// How far the tools' own row reaches into the space a bar keeps under it.
+const BAR_GAP: f32 = 8.0;
 
 /// One line, in parts of the slide's width and height.
 struct Mark {

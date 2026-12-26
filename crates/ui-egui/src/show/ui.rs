@@ -5,9 +5,7 @@ use super::media::{
 use super::nexus_ink::{self, Tip};
 use super::presenter::{PresenterTimer, format_elapsed, presenter_window};
 use super::render::{below_playing_video, fit, part_textures, quad_mesh, render_frame, render_overlay, render_threads, start_prefetch};
-use super::zoom::{
-    Zoom, grid_indices, lay_out_controls, norm_on_slide, paint_grid, see_all_hit, slide_aspect, slide_box, toggle_blank, unit_uv, wheel_zoom_lines,
-};
+use super::zoom::{Zoom, grid_indices, norm_on_slide, paint_grid, see_all_hit, slide_aspect, slide_box, toggle_blank, unit_uv, wheel_zoom_lines};
 use super::{
     Align2, BackKey, Click, Color32, CornerRadius, Key, Layer, LinkJump, Pos2, Rect, RenderOpts, ShapeId, ShapeState, Show, ShowAction, ShowState,
     SlideApp, Source, Stroke, TextureHandle, Ui, json, pos2, show_fills_screen, state_for, theme, vec2, viewport_visible,
@@ -818,12 +816,13 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
         let width_of = |name: &str, size: f32| {
             if name.is_empty() { nexus_ink::TOOL_ICON } else { painter.layout_no_wrap(name.to_owned(), theme::font(size), t.text).size().x }
         };
-        let bar = lay_out_controls(full, (roomy, label), &names, &width_of);
-        let pill = bar.pill;
-        painter.add(egui::epaint::RectShape::new(pill, CornerRadius::same(18), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside));
+        let bars = nexus_ink::lay_out(full, (roomy, label), &names, &width_of);
+        for pill in &bars.pills {
+            painter.add(egui::epaint::RectShape::new(*pill, CornerRadius::same(18), t.card, Stroke::new(1.0, t.border), egui::StrokeKind::Inside));
+        }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(full));
         let mut clicked = None;
-        for (((control, _), name), rect) in controls.iter().zip(&names).zip(&bar.buttons) {
+        for (((control, _), name), (rect, size)) in controls.iter().zip(&names).zip(&bars.buttons) {
             let tool = match control {
                 Control::Pen => Some(nexus_ink::Tool::Mark(Tip::Pen)),
                 Control::Highlighter => Some(nexus_ink::Tool::Mark(Tip::Highlighter)),
@@ -837,7 +836,7 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
                 }
                 continue;
             }
-            let text = egui::RichText::new(name.as_str()).color(t.text).size(bar.text);
+            let text = egui::RichText::new(name.as_str()).color(t.text).size(*size);
             if child.put(*rect, egui::Button::new(text).frame(false)).clicked() {
                 clicked = Some(*control);
             }
@@ -864,7 +863,7 @@ fn draw_bars(ui: &mut Ui, show: &mut Show, f: &Fr, painter: &egui::Painter, out:
             Some(Control::End) => out.keep = false,
             None => {}
         }
-        show.bar = Some(pill);
+        show.bar = bars.pills.iter().copied().reduce(Rect::union);
         ctx.request_repaint_after(std::time::Duration::from_millis(300));
     }
 }
