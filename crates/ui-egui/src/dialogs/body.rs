@@ -315,8 +315,8 @@ fn dlg_quit(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
         [one] => lang.fill("Do you want to save the changes you made to “{name}”?", &[("name", one)]),
         _ => lang.fill("Do you want to save the changes you made to {n} presentations?", &[("n", &names.len().to_string())]),
     };
-    ui.label(egui::RichText::new(question).strong());
-    ui.label(lang.tr("Your changes will be lost if you don't save them."));
+    ui.label(crate::nexus_dialog::roomy(egui::RichText::new(question).strong(), 13.0));
+    crate::nexus_dialog::sentence(ui, lang.tr("Your changes will be lost if you don't save them."));
     // The shared footer: Save (Enter), Don't Save, Cancel.
     let f = crate::nexus_dialog::footer_with(ui, &["Cancel", "Don't Save"], "Save", true);
     if f.primary {
@@ -336,8 +336,11 @@ fn dlg_close(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
     // File › Close and Ctrl+W on a presentation with unsaved changes.
     let Some(name) = app.session.active().map(|d| d.title()) else { return true };
     let lang = app.ui.language;
-    ui.label(egui::RichText::new(lang.fill("Do you want to save the changes you made to “{name}”?", &[("name", &name)])).strong());
-    ui.label(lang.tr("Your changes will be lost if you don't save them."));
+    ui.label(crate::nexus_dialog::roomy(
+        egui::RichText::new(lang.fill("Do you want to save the changes you made to “{name}”?", &[("name", &name)])).strong(),
+        13.0,
+    ));
+    crate::nexus_dialog::sentence(ui, lang.tr("Your changes will be lost if you don't save them."));
     // The shared footer: Save (Enter), Don't Save, Cancel.
     let f = crate::nexus_dialog::footer_with(ui, &["Cancel", "Don't Save"], "Save", true);
     if f.primary {
@@ -562,7 +565,8 @@ fn dlg_action(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         }
         "customShow" => {
             if shows.is_empty() {
-                ui.label(tl(ui, "This presentation has no custom shows (Slide Show ▸ Custom Slide Show)."));
+                let said = tl(ui, "This presentation has no custom shows (Slide Show ▸ Custom Slide Show).");
+                crate::nexus_dialog::sentence(ui, said);
             }
             let sel = d.get("arg", if cur_kind == "customShow" { &cur_arg } else { shows.first().map_or("", String::as_str) });
             if !shows.is_empty()
@@ -608,7 +612,8 @@ fn dlg_alt_text(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             (cur, deco)
         })
         .unwrap_or_default();
-    ui.label(tl(ui, "How would you describe this object and its context to someone who is blind or has low vision?"));
+    let said = tl(ui, "How would you describe this object and its context to someone who is blind or has low vision?");
+    crate::nexus_dialog::sentence(ui, said);
     let mut v = d.get("text", &cur);
     ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Alt text")).desired_rows(4).desired_width(f32::INFINITY));
     d.fields.insert("text".into(), v.clone());
@@ -621,7 +626,8 @@ fn dlg_alt_text(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
 }
 
 fn dlg_outline(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
-    ui.label(tl(ui, "Paste or type an outline. Unindented lines become slide titles; tab-indented lines become bullets."));
+    let said = tl(ui, "Paste or type an outline. Unindented lines become slide titles; tab-indented lines become bullets.");
+    crate::nexus_dialog::sentence(ui, said);
     let mut v = d.get("text", "");
     ui.add(egui::TextEdit::multiline(&mut v).hint_text(tl(ui, "Outline")).desired_rows(10).desired_width(f32::INFINITY).code_editor());
     d.fields.insert("text".into(), v.clone());
@@ -725,7 +731,7 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     }
     let gif_params = if fmt == "gif" { gif_options(app, ui, d) } else { Ok(Value::Null) };
     if let Err(e) = &gif_params {
-        ui.label(egui::RichText::new(e).color(Tokens::get(ui.ctx()).text_dim));
+        ui.label(crate::nexus_dialog::roomy(egui::RichText::new(e).color(Tokens::get(ui.ctx()).text_dim), 13.0));
     }
     let pdf_params = {
         let (layout, per) = match pdf_layout.as_str() {
@@ -783,7 +789,7 @@ fn dlg_replace_fonts(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         to = f.clone();
     }
     if let Some(msg) = d.fields.get("result") {
-        ui.label(egui::RichText::new(msg.clone()).color(Tokens::get(ui.ctx()).text_dim));
+        ui.label(crate::nexus_dialog::roomy(egui::RichText::new(msg.clone()).color(Tokens::get(ui.ctx()).text_dim), 13.0));
     }
     d.fields.insert("from".into(), from.clone());
     d.fields.insert("to".into(), to.clone());
@@ -805,7 +811,8 @@ fn dlg_replace_fonts(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
 }
 
 fn dlg_symbol(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
-    ui.label(tl(ui, "Click a symbol to insert it at the insertion point."));
+    let said = tl(ui, "Click a symbol to insert it at the insertion point.");
+    crate::nexus_dialog::sentence(ui, said);
     let groups: [(&str, &str); 6] = [
         ("Punctuation", "–—‘’“”…•·§¶†‡‰′″‹›«»¡¿"),
         ("Currency", "$€£¥¢₹₩₽₺₿"),
@@ -939,10 +946,12 @@ fn dlg_spelling(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     };
     let unchecked = info.get("vietnameseUnchecked").and_then(Value::as_bool).unwrap_or(false);
     if list.is_empty() && !unchecked {
-        ui.label(tl(ui, "The spelling check is complete. No issues found."));
+        let said = tl(ui, "The spelling check is complete. No issues found.");
+        crate::nexus_dialog::sentence(ui, said);
     } else if unchecked {
         // NexusOffice: never "no issues" for text that was not checked.
-        ui.label(tl(ui, "The Vietnamese text was not checked: there is no Vietnamese dictionary yet."));
+        let said = tl(ui, "The Vietnamese text was not checked: there is no Vietnamese dictionary yet.");
+        crate::nexus_dialog::sentence(ui, said);
         if list.is_empty() {
             ui.label(tl(ui, "No issues in the other text."));
         }
@@ -1064,7 +1073,8 @@ fn dlg_accessibility(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
     let v = app.session.execute("review.accessibility", &json!({})).unwrap_or_default();
     let list = v.as_array().cloned().unwrap_or_default();
     if list.is_empty() {
-        ui.label(tl(ui, "No accessibility issues found. People with disabilities should not have difficulty reading this document."));
+        let said = tl(ui, "No accessibility issues found. People with disabilities should not have difficulty reading this document.");
+        crate::nexus_dialog::sentence(ui, said);
     }
     egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
         for item in &list {
@@ -1188,7 +1198,8 @@ fn dlg_chart_data(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         let (ok, cancel) = buttons(ui, "Close");
         return ok || cancel;
     };
-    ui.label(tl(ui, "Edit the data: first row = series names, first column = categories."));
+    let said = tl(ui, "Edit the data: first row = series names, first column = categories.");
+    crate::nexus_dialog::sentence(ui, said);
     let lang = lang_of(d);
     let mut grid: Vec<Vec<String>> = d.params.get("grid").and_then(|g| serde_json::from_value(g.clone()).ok()).unwrap_or_else(|| {
         let mut g = vec![std::iter::once(String::new()).chain(c.series.iter().map(|s| s.name.clone())).collect::<Vec<_>>()];
@@ -1223,7 +1234,7 @@ fn dlg_chart_data(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     d.params = json!({"grid": grid});
     // NexusOffice: a cell that isn't a number is said, not dropped (the chart keeps its data).
     if let Some(err) = d.fields.get("chartError").filter(|e| !e.is_empty()) {
-        ui.label(egui::RichText::new(err.as_str()).color(ui.visuals().error_fg_color));
+        ui.label(crate::nexus_dialog::roomy(egui::RichText::new(err.as_str()).color(ui.visuals().error_fg_color), 13.0));
     }
     let (ok, cancel) = buttons(ui, "OK");
     if ok {
@@ -1283,7 +1294,8 @@ fn dlg_trim(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
 }
 
 fn dlg_smartart(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
-    ui.label(tl(ui, "Pick a graphic; type one item per line."));
+    let said = tl(ui, "Pick a graphic; type one item per line.");
+    crate::nexus_dialog::sentence(ui, said);
     let kind = d.get("kind", "process");
     ui.horizontal_wrapped(|ui| {
         for (k, l) in [

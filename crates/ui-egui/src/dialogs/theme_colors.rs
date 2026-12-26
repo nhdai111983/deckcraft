@@ -91,7 +91,10 @@ pub(super) fn theme_colors_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialo
         });
     });
     d.fields.insert("schemeName".into(), name);
-    ui.label(egui::RichText::new(tl(ui, "Applies to this presentation's theme colours.")).size(11.0).color(Tokens::get(ui.ctx()).text_dim));
+    ui.label(crate::nexus_dialog::roomy(
+        egui::RichText::new(tl(ui, "Applies to this presentation's theme colours.")).size(11.0).color(Tokens::get(ui.ctx()).text_dim),
+        11.0,
+    ));
     let (ok, cancel) = buttons(ui, "Save");
     if ok {
         match theme_color_payload(d) {

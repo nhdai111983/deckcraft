@@ -346,8 +346,10 @@ pub(crate) fn ask(app: &mut SlideApp, show: &mut Show) {
 
 /// The question. Returns true when it was answered.
 pub(crate) fn question(app: &mut SlideApp, ui: &mut Ui, d: &Dialog) -> bool {
-    ui.label(crate::i18n::tl(ui, "You drew on the slides while presenting. Keep the ink?"));
-    ui.label(crate::i18n::tl(ui, "Kept ink becomes a drawing on the slide. One Undo removes it."));
+    let said = crate::i18n::tl(ui, "You drew on the slides while presenting. Keep the ink?");
+    crate::nexus_dialog::sentence(ui, said);
+    let said = crate::i18n::tl(ui, "Kept ink becomes a drawing on the slide. One Undo removes it.");
+    crate::nexus_dialog::sentence(ui, said);
     let answer = crate::nexus_dialog::footer_with(ui, &["Discard"], "Keep", true);
     // Ink that could not be kept (the status bar says why) leaves the question open.
     if answer.primary { keep(app, d) } else { answer.secondary.is_some() }
