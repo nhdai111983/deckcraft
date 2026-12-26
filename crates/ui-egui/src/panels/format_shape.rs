@@ -175,6 +175,7 @@ fn chart_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
     if ui.button(tl(ui, "Axis Options…")).clicked() {
         app.dialog = Some(crate::dialogs::Dialog::new("chartAxis"));
     }
+    super::nexus_chart_series::show(app, ui, id, c);
 }
 
 fn effects_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {

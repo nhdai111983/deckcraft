@@ -1,6 +1,6 @@
 use super::{
     Chart, ChartType, Result, RunKind, Session, Shape, ShapeKind, Value, Xfrm, add_shape, bad, bool_param, color_value, edit_shapes, json,
-    rect_param, str_param,
+    nexus_chart, rect_param, str_param,
 };
 
 pub fn chart_type(name: &str) -> ChartType {
@@ -63,6 +63,12 @@ pub(super) fn chart(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(t) = p.get("title") {
         c.title = t.as_str().map(String::from);
     }
+    // NexusOffice: a combo chart's line has an axis of its own; numbers in the chart's language.
+    if kind == ChartType::Combo {
+        nexus_chart::start_combo(&mut c);
+    }
+    c.lang = str_param(p, "language").map(String::from);
+    nexus_chart::dress(&mut c);
     let size = s.doc()?.doc.slide_size;
     let rect = rect_param(p, "rect").unwrap_or(Xfrm::new(size.width * 0.15, size.height * 0.15, size.width * 0.7, size.height * 0.7));
     let id = add_shape(s, "insert.chart", Shape { xfrm: Some(rect), kind: ShapeKind::Chart(Box::new(c)), ..Default::default() }, true)?;
@@ -74,7 +80,7 @@ fn _kinds() -> RunKind {
     RunKind::Text
 }
 
-fn with_chart(s: &mut Session, p: &Value, cmd: &str, f: impl Fn(&mut Chart) -> Result<()>) -> Result<Value> {
+pub(super) fn with_chart(s: &mut Session, p: &Value, cmd: &str, f: impl Fn(&mut Chart) -> Result<()>) -> Result<Value> {
     edit_shapes(s, p, cmd, |sh| match &mut sh.kind {
         ShapeKind::Chart(c) => f(c),
         _ => Err(bad(cmd, "not a chart")),
@@ -84,7 +90,11 @@ fn with_chart(s: &mut Session, p: &Value, cmd: &str, f: impl Fn(&mut Chart) -> R
 pub(super) fn chart_type_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let k = chart_type(str_param(p, "type").unwrap_or("column"));
     with_chart(s, p, "chart.type", |c| {
+        if k == ChartType::Combo && c.kind != k && c.series.iter().all(|s| s.kind.is_none()) {
+            nexus_chart::start_combo(c);
+        }
         c.kind = k;
+        nexus_chart::dress(c);
         c.vary_colors =
             matches!(k, ChartType::Pie | ChartType::Doughnut | ChartType::Funnel | ChartType::Treemap | ChartType::Sunburst | ChartType::Waterfall)
                 || c.series.len() == 1 && c.vary_colors;
@@ -139,6 +149,10 @@ pub(super) fn chart_data(s: &mut Session, p: &Value) -> Result<Value> {
                 })
                 .collect();
         }
+        if c.lang.is_none() {
+            c.lang = str_param(p, "language").map(String::from);
+        }
+        nexus_chart::dress(c);
         c.raw = None;
         Ok(())
     })
@@ -190,6 +204,26 @@ struct AxisOptions {
 }
 
 impl AxisOptions {
+    /// NexusOffice: [`apply`](Self::apply) for a combo chart's secondary axis.
+    fn apply_second(&self, c: &mut Chart) -> Result<()> {
+        if self.log_base.is_some() || self.reverse_categories.is_some() {
+            return Err(bad("chart.options", "`axis2` takes min, max, major and format"));
+        }
+        if let (Some(lo), Some(hi)) = (self.min.unwrap_or(c.y2_min), self.max.unwrap_or(c.y2_max))
+            && lo >= hi
+        {
+            return Err(bad("chart.options", "the axis minimum must be below its maximum"));
+        }
+        c.y2_min = self.min.unwrap_or(c.y2_min);
+        c.y2_max = self.max.unwrap_or(c.y2_max);
+        c.y2_major = self.major.unwrap_or(c.y2_major);
+        if let Some(v) = &self.format {
+            c.y2_format = v.clone();
+            labels_follow(c, true);
+        }
+        Ok(())
+    }
+
     /// Sets what was named; refused (the chart unchanged) when the bounds it ends with cross.
     fn apply(&self, c: &mut Chart) -> Result<()> {
         if let (Some(lo), Some(hi)) = (self.min.unwrap_or(c.y_min), self.max.unwrap_or(c.y_max))
@@ -211,11 +245,23 @@ impl AxisOptions {
         }
         if let Some(v) = &self.format {
             c.y_format = v.clone();
+            labels_follow(c, false);
         }
         if let Some(v) = self.reverse_categories {
             c.cat_reversed = v;
         }
         Ok(())
+    }
+}
+
+/// Labels that say "General", as a file writes for data without a format, take the format the axis
+/// has just been given.
+fn labels_follow(c: &mut Chart, secondary: bool) {
+    let combo = c.kind == ChartType::Combo;
+    for s in &mut c.series {
+        if (combo && s.secondary_axis) == secondary && s.number_format.as_deref().is_some_and(|f| f.eq_ignore_ascii_case("general")) {
+            s.number_format = None;
+        }
     }
 }
 
@@ -280,9 +326,13 @@ pub(super) fn chart_options(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     let axis = p.get("axis").map(axis_options).transpose()?;
+    let axis2 = p.get("axis2").map(axis_options).transpose()?;
     with_chart(s, p, "chart.options", |c| {
         if let Some(a) = &axis {
             a.apply(c)?;
+        }
+        if let Some(a) = &axis2 {
+            a.apply_second(c)?;
         }
         if let Some(t) = &text_color {
             c.text_color = t.clone();
@@ -330,4 +380,25 @@ pub(super) fn chart_options(s: &mut Session, p: &Value) -> Result<Value> {
         c.raw = None;
         Ok(())
     })
+}
+
+#[cfg(test)]
+pub(super) mod tests_support {
+    use super::*;
+
+    pub fn deck() -> Session {
+        let mut s = Session::with_new();
+        s.execute("slide.new", &json!({"layout": "blank"})).unwrap();
+        s
+    }
+
+    /// The selected chart.
+    pub fn chart_of(s: &Session) -> Chart {
+        s.active()
+            .unwrap()
+            .selected_shapes()
+            .into_iter()
+            .find_map(|x| if let ShapeKind::Chart(c) = &x.kind { Some((**c).clone()) } else { None })
+            .unwrap()
+    }
 }

@@ -17,6 +17,7 @@ use crate::{EngineError, Result, Session};
 mod album;
 mod chart;
 mod links;
+pub mod nexus_chart;
 mod picture;
 mod text_fields;
 
@@ -85,7 +86,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Chart…",
             ["Insert", "Illustrations"],
             None,
-            "{type?: column|bar|line|pie|doughnut|area|scatter|stackedColumn|…, rect?, categories?: [..], series?: [{name, values}], title?, seriesName?: word the sample series are named with}",
+            "{type?: column|bar|line|pie|doughnut|area|scatter|stackedColumn|…, rect?, categories?: [..], series?: [{name, values}], title?, seriesName?: word the sample series are named with, language?: tag its numbers are shown in, as vi-VN}",
             has_slide,
             chart
         ),
@@ -133,11 +134,20 @@ pub fn specs() -> Vec<CommandSpec> {
             chart_data
         ),
         cmd!(
+            "chart.series",
+            "Format Chart Series",
+            ["Chart Design", "Type"],
+            None,
+            "{index: series, type?: column|stackedColumn|line|lineMarkers|area, secondaryAxis?: bool (both only in a combo chart), color?: #RRGGBB|accent1…6|null for the palette's, dataLabels?: bool|null for the chart's, numberFormat?: string|null, id?}",
+            has_selection,
+            nexus_chart::series
+        ),
+        cmd!(
             "chart.options",
             "Chart Elements",
             ["Chart Design", "Chart Layouts"],
             None,
-            "{title?: string|null, legend?: b|t|l|r|null, dataLabels?: bool, gridlines?: bool, minorGridlines?: bool, valueAxis?: bool (false hides the value axis' labels), axisTitles?: {category?: string|null, value?: string|null}, axis?: {min?, max?, major?, logBase?: 2..1000 (each a number or null for automatic), format?: number format|null, reverseCategories?: bool} (the value axis' bounds and units; .pptx doesn't keep `major` yet), palette?, binCount?: n|null, binSize?: n|null, subtotals?: [point index], quartiles?: exclusive|inclusive, upDownBars?: bool, textColor?: #RRGGBB|accent1..6|tx1…|null (title, axes, legend and labels; null for PowerPoint's default: the theme's text colour at 65 % plus 35 %, 595959 on a light theme), id?}",
+            "{title?: string|null, legend?: b|t|l|r|null, dataLabels?: bool, gridlines?: bool, minorGridlines?: bool, valueAxis?: bool (false hides the value axis' labels), axisTitles?: {category?: string|null, value?: string|null}, axis?: {min?, max?, major?, logBase?: 2..1000 (each a number or null for automatic), format?: number format|null, reverseCategories?: bool} (the value axis' bounds and units; major: the unit), axis2?: {min?, max?, major?, format?} (a combo chart's secondary axis), palette?, binCount?: n|null, binSize?: n|null, subtotals?: [point index], quartiles?: exclusive|inclusive, upDownBars?: bool, textColor?: #RRGGBB|accent1..6|tx1…|null (title, axes, legend and labels; null for PowerPoint's default: the theme's text colour at 65 % plus 35 %, 595959 on a light theme), id?}",
             has_selection,
             chart_options
         ),
