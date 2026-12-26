@@ -159,23 +159,27 @@ fn picture_background_options(app: &mut SlideApp, ui: &mut Ui, pf: &deckcraft_mo
     };
     ui.horizontal(|ui| {
         let field = ui.label_cell(72.0, tl(ui, "Alignment"));
-        let combo = craft_ui::ComboBox::from_id_salt("bg-align").selected_text(tl(ui, align_name)).width(140.0).show_ui(ui, |ui| {
-            for (k, l) in [
-                ("tl", "Top Left"),
-                ("t", "Top"),
-                ("tr", "Top Right"),
-                ("l", "Left"),
-                ("ctr", "Center"),
-                ("r", "Right"),
-                ("bl", "Bottom Left"),
-                ("b", "Bottom"),
-                ("br", "Bottom Right"),
-            ] {
-                if ui.selectable_label(align == k, tl(ui, l)).clicked() {
-                    run(app, "design.background", json!({"pictureProps": {"align": k}}));
+        let combo = craft_ui::ComboBox::from_id_salt("bg-align")
+            .icon(crate::nexus_combo::chevron)
+            .selected_text(tl(ui, align_name))
+            .width(140.0)
+            .show_ui(ui, |ui| {
+                for (k, l) in [
+                    ("tl", "Top Left"),
+                    ("t", "Top"),
+                    ("tr", "Top Right"),
+                    ("l", "Left"),
+                    ("ctr", "Center"),
+                    ("r", "Right"),
+                    ("bl", "Bottom Left"),
+                    ("b", "Bottom"),
+                    ("br", "Bottom Right"),
+                ] {
+                    if ui.selectable_label(align == k, tl(ui, l)).clicked() {
+                        run(app, "design.background", json!({"pictureProps": {"align": k}}));
+                    }
                 }
-            }
-        });
+            });
         let _ = combo.response.labelled_by(field.id);
     });
     let mirror_name = match flip.as_str() {
@@ -186,13 +190,17 @@ fn picture_background_options(app: &mut SlideApp, ui: &mut Ui, pf: &deckcraft_mo
     };
     ui.horizontal(|ui| {
         let field = ui.label_cell(72.0, tl(ui, "Mirror"));
-        let combo = craft_ui::ComboBox::from_id_salt("bg-mirror").selected_text(tl(ui, mirror_name)).width(140.0).show_ui(ui, |ui| {
-            for (k, l) in [("none", "None"), ("x", "Horizontal"), ("y", "Vertical"), ("xy", "Both")] {
-                if ui.selectable_label(flip == k, tl(ui, l)).clicked() {
-                    run(app, "design.background", json!({"pictureProps": {"mirror": k}}));
+        let combo = craft_ui::ComboBox::from_id_salt("bg-mirror")
+            .icon(crate::nexus_combo::chevron)
+            .selected_text(tl(ui, mirror_name))
+            .width(140.0)
+            .show_ui(ui, |ui| {
+                for (k, l) in [("none", "None"), ("x", "Horizontal"), ("y", "Vertical"), ("xy", "Both")] {
+                    if ui.selectable_label(flip == k, tl(ui, l)).clicked() {
+                        run(app, "design.background", json!({"pictureProps": {"mirror": k}}));
+                    }
                 }
-            }
-        });
+            });
         let _ = combo.response.labelled_by(field.id);
     });
 }

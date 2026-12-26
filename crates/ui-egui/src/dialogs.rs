@@ -376,7 +376,7 @@ fn choice(ui: &mut Ui, d: &mut Dialog, salt: &str, name: &str, key: &str, choice
     // differs by place: `align.left` "Căn trái"), worked out before the list opens.
     let shown: Vec<String> = choices.iter().map(|(v, l)| tl_in(ui, key, v, l)).collect();
     let selected = choices.iter().position(|(v, _)| *v == cur).and_then(|i| shown.get(i).cloned()).unwrap_or_else(|| tl(ui, label).into_owned());
-    let combo = craft_ui::ComboBox::from_id_salt(salt).selected_text(selected).width(140.0).show_ui(ui, |ui| {
+    let combo = craft_ui::ComboBox::from_id_salt(salt).icon(crate::nexus_combo::chevron).selected_text(selected).width(140.0).show_ui(ui, |ui| {
         for ((v, _), l) in choices.iter().zip(&shown) {
             if ui.selectable_label(cur == *v, l.as_str()).clicked() {
                 d.fields.insert((*key).into(), (*v).into());

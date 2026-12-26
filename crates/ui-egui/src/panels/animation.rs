@@ -283,13 +283,17 @@ fn timing_rows(app: &mut SlideApp, ui: &mut Ui, index: usize, a: &deckcraft_mode
         let label = ui.label_cell(LABEL_W, crate::i18n::tl(ui, "Start"));
         let now = starts.iter().find(|s| s.0 == a.start).map_or("", |s| s.1);
         let names = starts.map(|s| crate::i18n::tl(ui, s.1).into_owned());
-        let combo = craft_ui::ComboBox::from_id_salt("anim-pane-start").selected_text(crate::i18n::tl(ui, now)).width(150.0).show_ui(ui, |ui| {
-            for ((start, _, value), name) in starts.iter().zip(&names) {
-                if ui.selectable_label(*start == a.start, name.as_str()).clicked() {
-                    run(app, "animation.timing", json!({"index": index, "start": value}));
+        let combo = craft_ui::ComboBox::from_id_salt("anim-pane-start")
+            .icon(crate::nexus_combo::chevron)
+            .selected_text(crate::i18n::tl(ui, now))
+            .width(150.0)
+            .show_ui(ui, |ui| {
+                for ((start, _, value), name) in starts.iter().zip(&names) {
+                    if ui.selectable_label(*start == a.start, name.as_str()).clicked() {
+                        run(app, "animation.timing", json!({"index": index, "start": value}));
+                    }
                 }
-            }
-        });
+            });
         let _ = combo.response.labelled_by(label.id);
     });
     for (label, id, key, ms) in [("Duration", "anim-pane-duration", "duration", a.duration_ms), ("Delay", "anim-pane-delay", "delay", a.delay_ms)] {

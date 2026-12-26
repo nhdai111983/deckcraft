@@ -128,6 +128,7 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
     ui.horizontal(|ui| {
         let field = ui.label_cell(COL, tl(ui, "Font"));
         let combo = craft_ui::ComboBox::from_id_salt("font_dialog_family")
+            .icon(crate::nexus_combo::chevron)
             .selected_text(if family.is_empty() { " " } else { family.as_str() })
             .width(ui.available_width())
             .show_ui(ui, |ui| {
@@ -180,6 +181,7 @@ pub(super) fn font_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
         let presets = [("-3", "Very tight"), ("-1.5", "Tight"), ("0", "Normal"), ("3", "Loose"), ("6", "Very loose")]
             .map(|(v, l)| (units::localize(lang, v).into_owned(), tl(ui, l)));
         let combo = craft_ui::ComboBox::from_id_salt("font_dialog_spacing")
+            .icon(crate::nexus_combo::chevron)
             .selected_text(presets.iter().find(|(v, _)| *v == spacing).map_or(spacing.as_str(), |(_, l)| l.as_ref()))
             .width(120.0)
             .show_ui(ui, |ui| {

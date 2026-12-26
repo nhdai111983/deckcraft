@@ -70,13 +70,16 @@ pub(super) fn date_time_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
     let lang_label = lang_label.as_str();
     let label = tl(ui, "Language:");
     nd::field_row(ui, &label, false, |ui, width, _| {
-        let opened = craft_ui::ComboBox::from_id_salt("date-lang").selected_text(lang_label).width(width).show_ui(ui, |ui| {
-            for (k, l) in &langs {
-                if ui.selectable_label(lang == *k, tl(ui, l)).clicked() {
-                    d.fields.insert("language".into(), (*k).to_string());
+        let opened = craft_ui::ComboBox::from_id_salt("date-lang").icon(crate::nexus_combo::chevron).selected_text(lang_label).width(width).show_ui(
+            ui,
+            |ui| {
+                for (k, l) in &langs {
+                    if ui.selectable_label(lang == *k, tl(ui, l)).clicked() {
+                        d.fields.insert("language".into(), (*k).to_string());
+                    }
                 }
-            }
-        });
+            },
+        );
         let shown = lang_label.to_string();
         opened.response.widget_info({
             let said = crate::i18n::tl(ui, "Language").to_string();
