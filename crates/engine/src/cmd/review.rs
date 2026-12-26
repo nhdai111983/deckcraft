@@ -171,6 +171,12 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
                 .ok_or_else(|| bad("comment.delete", format!("`index` is not a valid comment index: {v}")))?,
         ),
     };
+    // NexusOffice: with nothing to delete, say so instead of "deleted" and an unsaved change.
+    let st = s.doc()?;
+    let none_here = st.doc.slides.get(st.selection.slide).is_some_and(|sl| sl.comments.is_empty());
+    if i.is_none() && if all { st.doc.slides.iter().all(|sl| sl.comments.is_empty()) } else { none_here } {
+        return Err(bad("comment.delete", if all { "no comments" } else { "no comments on this slide" }));
+    }
     s.edit(|doc, sel| {
         if all {
             for sl in &mut doc.slides {
@@ -612,9 +618,29 @@ fn dictionary_info(s: &mut Session, p: &Value) -> Result<Value> {
     // are found then.
     let built_in = craft_proof::has_dictionary(Some(&lang));
     let available = crate::spell::dictionary(&lang).is_some() || built_in;
+    // NexusOffice: Vietnamese text is left out of the check while there is no dictionary for it.
+    let vietnamese_unchecked = crate::spell::dictionary("vi-VN").is_none() && s.doc().is_ok_and(|st| has_vietnamese(&st.doc, &lang));
     Ok(
-        json!({"lang": lang, "available": available, "builtIn": built_in, "found": found, "folders": dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>()}),
+        json!({"lang": lang, "available": available, "builtIn": built_in, "found": found, "vietnameseUnchecked": vietnamese_unchecked, "folders": dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>()}),
     )
+}
+
+/// NexusOffice: whether a slide of `doc` has text in Vietnamese (marked so, or reading so).
+fn has_vietnamese(doc: &deckcraft_model::Presentation, default: &str) -> bool {
+    let vi = |l: &str| l.get(..2).is_some_and(|l| l.eq_ignore_ascii_case("vi"));
+    let mut found = false;
+    for sl in &doc.slides {
+        deckcraft_model::walk(&sl.shapes, &mut |sh, _| {
+            found = found
+                || sh.text.as_ref().is_some_and(|t| {
+                    t.paragraphs.iter().filter(|p| !p.text().trim().is_empty()).any(|p| {
+                        crate::spell::reads_vietnamese_though_marked(p, default)
+                            || p.runs.iter().any(|r| vi(r.props.lang.as_deref().unwrap_or(default)))
+                    })
+                });
+        });
+    }
+    found
 }
 
 fn start(s: &mut Session, from: usize) -> Result<Value> {
@@ -989,6 +1015,18 @@ mod tests {
         }
         s.execute("comment.delete", &json!({})).unwrap();
         assert!(s.active().unwrap().doc.slides[0].comments.is_empty());
+    }
+
+    /// Deleting where there is no comment says so and leaves the presentation as it was.
+    #[test]
+    fn delete_without_a_comment_changes_nothing() {
+        let mut s = Session::with_new();
+        for p in [json!({}), json!({"all": true})] {
+            let err = s.execute("comment.delete", &p).unwrap_err();
+            assert!(err.to_string().contains("no comments"), "{err}");
+        }
+        let st = s.active().unwrap();
+        assert!(!st.is_dirty() && st.history.undo.is_empty());
     }
 }
 

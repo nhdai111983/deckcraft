@@ -8,7 +8,7 @@
 /// The product name: window title, menus, About, messages and what is written into files.
 pub const APP_NAME: &str = "Nexus Slide";
 /// The suite the app belongs to.
-pub const SUITE_NAME: &str = "NexusOffice";
+pub const SUITE_NAME: &str = "Nexus Offices";
 /// The publisher.
 pub const PUBLISHER: &str = "SonnyTech";
 /// Desktop app id (Wayland app id, X11 WM_CLASS, macOS bundle id, Linux desktop file).
@@ -40,11 +40,11 @@ pub fn theme_alias(name: &str) -> &str {
 /// The About page's attribution to upstream, which the MIT/Apache licences and ArtCraft's brand
 /// licence ask for: text only, no logo, no endorsement implied. (English, Vietnamese.)
 pub const ATTRIBUTION: (&str, &str) = (
-    "NexusOffice is developed from the open-source apps of ArtCraft (MIT/Apache-2.0 licences). Nexus Slide is based on DeckCraft.",
-    "NexusOffice được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft (giấy phép MIT/Apache-2.0). Nexus Slide dựa trên DeckCraft.",
+    "Nexus Offices is developed from the open-source apps of ArtCraft (MIT/Apache-2.0 licences). Nexus Slide is based on DeckCraft.",
+    "Nexus Offices được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft (giấy phép MIT/Apache-2.0). Nexus Slide dựa trên DeckCraft.",
 );
 /// The About page's one-line suite sentence (English, Vietnamese).
-pub const ABOUT_SUITE: (&str, &str) = ("Part of the NexusOffice suite by SonnyTech.", "Thuộc bộ ứng dụng văn phòng NexusOffice của SonnyTech.");
+pub const ABOUT_SUITE: (&str, &str) = ("Part of the Nexus Offices suite by SonnyTech.", "Thuộc bộ ứng dụng văn phòng Nexus Offices của SonnyTech.");
 /// Upstream's copyright notice (`NOTICE`), kept as upstream wrote it.
 pub const UPSTREAM_COPYRIGHT: &str = "MIT OR Apache-2.0 · © 2026 ArtCraft Team and the DeckCraft contributors";
 /// This fork's own notice.
@@ -57,11 +57,11 @@ mod tests {
     #[test]
     fn names_follow_the_branding_table() {
         assert_eq!(APP_NAME, "Nexus Slide");
-        assert_eq!(SUITE_NAME, "NexusOffice");
+        assert_eq!(SUITE_NAME, "Nexus Offices");
         assert_eq!(PUBLISHER, "SonnyTech");
         assert_eq!(APP_ID, "vn.sonnytech.nexus.slides");
-        assert_eq!(ABOUT_SUITE.0, "Part of the NexusOffice suite by SonnyTech.");
-        assert_eq!(ABOUT_SUITE.1, "Thuộc bộ ứng dụng văn phòng NexusOffice của SonnyTech.");
+        assert_eq!(ABOUT_SUITE.0, "Part of the Nexus Offices suite by SonnyTech.");
+        assert_eq!(ABOUT_SUITE.1, "Thuộc bộ ứng dụng văn phòng Nexus Offices của SonnyTech.");
         assert!(crate::links::GITHUB.starts_with("https://github.com/sonnytech-vn/deckcraft"));
         assert!(!SETTINGS_DIR.contains("Craft") && !SETTINGS_DIR_XDG.contains("craft"), "never upstream's settings folder");
         for link in [crate::links::APP_PAGE, crate::links::GITHUB, crate::links::ISSUES] {

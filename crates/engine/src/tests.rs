@@ -964,6 +964,21 @@ fn html_paste_keeps_a_blank_nbsp_paragraph_and_the_rich_path() {
     }
 }
 
+/// NexusOffice: Ungroup without a group says so; the selection and the presentation stay.
+#[test]
+fn ungroup_needs_a_group() {
+    let mut s = Session::with_new();
+    let id = s.execute("insert.textBox", &json!({"text": "a"})).unwrap()["id"].clone();
+    s.execute("edit.select", &json!({"ids": [id.clone()]})).unwrap();
+    let (undo, selected) = (s.active().unwrap().history.undo.len(), s.active().unwrap().selection.shapes.clone());
+    for p in [json!({}), json!({"ids": [id]})] {
+        let err = s.execute("arrange.ungroup", &p).unwrap_err();
+        assert!(err.to_string().contains("select a group"), "{err}");
+    }
+    let st = s.active().unwrap();
+    assert_eq!((st.history.undo.len(), &st.selection.shapes), (undo, &selected));
+}
+
 #[test]
 fn group_ungroup_roundtrip_positions() {
     let mut s = session();

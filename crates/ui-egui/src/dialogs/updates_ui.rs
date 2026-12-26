@@ -32,8 +32,8 @@ pub(crate) fn enable(_app: &mut SlideApp) {}
 /// The message Help › Check for Updates… shows instead of checking upstream's releases
 /// (English, Vietnamese), in the interface's language.
 pub(crate) const NEXUS_UPDATES: (&str, &str) = (
-    "New versions of Nexus Slide arrive through the NexusOffice installer: install the latest NexusOffice to update.",
-    "Phiên bản mới của Nexus Slide được cập nhật qua bộ cài NexusOffice: cài NexusOffice mới nhất để cập nhật.",
+    "New versions of Nexus Slide arrive through the Nexus Offices installer: install the latest Nexus Offices to update.",
+    "Phiên bản mới của Nexus Slide được cập nhật qua bộ cài Nexus Offices: cài Nexus Offices mới nhất để cập nhật.",
 );
 
 /// Help > Check for Updates…: NexusOffice: says where updates come from; checks nothing.
@@ -110,8 +110,8 @@ mod tests {
     #[test]
     fn nexus_update_message_names_the_installer_in_en_and_vi() {
         let (en, vi) = NEXUS_UPDATES;
-        assert!(en.contains("NexusOffice installer") && en.contains("Nexus Slide"), "{en}");
-        assert!(vi.contains("bộ cài NexusOffice") && vi.contains("Nexus Slide"), "{vi}");
+        assert!(en.contains("Nexus Offices installer") && en.contains("Nexus Slide"), "{en}");
+        assert!(vi.contains("bộ cài Nexus Offices") && vi.contains("Nexus Slide"), "{vi}");
         for text in [en, vi] {
             assert!(!text.contains("DeckCraft") && !text.contains("http"), "{text}");
         }

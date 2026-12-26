@@ -1005,8 +1005,15 @@ fn dlg_spelling(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             )
         }
     };
-    if list.is_empty() {
+    let unchecked = info.get("vietnameseUnchecked").and_then(Value::as_bool).unwrap_or(false);
+    if list.is_empty() && !unchecked {
         ui.label(tl(ui, "The spelling check is complete. No issues found."));
+    } else if unchecked {
+        // NexusOffice: never "no issues" for text that was not checked.
+        ui.label(tl(ui, "The Vietnamese text was not checked: there is no Vietnamese dictionary yet."));
+        if list.is_empty() {
+            ui.label(tl(ui, "No issues in the other text."));
+        }
     }
     let mut add_ignore = None;
     egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
