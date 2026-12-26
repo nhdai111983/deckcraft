@@ -2915,7 +2915,7 @@ pub(super) const MESSAGES: &[(&str, &str)] = &[
     ("the first point ends no segment", "điểm đầu không kết thúc đoạn nào"),
     ("the first point of an open outline ends no segment", "điểm đầu của đường viền hở không kết thúc đoạn nào"),
     ("that side of the point has no handle", "phía đó của điểm không có tay nắm"),
-    ("no WordArt styles", "không có kiểu chữ nghệ thuật"),
+    ("no decorative text styles", "không có kiểu chữ nghệ thuật"),
     ("no shadow preset", "không có kiểu bóng này"),
     ("a template is not a blank presentation", "đây là mẫu có sẵn, không phải bản trình chiếu trống"),
     ("select a group", "hãy chọn một nhóm đối tượng trước"),
