@@ -17,7 +17,8 @@ fn the_lock_is_the_selected_shapes_own() {
     s.execute("edit.select", &json!({"ids": [a]})).unwrap();
     let mut app = SlideApp::new(s, Services::default());
     app.ui.language = Language::Vi;
-    app.ui.pane = Some("formatShape".into());
+    app.ui.pane = Some("format".into());
+    app.ui.format_tab = "size".into();
     let mut h = Harness::builder().with_size(egui::vec2(1800.0, 1100.0)).build_ui_state(
         |ui, app: &mut SlideApp| {
             app.logic(ui.ctx());
@@ -25,8 +26,6 @@ fn the_lock_is_the_selected_shapes_own() {
         },
         app,
     );
-    h.run_steps(3);
-    h.get_by_label(&Language::Vi.tr("Size & Properties")).click();
     h.run_steps(3);
     let ticked = |h: &Harness<'_, SlideApp>| h.get_by_label("Khóa tỉ lệ").accesskit_node().toggled() == Some(Toggled::True);
     assert!(!ticked(&h));
