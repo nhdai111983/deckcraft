@@ -54,7 +54,7 @@ pub fn cref_param(c: &deckcraft_model::ColorRef) -> Value {
 /// Clicking runs `cmd` with `{"kind": …}` plus `extra`; hovering shows the layout larger, drawn
 /// with `nodes` (the selected graphic's outline) when given: a live preview without touching the
 /// document.
-pub(super) fn smartart_gallery(
+pub(crate) fn smartart_gallery(
     app: &mut SlideApp,
     ui: &mut Ui,
     cmd: &str,

@@ -18,6 +18,7 @@ mod comments;
 mod designer;
 mod effect_presets;
 mod format_shape;
+mod nexus_outline;
 mod smartart;
 mod thesaurus;
 
@@ -124,6 +125,8 @@ fn color_button(
 
 pub mod animtimeline;
 pub mod fillui;
+#[cfg(test)]
+mod nexus_outline_tests;
 pub mod notes;
 pub mod selpane;
 #[cfg(test)]
