@@ -125,7 +125,7 @@ reason = "Công cụ dev sinh nền DMG của upstream; package.sh của Nexus k
 
 [[allow]]
 path = "crates/engine/src/nexus.rs"
-pattern = '"(NexusOffice is developed from the open-source apps of ArtCraft[^"]*|NexusOffice được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft[^"]*|MIT OR Apache-2\.0 · © 2026 ArtCraft Team and the DeckCraft contributors)"'
+pattern = '"(Nexus Offices is developed from the open-source apps of ArtCraft[^"]*|Nexus Offices được phát triển dựa trên các ứng dụng mã nguồn mở của ArtCraft[^"]*|MIT OR Apache-2\.0 · © 2026 ArtCraft Team and the DeckCraft contributors)"'
 reason = "Câu ghi công + thông báo bản quyền upstream trong About (MIT/Apache, LICENSE-brand.txt cho phép ghi chữ)"
 
 [[allow]]

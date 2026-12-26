@@ -631,8 +631,8 @@ fn rename(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn section_add(s: &mut Session, p: &Value) -> Result<Value> {
     let at = opt_usize_param(p, "at", "section.add")?.unwrap_or(s.doc()?.selection.slide);
-    // NexusOffice: the names a section starts with are in the deck's language.
-    let lang = s.doc()?.doc.default_lang().map(str::to_string);
+    // NexusOffice: the names a section starts with are in the interface's language, else the deck's.
+    let lang = s.new_language.clone().or(s.doc()?.doc.default_lang().map(str::to_string));
     let word = |en| crate::nexus_vi::text(lang.as_deref(), en);
     let name = str_param(p, "name").unwrap_or(word("Untitled Section")).to_string();
     s.edit(|doc, _| {

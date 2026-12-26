@@ -74,7 +74,8 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
                             theme::to_color32(*c),
                         );
                     }
-                    p.text(rect.min + vec2(104.0, 10.0), Align2::LEFT_CENTER, &cs.name, theme::font(12.0), Tokens::get(ui.ctx()).text);
+                    let name = crate::i18n::tr(ui.ctx(), &cs.name).into_owned();
+                    p.text(rect.min + vec2(104.0, 10.0), Align2::LEFT_CENTER, &name, theme::font(12.0), Tokens::get(ui.ctx()).text);
                     if resp.clicked() {
                         run(app, "design.colors", json!({"name": cs.name}));
                         ui.close();

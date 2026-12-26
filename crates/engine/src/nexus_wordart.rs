@@ -205,7 +205,7 @@ pub fn find(id: &str) -> Option<&'static WordArtStyle> {
 /// The style a `style` param names: an id, or any whole number (upstream's `0..`, wrapping).
 /// Absent is the first style.
 pub fn style_param(p: &Value, cmd: &str) -> Result<&'static WordArtStyle> {
-    let first = STYLES.first().ok_or_else(|| bad(cmd, "no WordArt styles"))?;
+    let first = STYLES.first().ok_or_else(|| bad(cmd, "no decorative text styles"))?;
     match p.get("style") {
         None | Some(Value::Null) => Ok(first),
         Some(Value::String(id)) => find(id).ok_or_else(|| bad(cmd, format!("unknown WordArt style `{}`; one of {}", clip(id), ids()))),

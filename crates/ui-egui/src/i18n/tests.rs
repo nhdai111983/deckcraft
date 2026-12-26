@@ -115,6 +115,50 @@ fn engine_and_file_errors_show_no_english() {
     assert_vietnamese("clip.wmv was inserted, but it can't be played (WMV2 isn't supported yet)", &["clip.wmv"]);
 }
 
+/// Why the engine turned a command down is said in Vietnamese, not only that it was: every reason
+/// written in the engine's sources, but for those about a parameter only an agent can get wrong.
+#[test]
+fn every_reason_for_turning_a_command_down_is_translated() {
+    const FOR_AGENTS: [&str; 9] = [
+        "slide",
+        "media",
+        "spacing kind must be pts or pct",
+        "index is required",
+        "give title or footers",
+        "at most 8 adjust values",
+        "adjust values must be finite numbers",
+        "binSize must be a positive number",
+        "rect needs a positive width and height",
+    ];
+    let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/src/cmd")];
+    let general = message(Language::Vi, "invalid parameters for `edit.undo`: the flux capacitor overheated");
+    let mut missing = std::collections::BTreeSet::new();
+    let mut seen = 0;
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            for call in source.split("bad(").skip(1) {
+                let Some((_, rest)) = call.split_once(", \"").filter(|(cmd, _)| !cmd.contains([',', ')', ';'])) else { continue };
+                let Some((why, _)) = rest.split_once('"') else { continue };
+                if why.contains(['`', '{', '\\', ':']) || FOR_AGENTS.contains(&why) {
+                    continue;
+                }
+                seen += 1;
+                if message(Language::Vi, &format!("invalid parameters for `edit.undo`: {why}")) == general {
+                    missing.insert(why.to_string());
+                }
+            }
+        }
+    }
+    assert!(seen > 100, "the engine's reasons were found: {seen}");
+    assert!(missing.is_empty(), "no Vietnamese for {missing:#?}");
+}
+
 /// A message already in Vietnamese is shown as it is; English stays English.
 #[test]
 fn translated_and_english_messages_pass_through() {

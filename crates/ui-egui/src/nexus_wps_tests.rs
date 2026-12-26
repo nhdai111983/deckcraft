@@ -697,7 +697,7 @@ fn exempt(text: &str, doc_text: &str) -> bool {
         || (unit.len() < plain.len() && ["cm", "in", "pt", "px"].contains(&unit))
         || [
             "Nexus Slide",
-            "NexusOffice",
+            "Nexus Offices",
             "SmartArt",
             "WordArt",
             "PDF",

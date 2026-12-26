@@ -341,8 +341,19 @@ pub fn child_to_parent(group: &Xfrm, ch: &Xfrm, c: &Xfrm) -> Xfrm {
     Xfrm { x: center.x - w / 2.0, y: center.y - h / 2.0, w, h, rot: ((rot % 360.0) + 360.0) % 360.0, flip_h: fh, flip_v: fv }
 }
 
+const NO_GROUP: &str = "select a group";
+
+/// NexusOffice: without a group, Ungroup says so and doesn't mark the presentation changed.
+fn is_group(st: &crate::DocState, id: ShapeId) -> bool {
+    st.shape(id).is_some_and(|sh| matches!(sh.kind, ShapeKind::Group { .. }))
+}
+
 fn ungroup(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = targets(s, p)?;
+    let st = s.doc()?;
+    if !ids.iter().any(|id| is_group(st, *id)) {
+        return Err(bad("arrange.ungroup", NO_GROUP));
+    }
     s.edit(|doc, sel| {
         let list = crate::shapes_mut(doc, sel).ok_or_else(|| bad("arrange.ungroup", "no slide"))?;
         let mut out = Vec::with_capacity(list.len());
