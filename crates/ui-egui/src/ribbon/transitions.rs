@@ -193,34 +193,35 @@ pub(super) fn option_label(o: &str) -> String {
 pub fn paint_transition_tile(p: &egui::Painter, r: Rect, (id, label): (&str, &str)) {
     let t = Tokens::get(p.ctx());
     let pic = Rect::from_min_size(r.min + vec2(4.0, 2.0), vec2(r.width() - 8.0, r.height() - 18.0));
-    let blue = Color32::from_rgb(0x2E, 0x6F, 0xD8);
-    let light = Color32::from_rgb(0xBF, 0xD4, 0xF5);
+    // NexusOffice: in the app's own colour, like its icons.
+    let ink = crate::icons::BRIGHT;
+    let light = Color32::from_rgb(0xFD, 0xE6, 0xBF);
     p.rect_filled(pic, CornerRadius::same(2), light);
     match id {
         "none" => {
-            p.rect_filled(pic, CornerRadius::same(2), Color32::from_rgb(0xE6, 0xEC, 0xF5));
+            p.rect_filled(pic, CornerRadius::same(2), Color32::from_rgb(0xF1, 0xF5, 0xF9));
         }
         "fade" | "dissolve" | "flash" => {
-            p.rect_filled(pic, CornerRadius::same(2), blue.gamma_multiply(0.5));
+            p.rect_filled(pic, CornerRadius::same(2), ink.gamma_multiply(0.5));
         }
         "push" | "cover" | "uncover" | "pan" | "conveyor" => {
-            p.rect_filled(Rect::from_min_max(pos2(pic.center().x, pic.min.y), pic.max), CornerRadius::same(2), blue);
+            p.rect_filled(Rect::from_min_max(pos2(pic.center().x, pic.min.y), pic.max), CornerRadius::same(2), ink);
             p.arrow(pos2(pic.center().x + 10.0, pic.center().y), vec2(-12.0, 0.0), Stroke::new(1.5, Color32::WHITE));
         }
         "wipe" | "reveal" => {
-            p.rect_filled(Rect::from_min_max(pic.min, pos2(pic.center().x, pic.max.y)), CornerRadius::same(2), blue);
+            p.rect_filled(Rect::from_min_max(pic.min, pos2(pic.center().x, pic.max.y)), CornerRadius::same(2), ink);
         }
         "split" | "doors" | "window" | "curtains" => {
             p.rect_filled(
                 Rect::from_min_max(pos2(pic.min.x + pic.width() * 0.3, pic.min.y), pos2(pic.max.x - pic.width() * 0.3, pic.max.y)),
                 CornerRadius::ZERO,
-                blue,
+                ink,
             );
         }
         "randomBar" | "blinds" | "comb" | "shred" => {
             for k in 0..5 {
                 let x = pic.min.x + k as f32 * pic.width() / 5.0;
-                p.rect_filled(Rect::from_min_size(pos2(x, pic.min.y), vec2(pic.width() / 10.0, pic.height())), CornerRadius::ZERO, blue);
+                p.rect_filled(Rect::from_min_size(pos2(x, pic.min.y), vec2(pic.width() / 10.0, pic.height())), CornerRadius::ZERO, ink);
             }
         }
         "checker" | "honeycomb" | "glitter" | "fracture" => {
@@ -228,19 +229,19 @@ pub fn paint_transition_tile(p: &egui::Painter, r: Rect, (id, label): (&str, &st
                 if k % 2 == (k / 4) % 2 {
                     let x = pic.min.x + (k % 4) as f32 * pic.width() / 4.0;
                     let y = pic.min.y + (k / 4) as f32 * pic.height() / 3.0;
-                    p.rect_filled(Rect::from_min_size(pos2(x, y), vec2(pic.width() / 4.0, pic.height() / 3.0)), CornerRadius::ZERO, blue);
+                    p.rect_filled(Rect::from_min_size(pos2(x, y), vec2(pic.width() / 4.0, pic.height() / 3.0)), CornerRadius::ZERO, ink);
                 }
             }
         }
         "shape" | "zoom" | "ripple" | "vortex" | "clock" => {
-            p.circle_filled(pic.center(), pic.height() * 0.38, blue);
+            p.circle_filled(pic.center(), pic.height() * 0.38, ink);
         }
         "morph" => {
-            p.circle_filled(pos2(pic.min.x + pic.width() * 0.3, pic.center().y), pic.height() * 0.25, blue);
+            p.circle_filled(pos2(pic.min.x + pic.width() * 0.3, pic.center().y), pic.height() * 0.25, ink);
             p.rect_filled(
                 Rect::from_center_size(pos2(pic.max.x - pic.width() * 0.3, pic.center().y), vec2(pic.height() * 0.45, pic.height() * 0.45)),
                 CornerRadius::same(2),
-                blue.gamma_multiply(0.7),
+                ink.gamma_multiply(0.7),
             );
         }
         _ => {
@@ -251,7 +252,7 @@ pub fn paint_transition_tile(p: &egui::Painter, r: Rect, (id, label): (&str, &st
                 pos2(pic.max.x - 3.0, pic.max.y - 1.0),
                 pos2(pic.min.x + 6.0, pic.max.y - 4.0),
             ];
-            p.add(egui::Shape::convex_polygon(pts, blue, Stroke::NONE));
+            p.add(egui::Shape::convex_polygon(pts, ink, Stroke::NONE));
         }
     }
     p.rect_stroke(pic, CornerRadius::same(2), Stroke::new(1.0, Color32::from_rgb(0x9B, 0xB4, 0xDB)), egui::StrokeKind::Inside);

@@ -13,15 +13,41 @@ use crate::theme::{self, Tokens};
 pub const RIBBON_H: f32 = 66.0;
 /// NexusOffice: height of the content in the WPS-style strip ([`crate::nexus_wps`]): two rows of
 /// small buttons; a large button is a 20 px icon over one label line there.
-pub const COMPACT_H: f32 = 50.0;
+pub const COMPACT_H: f32 = 58.0;
 /// The size of a large button's label: on the ribbon, and in the WPS strip.
 pub const LABEL_SIZE: f32 = 11.0;
 pub const COMPACT_LABEL_SIZE: f32 = 12.0;
-const COMPACT_ICON_Y: f32 = 15.0;
-const COMPACT_ICON: f32 = 20.0;
-const COMPACT_LABEL_Y: f32 = 31.0;
+const COMPACT_ICON_Y: f32 = 18.0;
+const COMPACT_ICON: f32 = 26.0;
+const COMPACT_LABEL_Y: f32 = 36.0;
 const _: () = assert!(COMPACT_ICON_Y + COMPACT_ICON / 2.0 <= COMPACT_LABEL_Y);
 const _: () = assert!(COMPACT_LABEL_Y + 14.0 <= COMPACT_H);
+
+/// Height of a small button: one of the WPS strip's two rows (4 pt apart), else upstream's 22 pt.
+pub fn small_h(ui: &Ui) -> f32 {
+    if crate::nexus_wps::compact(ui) { 26.0 } else { 22.0 }
+}
+
+/// The space between two rows of a group: upstream's `gap`, or the WPS strip's own, which with two
+/// [`small_h`] rows fills [`COMPACT_H`].
+pub fn row_gap(ui: &mut Ui, gap: f32) {
+    let spacing = ui.spacing().item_spacing.y;
+    ui.add_space(if crate::nexus_wps::compact(ui) { (4.0 - spacing).max(0.0) } else { gap });
+}
+
+/// A small button with nothing above or below it: on the WPS strip's centre line, not up against
+/// its top edge.
+pub fn alone<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    if !crate::nexus_wps::compact(ui) {
+        return add(ui);
+    }
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.add_space((COMPACT_H - small_h(ui)) / 2.0);
+        add(ui)
+    })
+    .inner
+}
 
 /// Height of the ribbon content being drawn: [`COMPACT_H`] in the WPS strip, else [`RIBBON_H`].
 pub fn content_h(ui: &Ui) -> f32 {
@@ -236,7 +262,7 @@ pub fn small_button_named(
     let arrow_w = if split { 12.0 } else { 0.0 };
     let w = 24.0 + tw + arrow_w;
     // As in `big_button_ex`, a split row is two targets and must not add a third named node.
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 22.0), if enabled && !split { Sense::click() } else { Sense::hover() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, small_h(ui)), if enabled && !split { Sense::click() } else { Sense::hover() });
     if !name.is_empty() && !split {
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, name));
     }
@@ -333,7 +359,7 @@ pub fn check_item(ui: &mut Ui, label: &str, enabled: bool, on: bool) -> Response
     let t = Tokens::get(ui.ctx());
     let font = theme::font(12.0);
     let tw = ui.fonts_mut(|f| f.layout_no_wrap(label.to_string(), font.clone(), t.text).size().x) + 5.0;
-    let (rect, resp) = ui.allocate_exact_size(vec2(24.0 + tw, 22.0), if enabled { Sense::click() } else { Sense::hover() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(24.0 + tw, small_h(ui)), if enabled { Sense::click() } else { Sense::hover() });
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, on, label));
     let painter = ui.painter_at(rect);
     if let Some(c) = bg(ui, &resp, false, &t) {
@@ -351,7 +377,7 @@ pub fn icon_toggle(ui: &mut Ui, icon: Icon, tip: &str, enabled: bool, on: bool) 
     let t = Tokens::get(ui.ctx());
     let tip = crate::i18n::tr(ui.ctx(), tip);
     let tip = tip.as_ref();
-    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, 22.0), if enabled { Sense::click() } else { Sense::hover() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, small_h(ui)), if enabled { Sense::click() } else { Sense::hover() });
     let painter = ui.painter_at(rect);
     if let Some(c) = bg(ui, &resp, on, &t) {
         painter.rect_filled(rect, CornerRadius::same(4), c);
@@ -367,7 +393,7 @@ pub fn icon_toggle(ui: &mut Ui, icon: Icon, tip: &str, enabled: bool, on: bool) 
 pub fn dialog_button(ui: &mut Ui, label: &str, tip: &str, enabled: bool) -> Response {
     let t = Tokens::get(ui.ctx());
     let name = crate::i18n::face(ui.ctx(), label).into_owned();
-    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, 22.0), if enabled { Sense::click() } else { Sense::hover() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, small_h(ui)), if enabled { Sense::click() } else { Sense::hover() });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
     if let Some(c) = bg(ui, &resp, false, &t) {
         ui.painter().rect_filled(rect, CornerRadius::same(4), c);
@@ -381,8 +407,12 @@ pub fn color_split(ui: &mut Ui, icon: Icon, tip: &str, color: Color32, enabled: 
     let t = Tokens::get(ui.ctx());
     let tip = crate::i18n::tr(ui.ctx(), tip).into_owned();
     let tip = tip.as_str();
-    let (rect, resp) = ui.allocate_exact_size(vec2(34.0, 22.0), Sense::hover());
-    let main = ui.interact(Rect::from_min_size(rect.min, vec2(23.0, 22.0)), resp.id.with("m"), if enabled { Sense::click() } else { Sense::hover() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(34.0, small_h(ui)), Sense::hover());
+    let main = ui.interact(
+        Rect::from_min_size(rect.min, vec2(23.0, rect.height())),
+        resp.id.with("m"),
+        if enabled { Sense::click() } else { Sense::hover() },
+    );
     main.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tip));
     let arrow = ui.interact(
         Rect::from_min_max(pos2(rect.min.x + 23.0, rect.min.y), rect.max),
@@ -487,7 +517,7 @@ pub fn check_boxes(ui: &mut Ui, id: &str, per_column: usize, items: &[(&str, boo
 /// value, so an empty box is still announced by its purpose and never by an internal key (#1956).
 pub fn dropdown(ui: &mut Ui, label: &str, current: &str, width: f32, enabled: bool, add_items: impl FnOnce(&mut Ui)) -> Response {
     let t = Tokens::get(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(width, 22.0), if enabled { Sense::click() } else { Sense::hover() });
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, small_h(ui)), if enabled { Sense::click() } else { Sense::hover() });
     let painter = ui.painter_at(rect);
     painter.rect(
         rect,
@@ -716,7 +746,7 @@ pub fn spinner(ui: &mut Ui, id: &str, label: &str, value: f64, step: f64, suffix
         if r.lost_focus() && (lang == crate::i18n::Language::En || text != shown) {
             out = read(&text);
         }
-        let (rect, _) = ui.allocate_exact_size(vec2(12.0, 22.0), Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(vec2(12.0, small_h(ui)), Sense::hover());
         let up = ui.interact(Rect::from_min_max(rect.min, pos2(rect.max.x, rect.center().y)), key.with("up"), Sense::click());
         up.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.fill("Increase {label}", &[("label", &lang.tr(label))])));
         let down = ui.interact(Rect::from_min_max(pos2(rect.min.x, rect.center().y), rect.max), key.with("dn"), Sense::click());

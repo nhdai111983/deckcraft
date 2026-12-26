@@ -1,6 +1,6 @@
 use super::{
-    Align2, BLUE, Color32, DARK, FontId, GOLD, GREEN, Mesh, ORANGE, PI, PURPLE, Painter, PathShape, Pos2, RED, Rect, Shape, Stroke, StrokeKind,
-    TextShape, pos2, vec2,
+    Align2, BRIGHT, Color32, DARK, DEEP, FontId, Mesh, PEN_BLUE, PI, Painter, PathShape, Pos2, RED, Rect, Shape, Stroke, StrokeKind, TextShape, pos2,
+    vec2,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -28,17 +28,20 @@ impl C {
 
 pub(super) const K: C = C::Ink(1.0);
 
-pub(super) const B: C = C::Acc(BLUE, 1.0);
+pub(super) const B: C = C::Acc(DEEP, 1.0);
 
-pub(super) const O: C = C::Acc(ORANGE, 1.0);
+/// The blue pen's ink.
+pub(super) const PB: C = C::Acc(PEN_BLUE, 1.0);
 
-pub(super) const G: C = C::Acc(GREEN, 1.0);
+pub(super) const O: C = C::Acc(BRIGHT, 1.0);
 
-pub(super) const PU: C = C::Acc(PURPLE, 1.0);
+pub(super) const G: C = C::Acc(DEEP, 1.0);
+
+pub(super) const PU: C = C::Acc(DEEP, 1.0);
 
 pub(super) const R: C = C::Acc(RED, 1.0);
 
-pub(super) const Y: C = C::Acc(GOLD, 1.0);
+pub(super) const Y: C = C::Acc(BRIGHT, 1.0);
 
 pub(super) const D: C = C::Acc(DARK, 1.0);
 

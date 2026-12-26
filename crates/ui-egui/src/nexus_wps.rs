@@ -102,7 +102,7 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
 
 /// The File button's fill: the accent, faint, over the row (a little stronger under the pointer).
 pub(crate) fn file_fill(t: &Tokens, hovered: bool) -> Color32 {
-    t.chrome.lerp_to_gamma(t.accent, if hovered { 0.16 } else { 0.08 })
+    band(t).lerp_to_gamma(t.accent, if hovered { 0.16 } else { 0.08 })
 }
 
 /// File's label on `fill`: the accent, darkened toward the body text as far as 4.5:1 needs.
@@ -128,7 +128,8 @@ fn bar(app: &mut SlideApp, ui: &mut Ui, t: &Tokens, tabs: &[&'static str]) {
     let left = if mac { crate::ribbon::MAC_CONTENT_LEFT.clamp(0.0, f32::from(i8::MAX)) as i8 } else { 12 };
     egui::Panel::top("wps_bar")
         .exact_size(height)
-        .frame(egui::Frame::NONE.fill(t.chrome).inner_margin(egui::Margin { left, right: 10, top: 0, bottom: 0 }))
+        .show_separator_line(false)
+        .frame(egui::Frame::NONE.fill(band(t)).inner_margin(egui::Margin { left, right: 10, top: 0, bottom: 0 }))
         .show(ui, |ui| {
             let full = ui.max_rect();
             if !app.embedded {
@@ -502,11 +503,9 @@ fn strip(app: &mut SlideApp, ui: &mut Ui, t: &Tokens) {
         .exact_size(STRIP_H)
         .frame(
             egui::Frame::NONE
-                .fill(t.chrome)
-                // The frame's stroke and, below, the panel's separator are 1 pt each of STRIP_H:
-                // the content keeps all of COMPACT_H (a gallery's chosen tile, its lower edge).
-                .inner_margin(egui::Margin { left: 12, right: 8, top: 2, bottom: 1 })
-                .stroke(Stroke::new(1.0, t.separator)),
+                .fill(band(t))
+                // One hairline under the band, the panel's own; no frame around the strip.
+                .inner_margin(egui::Margin { left: 12, right: 8, top: 2, bottom: 3 }),
         )
         .show(ui, |ui| {
             let tab = app.ui.tab.clone();
@@ -517,7 +516,8 @@ fn strip(app: &mut SlideApp, ui: &mut Ui, t: &Tokens) {
             // Named only while the tab draws the groups it names (no presentation: fewer).
             let faces = groups::faces(&tab);
             let faces = if faces.len() == known.len() { faces } else { &[] };
-            let folded: Vec<f32> = faces.iter().map(|(_, name)| widgets::folded_button_width(ui, name) + DIVIDER_W).collect();
+            // (With the gap the row leaves after the button, before the divider's own.)
+            let folded: Vec<f32> = faces.iter().map(|(_, name)| widgets::folded_button_width(ui, name) + ROW_GAP + DIVIDER_W).collect();
             let places = fit_strip(&known, &folded, room);
             let shown = places.iter().position(|p| *p == Place::Overflow).unwrap_or(usize::MAX);
             // An open panel goes away with its button, and gives way to a dialog its command opened.
@@ -536,7 +536,7 @@ fn strip(app: &mut SlideApp, ui: &mut Ui, t: &Tokens) {
             let builder = egui::UiBuilder::new().id_salt(("wps_strip", tab.as_str())).max_rect(content);
             let mut row = ui.new_child(builder.layout(egui::Layout::left_to_right(egui::Align::Min)));
             row.set_clip_rect(content.intersect(ui.clip_rect()));
-            row.spacing_mut().item_spacing = vec2(2.0, 2.0);
+            row.spacing_mut().item_spacing = vec2(ROW_GAP, 2.0);
             let gate = with_gate(ui.ctx(), Mode::Strip { tab: tab.clone(), places }, || crate::ribbon::tab_groups(app, &mut row));
             let mut widths = known;
             widths.resize(gate.next, 0.0);
@@ -768,6 +768,12 @@ fn compact_id() -> Id {
     Id::unique("nexus_wps_compact")
 }
 
+/// The band of tabs and commands: white over the grey desk, as in every NexusOffice app
+/// (DESIGN_SYSTEM.md §5).
+pub(crate) fn band(t: &Tokens) -> Color32 {
+    if t.dark { t.card } else { Color32::WHITE }
+}
+
 /// Whether the ribbon being drawn is the WPS strip (two rows high: see [`widgets::COMPACT_H`]).
 pub(crate) fn compact(ui: &Ui) -> bool {
     ui.data(|d| d.get_temp::<bool>(compact_id())).unwrap_or(false)
@@ -786,6 +792,8 @@ thread_local! {
     pub(crate) static DRAWN: std::cell::RefCell<Vec<(usize, f32, f32, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// The gap between two controls of the strip's row.
+const ROW_GAP: f32 = 2.0;
 /// Width of the divider after a group in the strip, its margins included.
 const DIVIDER_W: f32 = 11.0;
 
@@ -797,12 +805,13 @@ pub(crate) fn group(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     let t = Tokens::get(ui.ctx());
     let h = widgets::COMPACT_H;
     let start = ui.cursor().min;
+    draw_divider(ui, start, t.separator);
     if let Slot::Folded { tab, n, face: (icon, name) } = &slot {
         let which = Which::Group(*n);
         let open = open_panel(ui.ctx()).is_some_and(|o| o.which == which);
         let button = widgets::folded_button(ui, folded_button_id(tab, *n), *icon, name, open);
         panel(ui, &button, tab, which, add);
-        divider(ui, start, &t);
+        divider(ui, start);
         #[cfg(test)]
         DRAWN.with(|g| g.borrow_mut().push((*n, start.x, ui.cursor().min.x, true)));
         return;
@@ -820,7 +829,7 @@ pub(crate) fn group(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     }
     #[cfg(not(test))]
     let _ = content;
-    divider(ui, start, &t);
+    divider(ui, start);
     #[cfg(test)]
     if let Slot::Strip(n) = slot {
         DRAWN.with(|g| g.borrow_mut().push((n, start.x, ui.cursor().min.x, false)));
@@ -828,11 +837,34 @@ pub(crate) fn group(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     group_end(ui, &slot, ui.cursor().min.x - start.x);
 }
 
+/// The line between two groups of the strip, drawn once the second one starts on the same row, so
+/// the last group ends in blank space instead of a line with nothing after it.
+fn pending_divider(ui: &Ui) -> egui::Id {
+    egui::Id::unique("nexus_wps_divider").with(ui.layer_id())
+}
+
+/// Leaves a divider at `x` for the next group to draw ([`draw_divider`]).
+fn leave_divider(ui: &Ui, x: f32, y: egui::Rangef) {
+    let id = pending_divider(ui);
+    // Read before `data_mut`, which holds the context's lock.
+    let frame = ui.ctx().cumulative_frame_nr();
+    ui.data_mut(|d| d.insert_temp(id, (frame, x, y.min, y.max)));
+}
+
+/// Draws the divider the group before left, as the next group starts at `at`.
+fn draw_divider(ui: &Ui, at: egui::Pos2, color: Color32) {
+    let id = pending_divider(ui);
+    let Some((frame, x, top, bottom)) = ui.data_mut(|d| d.remove_temp::<(u64, f32, f32, f32)>(id)) else { return };
+    let y = egui::Rangef::new(top, bottom);
+    if frame == ui.ctx().cumulative_frame_nr() && (x - at.x).abs() < 24.0 && y.contains(at.y + 8.0) {
+        ui.painter().vline(x, y, Stroke::new(1.0, color));
+    }
+}
+
 /// The line after a group that started at `start` ([`DIVIDER_W`] wide).
-fn divider(ui: &mut Ui, start: egui::Pos2, t: &Tokens) {
+fn divider(ui: &mut Ui, start: egui::Pos2) {
     ui.add_space(5.0);
-    let x = ui.cursor().min.x;
-    ui.painter().line_segment([pos2(x, start.y + 6.0), pos2(x, start.y + widgets::COMPACT_H - 6.0)], Stroke::new(1.0, t.separator));
+    leave_divider(ui, ui.cursor().min.x, egui::Rangef::new(start.y + 8.0, start.y + widgets::COMPACT_H - 8.0));
     ui.add_space(DIVIDER_W - 5.0);
 }
 
@@ -858,7 +890,7 @@ pub(crate) fn compact_stack<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R
         builder = builder.max_rect(max);
     }
     let r = ui.scope_builder(builder, |ui| {
-        ui.spacing_mut().item_spacing = vec2(4.0, 2.0);
+        ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         add(ui)
     });
     let size = r.response.rect.size();

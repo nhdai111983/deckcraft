@@ -74,8 +74,8 @@ impl Tokens {
             text_faint: Color32::from_rgb(0x94, 0xA3, 0xB8),
             border: Color32::from_rgb(0xCB, 0xD5, 0xE1),
             separator: Color32::from_rgb(0xE2, 0xE8, 0xF0),
-            hover: Color32::from_rgb(0xE9, 0xED, 0xF2),
-            pressed: Color32::from_rgb(0xDC, 0xE3, 0xEA),
+            hover: Color32::from_rgb(0xEE, 0xF2, 0xF6),
+            pressed: Color32::from_rgb(0xE2, 0xE8, 0xF0),
             selected: Color32::from_rgb(0xFD, 0xEA, 0xC9),
             accent: APP_INK,
             accent_text: Color32::WHITE,
@@ -311,6 +311,9 @@ pub fn apply(ctx: &egui::Context, t: &Tokens) {
         s.spacing.item_spacing = egui::vec2(6.0, 4.0);
         s.spacing.button_padding = egui::vec2(6.0, 3.0);
         s.spacing.interact_size.y = 22.0;
+        // NexusOffice: a thin rail and a round handle, as in every NexusOffice app.
+        s.visuals.handle_shape = egui::style::HandleShape::Circle;
+        s.spacing.slider_rail_height = 4.0;
         s.text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(13.0));
         s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.0));
         s.text_styles.insert(egui::TextStyle::Small, egui::FontId::proportional(11.0));
