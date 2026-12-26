@@ -49,6 +49,7 @@ use home::home;
 pub(crate) use home::layout_menu;
 #[cfg(test)]
 pub(crate) use home::localized_layouts;
+pub(crate) use insert::chart_name;
 use insert::insert;
 pub use insert::table_grid_picker;
 use masters::{handout_master, notes_master, slide_master};

@@ -24,6 +24,9 @@ impl SlideApp {
             if !o.contains_key("seriesName") {
                 o.insert("seriesName".into(), json!(self.ui.language.tr("Series")));
             }
+            if self.ui.language == crate::i18n::Language::Vi && !o.contains_key("language") {
+                o.insert("language".into(), json!("vi-VN"));
+            }
         }
         p
     }

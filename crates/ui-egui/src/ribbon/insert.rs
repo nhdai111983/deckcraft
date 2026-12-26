@@ -296,7 +296,7 @@ fn paint_icon(p: &egui::Painter, r: Rect, icon: &deckcraft_engine::icons::Icon, 
 /// (`None`), then the Office 2016 types not already listed.
 /// NexusOffice: a chart type's name as the menus show it. "Line" alone is also a shape's outline,
 /// "Đường viền" in Vietnamese; the chart is "Đường".
-pub(super) fn chart_name(ui: &Ui, kind: deckcraft_model::chart::ChartType) -> std::borrow::Cow<'static, str> {
+pub(crate) fn chart_name(ui: &Ui, kind: deckcraft_model::chart::ChartType) -> std::borrow::Cow<'static, str> {
     let label = kind.label();
     crate::i18n::current(ui.ctx()).lookup(&format!("Chart|{label}")).map_or_else(|| crate::i18n::tl(ui, label), std::borrow::Cow::Borrowed)
 }
@@ -304,6 +304,9 @@ pub(super) fn chart_name(ui: &Ui, kind: deckcraft_model::chart::ChartType) -> st
 pub(super) fn chart_menu_types() -> Vec<Option<deckcraft_model::chart::ChartType>> {
     use deckcraft_model::chart::ChartType;
     let mut v: Vec<Option<ChartType>> = ChartType::MAIN.iter().copied().map(Some).collect();
+    // NexusOffice: columns with a line, next to the lines.
+    let after = v.iter().position(|k| *k == Some(ChartType::Line)).map_or(v.len(), |i| i + 1);
+    v.insert(after, Some(ChartType::Combo));
     v.push(None);
     v.extend(ChartType::OFFICE_2016.iter().copied().filter(|k| !ChartType::MAIN.contains(k)).map(Some));
     v

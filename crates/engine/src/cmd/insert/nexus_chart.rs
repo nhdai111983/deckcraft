@@ -1,0 +1,224 @@
+//! NexusOffice: one series of a chart at a time (its type and axis in a combo chart, its colour,
+//! labels and number format), and numbers shown the Vietnamese way.
+
+use deckcraft_model::chart::{Chart, ChartType, Series};
+use deckcraft_model::{Fill, Line};
+use serde_json::Value;
+
+use super::chart::with_chart;
+use crate::cmd::{bad, color_value, str_param};
+use crate::{Result, Session};
+
+const ID: &str = "chart.series";
+
+/// The types a combo chart's series can have.
+pub const COMBO_TYPES: [ChartType; 5] = [ChartType::Column, ChartType::StackedColumn, ChartType::Line, ChartType::LineMarkers, ChartType::Area];
+
+/// The formats [`dress`] gives by itself, by how many decimals the data has.
+const AUTO: [&str; 3] = ["#,##0", "#,##0.0", "#,##0.00"];
+
+/// Whether nobody chose the format: none, General or one of [`AUTO`].
+fn automatic(format: Option<&str>) -> bool {
+    format.is_none_or(|f| f.is_empty() || f.eq_ignore_ascii_case("general") || AUTO.contains(&f))
+}
+
+/// The format that shows every value with its decimals (two at most) and groups thousands.
+fn format_for(values: impl Iterator<Item = f64>) -> &'static str {
+    let mut decimals = 0;
+    for v in values.filter(|v| v.is_finite()) {
+        let off = |d: i32| {
+            let scaled = v * 10f64.powi(d);
+            (scaled - scaled.round()).abs() > 1e-6 * scaled.abs().max(1.0)
+        };
+        decimals = decimals.max(if !off(0) {
+            0
+        } else if !off(1) {
+            1
+        } else {
+            2
+        });
+    }
+    AUTO.get(decimals).copied().unwrap_or("#,##0.00")
+}
+
+/// Shows a Vietnamese chart's numbers with their thousands grouped ("1.500.000", "4,2"), on the
+/// axes and in the labels, unless a format was chosen. Other charts are left alone.
+pub(super) fn dress(c: &mut Chart) {
+    if !c.lang.as_deref().is_some_and(|l| l.to_ascii_lowercase().starts_with("vi")) {
+        return;
+    }
+    for secondary in [false, true] {
+        let values = |c: &Chart| {
+            c.series.iter().filter(|s| c.on_secondary(s) == secondary).flat_map(|s| s.values.iter().flatten().copied()).collect::<Vec<_>>()
+        };
+        let format = Some(format_for(values(c).into_iter()).to_owned());
+        // A 100 % chart's axis counts in percent by itself.
+        let slot = if secondary { &mut c.y2_format } else { &mut c.y_format };
+        if automatic(slot.as_deref()) && !c.kind.percent() {
+            *slot = format;
+        }
+    }
+    for s in &mut c.series {
+        if automatic(s.number_format.as_deref()) {
+            s.number_format = None;
+        }
+    }
+}
+
+/// A combo chart starts as columns with its last series as a line on an axis of its own.
+pub(super) fn start_combo(c: &mut Chart) {
+    let last = c.series.len().saturating_sub(1);
+    for (i, s) in c.series.iter_mut().enumerate() {
+        let line = i == last && last > 0;
+        s.kind = Some(if line { ChartType::Line } else { ChartType::Column });
+        s.secondary_axis = line;
+    }
+}
+
+fn is_line(k: ChartType) -> bool {
+    matches!(k, ChartType::Line | ChartType::LineMarkers | ChartType::StackedLine | ChartType::Scatter | ChartType::Radar)
+}
+
+/// Whether a combo chart's axes can be told apart again in a saved file: something stands on the
+/// primary axis, and the series aren't all of one type.
+fn axes_hold(c: &Chart) -> Result<()> {
+    if !c.series.iter().any(|s| c.on_secondary(s)) {
+        return Ok(());
+    }
+    if c.series.iter().all(|s| c.on_secondary(s)) {
+        return Err(bad(ID, "one series has to stay on the primary axis"));
+    }
+    let first = c.series.first().map(|s| c.series_kind(s));
+    if c.series.iter().all(|s| Some(c.series_kind(s)) == first) {
+        return Err(bad(ID, "the secondary axis needs a series of another type"));
+    }
+    Ok(())
+}
+
+/// A given value, null, or nothing said.
+fn given<T>(p: &Value, key: &str, read: impl Fn(&Value) -> Option<T>) -> Result<Option<Option<T>>> {
+    match p.get(key) {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(v) => read(v).map(|v| Some(Some(v))).ok_or_else(|| bad(ID, format!("`{key}` is not valid"))),
+    }
+}
+
+pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
+    let index = p.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok()).ok_or_else(|| bad(ID, "`index` is required"))?;
+    let kind = match str_param(p, "type") {
+        None => None,
+        Some(t) => Some(
+            COMBO_TYPES
+                .into_iter()
+                .find(|k| format!("{k:?}").eq_ignore_ascii_case(t))
+                .ok_or_else(|| bad(ID, format!("`{t}` is no type of a combo chart's series")))?,
+        ),
+    };
+    let second = given(p, "secondaryAxis", Value::as_bool)?.flatten();
+    let color = given(p, "color", color_value)?;
+    let labels = given(p, "dataLabels", Value::as_bool)?;
+    let format = given(p, "numberFormat", |v| v.as_str().filter(|f| f.chars().count() <= 255).map(str::to_owned))?;
+    with_chart(s, p, ID, |c| {
+        if (kind.is_some() || second.is_some()) && c.kind != ChartType::Combo {
+            return Err(bad(ID, "only a combo chart's series have a type and an axis of their own"));
+        }
+        let shown = c.series.get(index).map(|s| c.series_kind(s)).ok_or_else(|| bad(ID, "no such series"))?;
+        let Some(sr) = c.series.get_mut(index) else { return Err(bad(ID, "no such series")) };
+        if let Some(k) = kind {
+            sr.kind = Some(k);
+        }
+        if let Some(on) = second {
+            sr.secondary_axis = on;
+        }
+        if let Some(color) = &color {
+            paint(sr, kind.unwrap_or(shown), color.clone());
+        }
+        if let Some(on) = labels {
+            sr.data_labels = on;
+        }
+        if let Some(f) = &format {
+            sr.number_format = f.clone().filter(|f| !f.trim().is_empty());
+        }
+        axes_hold(c)?;
+        dress(c);
+        c.raw = None;
+        Ok(())
+    })
+}
+
+/// Paints a series: a line by its line, the others by their fill; no colour is the palette's.
+fn paint(s: &mut Series, kind: ChartType, color: Option<deckcraft_model::ColorRef>) {
+    let fill = color.map(|color| Fill::Solid { color });
+    if is_line(kind) {
+        let line = s.line.get_or_insert_with(Line::default);
+        line.fill = fill.clone();
+        if fill.is_none() && line.width.is_none() {
+            s.line = None;
+        }
+    }
+    s.fill = fill;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::insert::chart::tests_support::{chart_of, deck};
+    use serde_json::json;
+
+    #[test]
+    fn a_new_combo_has_a_line_on_its_own_axis_and_vietnamese_numbers() {
+        let mut s = deck();
+        s.execute("insert.chart", &json!({"type": "combo", "language": "vi-VN"})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!(
+            c.series.iter().map(|x| (c.series_kind(x), c.on_secondary(x))).collect::<Vec<_>>(),
+            [(ChartType::Column, false), (ChartType::Column, false), (ChartType::Line, true)]
+        );
+        assert_eq!(c.data_label(&c.series[0], 1234.5), "1.234,5");
+        // Big whole numbers lose the decimals and keep the grouping.
+        s.execute("chart.data", &json!({"categories": ["A"], "series": [{"name": "x", "values": [1_500_000]}, {"name": "y", "values": [2_000_000]}, {"name": "z", "values": [0.25]}]})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!((c.axis_label(false, 1_500_000.0), c.axis_label(true, 0.25)), ("1.500.000".into(), "0,25".into()));
+        assert!(c.on_secondary(&c.series[2]), "the data changed, not the look");
+        // A format of one's own stays through the next change of the data.
+        s.execute("chart.options", &json!({"axis": {"format": "0"}})).unwrap();
+        s.execute("chart.data", &json!({"series": [{"name": "x", "values": [1234]}, {"name": "y", "values": [1]}, {"name": "z", "values": [1]}]}))
+            .unwrap();
+        assert_eq!(chart_of(&s).axis_label(false, 1234.0), "1234");
+    }
+
+    #[test]
+    fn a_series_changes_type_axis_and_colour_alone() {
+        let mut s = deck();
+        s.execute("insert.chart", &json!({"type": "column"})).unwrap();
+        assert!(s.execute(ID, &json!({"index": 0, "secondaryAxis": true})).is_err(), "no combo chart");
+        s.execute("chart.type", &json!({"type": "combo"})).unwrap();
+        s.execute(ID, &json!({"index": 1, "type": "area", "color": "#FF0000"})).unwrap();
+        s.execute(ID, &json!({"index": 2, "secondaryAxis": false})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!(c.series.iter().map(|x| c.series_kind(x)).collect::<Vec<_>>(), [ChartType::Column, ChartType::Area, ChartType::Line]);
+        assert!(!c.series.iter().any(|x| c.on_secondary(x)));
+        assert!(c.series[1].fill.is_some() && c.series[0].fill.is_none());
+        // What a file couldn't tell apart is refused, and changes nothing.
+        s.execute(ID, &json!({"index": 1, "type": "line"})).unwrap();
+        s.execute(ID, &json!({"index": 1, "secondaryAxis": true})).unwrap();
+        s.execute(ID, &json!({"index": 2, "secondaryAxis": true})).unwrap();
+        let before = chart_of(&s);
+        assert!(s.execute(ID, &json!({"index": 0, "secondaryAxis": true})).is_err());
+        assert!(s.execute(ID, &json!({"index": 0, "type": "line"})).is_err());
+        assert!(s.execute(ID, &json!({"index": 9, "color": null})).is_err());
+        assert_eq!(chart_of(&s), before);
+    }
+
+    #[test]
+    fn the_secondary_axis_has_bounds_and_a_format_of_its_own() {
+        let mut s = deck();
+        s.execute("insert.chart", &json!({"type": "combo"})).unwrap();
+        s.execute("chart.options", &json!({"axis2": {"min": 0, "max": 10, "format": "0%"}})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!((c.y2_min, c.y2_max, c.y2_format.as_deref()), (Some(0.0), Some(10.0), Some("0%")));
+        assert_eq!((c.y_min, c.y_max), (None, None));
+        assert!(s.execute("chart.options", &json!({"axis2": {"min": 11}})).is_err());
+    }
+}
