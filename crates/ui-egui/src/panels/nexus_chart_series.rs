@@ -146,4 +146,38 @@ mod tests {
         let c = chart(&h);
         assert_eq!(c.series_kind(&c.series[1]), ChartType::LineMarkers);
     }
+
+    /// Chart Data ticks a waterfall's totals; a row emptied is a point taken out, and the totals
+    /// stay with their rows.
+    #[test]
+    fn chart_data_ticks_totals_and_drops_empty_rows() {
+        let mut app = SlideApp::new(Session::with_new(), Services::default());
+        app.ui.language = Language::Vi;
+        app.run("insert.chart", json!({"type": "Waterfall"})).unwrap();
+        app.dialog = Some(crate::dialogs::Dialog::new("chartData"));
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_ui_state(
+            |ui, app: &mut SlideApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(4);
+        let before = chart(&h);
+        assert_eq!(before.subtotals, [0, 3]);
+        // The third point becomes a total, and the second one goes.
+        h.query_all_by_role_and_label(Role::CheckBox, "Tổng").nth(2).unwrap().click();
+        h.run_steps(3);
+        let d = h.state_mut().dialog.as_mut().unwrap();
+        for cell in d.params["grid"][2].as_array_mut().unwrap() {
+            *cell = json!("");
+        }
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(4);
+        assert!(h.state().dialog.is_none());
+        let after = chart(&h);
+        assert_eq!(after.categories, [0, 2, 3].map(|i: usize| before.categories[i].clone()));
+        assert_eq!(after.subtotals, [0, 1, 2]);
+    }
 }

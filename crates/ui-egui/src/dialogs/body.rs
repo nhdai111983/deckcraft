@@ -1277,11 +1277,11 @@ fn dlg_chart_data(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             d.fields.insert("chartError".into(), msg);
             return false;
         }
-        run(
-            app,
-            "chart.data",
-            json!({"id": id.0, "categories": cats, "series": series, "language": if lang == Language::Vi { json!("vi-VN") } else { Value::Null }}),
-        );
+        let mut p = json!({"id": id.0, "categories": cats, "series": series, "language": (lang == Language::Vi).then_some("vi-VN")});
+        if waterfall {
+            p["subtotals"] = json!(totals);
+        }
+        run(app, "chart.data", p);
     }
     ok || cancel
 }
