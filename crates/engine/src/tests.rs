@@ -4648,6 +4648,30 @@ fn smartart_text_pane_edits_regenerate_the_diagram() {
     assert!(back.slides[0].shapes.iter().any(|x| x.diagram.as_ref().is_some_and(|d| d.nodes.len() == 3)));
 }
 
+/// The words and their levels outlive every layout, on the slide and in a saved file.
+#[test]
+fn a_diagram_keeps_its_outline_in_every_layout() {
+    let mut s = session();
+    s.execute("slide.new", &json!({"layout": "blank"})).unwrap();
+    s.execute("insert.smartArt", &json!({"kind": "list", "items": ["Khảo sát", "\tPhỏng vấn", "\tSố liệu", "Thiết kế", "Triển khai", "\tĐào tạo"]}))
+        .unwrap();
+    let outline = |s: &Session| {
+        let (_, d) = crate::cmd::smartart::selected(s.active().unwrap()).unwrap();
+        (d.kind, d.nodes.into_iter().map(|n| (n.text, n.level)).collect::<Vec<_>>())
+    };
+    let words = outline(&s).1;
+    for (kind, _) in crate::cmd::smartart::LAYOUTS {
+        let before = s.doc().unwrap().history.undo.len();
+        s.execute("smartArt.layout", &json!({"kind": kind})).unwrap();
+        assert_eq!(s.doc().unwrap().history.undo.len(), before + 1, "{kind}: one undo step");
+        assert_eq!(outline(&s), (kind.to_string(), words.clone()));
+        let back = deckcraft_pptx::import(&deckcraft_pptx::export(s.doc().unwrap().doc.as_ref()).unwrap()).unwrap();
+        let d = back.slides[1].shapes.iter().find_map(|x| x.diagram.clone()).unwrap();
+        assert_eq!(d.nodes.into_iter().map(|n| (n.text, n.level)).collect::<Vec<_>>(), words, "{kind} in a file");
+        assert_eq!(d.kind, kind, "a file keeps the layout");
+    }
+}
+
 #[test]
 fn smartart_round_trips_through_pptx_as_a_diagram() {
     let mut s = session();

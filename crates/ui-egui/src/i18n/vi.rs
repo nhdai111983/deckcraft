@@ -1687,6 +1687,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Scale height", "Tỉ lệ chiều cao"),
     // ---- NexusOffice QC (QC-SLD-01…07): context menus, the show, presenter view, panes, galleries
     ("+ Add", "+ Thêm"),
+    ("All Layouts…", "Tất cả bố trí…"),
     ("+ New Comment", "+ Nhận xét mới"),
     ("+ New Slide", "+ Trang chiếu mới"),
     ("Accept", "Chấp nhận"),
