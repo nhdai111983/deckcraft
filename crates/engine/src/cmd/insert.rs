@@ -86,7 +86,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Chart…",
             ["Insert", "Illustrations"],
             None,
-            "{type?: column|bar|line|pie|doughnut|area|scatter|stackedColumn|…, rect?, categories?: [..], series?: [{name, values}], title?, seriesName?: word the sample series are named with, language?: tag its numbers are shown in, as vi-VN}",
+            "{type?: column|bar|line|pie|doughnut|area|scatter|stackedColumn|…, rect?, categories?: [..], series?: [{name, values}], title?, seriesName?: word the sample series are named with, language?: language tag (how its numbers are written)}",
             has_slide,
             chart
         ),
