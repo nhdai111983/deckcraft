@@ -1218,7 +1218,9 @@ fn dlg_chart_data(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     egui::Grid::new("chartdata").striped(true).show(ui, |ui| {
         for (i, row) in grid.iter_mut().enumerate() {
             for cell in row.iter_mut() {
-                ui.add(crate::nexus_dialog::line(cell).hint_text(tl(ui, "Chart cell")).desired_width(70.0));
+                // Room for "1.500.000".
+                let size = vec2(104.0, crate::nexus_dialog::FIELD_H);
+                ui.add(crate::nexus_dialog::line(cell).hint_text(tl(ui, "Chart cell")).desired_width(size.x).min_size(size));
             }
             if waterfall && let Some(point) = i.checked_sub(1) {
                 let mut on = totals.contains(&point);
