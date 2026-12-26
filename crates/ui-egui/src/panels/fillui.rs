@@ -177,23 +177,27 @@ pub fn gradient_editor(ui: &mut Ui, id: &str, g: &Gradient, sc: &ColorScheme) ->
     ui.horizontal(|ui| {
         let field = ui.label_cell(70.0, tl(ui, "Type"));
         let kinds = ["Linear", "Radial", "Rectangular", "Path"].map(|k| (k, tl(ui, k)));
-        let combo = craft_ui::ComboBox::from_id_salt((id, "kind")).selected_text(tl(ui, kind)).width(120.0).show_ui(ui, |ui| {
-            for (k, shown) in kinds {
-                if ui.selectable_label(kind == k, shown).clicked() && kind != k {
-                    let focus = match &g.shape {
-                        GradientShape::Path { focus, .. } => *focus,
-                        _ => [0.5, 0.5, 0.5, 0.5],
-                    };
-                    let shape = match k {
-                        "Linear" => GradientShape::Linear { angle: 90.0, scaled: false },
-                        "Rectangular" => GradientShape::Path { path: "rect".into(), focus },
-                        "Path" => GradientShape::Path { path: "shape".into(), focus },
-                        _ => GradientShape::Path { path: "circle".into(), focus },
-                    };
-                    out = Some(Gradient { shape, ..g.clone() });
+        let combo = craft_ui::ComboBox::from_id_salt((id, "kind"))
+            .icon(crate::nexus_combo::chevron)
+            .selected_text(tl(ui, kind))
+            .width(120.0)
+            .show_ui(ui, |ui| {
+                for (k, shown) in kinds {
+                    if ui.selectable_label(kind == k, shown).clicked() && kind != k {
+                        let focus = match &g.shape {
+                            GradientShape::Path { focus, .. } => *focus,
+                            _ => [0.5, 0.5, 0.5, 0.5],
+                        };
+                        let shape = match k {
+                            "Linear" => GradientShape::Linear { angle: 90.0, scaled: false },
+                            "Rectangular" => GradientShape::Path { path: "rect".into(), focus },
+                            "Path" => GradientShape::Path { path: "shape".into(), focus },
+                            _ => GradientShape::Path { path: "circle".into(), focus },
+                        };
+                        out = Some(Gradient { shape, ..g.clone() });
+                    }
                 }
-            }
-        });
+            });
         let _ = combo.response.labelled_by(field.id);
     });
     ui.horizontal_wrapped(|ui| {

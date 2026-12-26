@@ -121,7 +121,7 @@ fn dlg_slide_size(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let label = tl(ui, "Slides sized for:");
     field_row(ui, &label, false, |ui, width, label| {
         let shown = if preset.is_empty() { tl(ui, "Custom") } else { tl(ui, &preset) };
-        let combo = craft_ui::ComboBox::from_id_salt("sizes").selected_text(shown).width(width).show_ui(ui, |ui| {
+        let combo = craft_ui::ComboBox::from_id_salt("sizes").icon(crate::nexus_combo::chevron).selected_text(shown).width(width).show_ui(ui, |ui| {
             for (label, w, h) in deckcraft_model::defaults::SLIDE_SIZES {
                 if ui.selectable_label(preset == *label, tl(ui, label)).clicked() {
                     d.fields.insert("preset".into(), label.to_string());
@@ -171,13 +171,17 @@ fn dlg_header_footer(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         // NexusOffice: the label in the interface's language, naming the list.
         let name = tl(ui, "Format:");
         field_row(ui, &name, true, |ui, width, field| {
-            let combo = craft_ui::ComboBox::from_id_salt("hf-date-format").selected_text(label).width(width).show_ui(ui, |ui| {
-                for (kind, sample) in &rows {
-                    if ui.selectable_label(fmt == *kind, sample).clicked() {
-                        d.fields.insert("dateFormat".into(), (*kind).to_string());
+            let combo = craft_ui::ComboBox::from_id_salt("hf-date-format")
+                .icon(crate::nexus_combo::chevron)
+                .selected_text(label)
+                .width(width)
+                .show_ui(ui, |ui| {
+                    for (kind, sample) in &rows {
+                        if ui.selectable_label(fmt == *kind, sample).clicked() {
+                            d.fields.insert("dateFormat".into(), (*kind).to_string());
+                        }
                     }
-                }
-            });
+                });
             let _ = combo.response.labelled_by(field);
         });
     });
@@ -281,16 +285,17 @@ fn dlg_setup_show(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let name = tl(ui, "Slides");
     field_row(ui, &name, false, |ui, width, field| {
         let label = if chosen.is_empty() { tl(ui, "All slides").into_owned() } else { chosen.clone() };
-        let combo = craft_ui::ComboBox::from_id_salt("setup_custom").selected_text(label).width(width).show_ui(ui, |ui| {
-            if ui.selectable_label(chosen.is_empty(), tl(ui, "All slides")).clicked() {
-                d.fields.insert("custom".into(), String::new());
-            }
-            for n in &names {
-                if ui.selectable_label(&chosen == n, n).clicked() {
-                    d.fields.insert("custom".into(), n.clone());
+        let combo =
+            craft_ui::ComboBox::from_id_salt("setup_custom").icon(crate::nexus_combo::chevron).selected_text(label).width(width).show_ui(ui, |ui| {
+                if ui.selectable_label(chosen.is_empty(), tl(ui, "All slides")).clicked() {
+                    d.fields.insert("custom".into(), String::new());
                 }
-            }
-        });
+                for n in &names {
+                    if ui.selectable_label(&chosen == n, n).clicked() {
+                        d.fields.insert("custom".into(), n.clone());
+                    }
+                }
+            });
         let _ = combo.response.labelled_by(field);
     });
     let (ok, cancel) = buttons(ui, "OK");
@@ -435,6 +440,7 @@ fn dlg_bullets(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     field_row(ui, &name, false, |ui, width, field| {
         let colors = colors.map(|(k, l)| (k, tl(ui, l)));
         let combo = craft_ui::ComboBox::from_id_salt("bullet-color")
+            .icon(crate::nexus_combo::chevron)
             .selected_text(colors.iter().find(|c| c.0 == color).map_or(tl(ui, "Automatic"), |c| c.1.clone()))
             .width(width)
             .show_ui(ui, |ui| {
@@ -543,13 +549,14 @@ fn dlg_action(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ];
         let shown = targets.iter().find(|t| t.0 == kind).map_or("Next Slide", |t| t.1);
         ui.add_enabled_ui(hyperlink, |ui| {
-            let combo = craft_ui::ComboBox::from_id_salt("action-target").selected_text(tl(ui, shown)).show_ui(ui, |ui| {
-                for (k, l) in targets {
-                    if ui.selectable_label(kind == k, tl(ui, l)).clicked() {
-                        d.fields.insert("kind".into(), k.into());
+            let combo =
+                craft_ui::ComboBox::from_id_salt("action-target").icon(crate::nexus_combo::chevron).selected_text(tl(ui, shown)).show_ui(ui, |ui| {
+                    for (k, l) in targets {
+                        if ui.selectable_label(kind == k, tl(ui, l)).clicked() {
+                            d.fields.insert("kind".into(), k.into());
+                        }
                     }
-                }
-            });
+                });
             let _ = combo.response.labelled_by(field.id);
         });
     });
@@ -680,6 +687,7 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         let name = tl(ui, "Print layout:");
         field_row(ui, &name, false, |ui, width, field| {
             let combo = craft_ui::ComboBox::from_id_salt("pdf_layout")
+                .icon(crate::nexus_combo::chevron)
                 .width(width)
                 .selected_text(tl(
                     ui,
@@ -768,11 +776,14 @@ fn dlg_replace_fonts(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let mut to = d.get("to", "");
     let name = tl(ui, "Replace:");
     field_row(ui, &name, false, |ui, width, field| {
-        let combo = craft_ui::ComboBox::from_id_salt("rf_from").width(width).selected_text(from.clone()).show_ui(ui, |ui| {
-            for f in &used {
-                ui.selectable_value(&mut from, f.clone(), f);
-            }
-        });
+        let combo = craft_ui::ComboBox::from_id_salt("rf_from").icon(crate::nexus_combo::chevron).width(width).selected_text(from.clone()).show_ui(
+            ui,
+            |ui| {
+                for f in &used {
+                    ui.selectable_value(&mut from, f.clone(), f);
+                }
+            },
+        );
         let _ = combo.response.labelled_by(field);
     });
     let name = tl(ui, "With:");

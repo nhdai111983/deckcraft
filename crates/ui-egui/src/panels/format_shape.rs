@@ -358,13 +358,13 @@ fn size_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, x: dec
             let from = tl(ui, "From").into_owned();
             ui.label_cell(FIELD_W, from.as_str());
             let (corner, middle) = (tl(ui, "Top Left Corner").into_owned(), tl_in(ui, "origin", "center", "Center"));
-            let combo = craft_ui::ComboBox::from_id_salt("fmt-origin").selected_text(if center { middle.as_str() } else { corner.as_str() }).show_ui(
-                ui,
-                |ui| {
+            let combo = craft_ui::ComboBox::from_id_salt("fmt-origin")
+                .icon(crate::nexus_combo::chevron)
+                .selected_text(if center { middle.as_str() } else { corner.as_str() })
+                .show_ui(ui, |ui| {
                     ui.selectable_value(&mut center, false, corner.as_str());
                     ui.selectable_value(&mut center, true, middle.as_str());
-                },
-            );
+                });
             combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, from.as_str()));
         })
     });
@@ -653,13 +653,17 @@ fn line_choice(app: &mut SlideApp, ui: &mut Ui, label: &str, key: &str, current:
         let field = ui.label_cell(FIELD_W, tl(ui, label));
         let shown = items.iter().find(|(_, v)| *v == current).map_or(current, |(l, _)| *l);
         let names: Vec<_> = items.iter().map(|(l, _)| tl(ui, l)).collect();
-        let combo = craft_ui::ComboBox::from_id_salt(("fmt-line", key)).selected_text(tl(ui, shown)).width(120.0).show_ui(ui, |ui| {
-            for ((_, v), l) in items.iter().zip(&names) {
-                if ui.selectable_label(*v == current, l.as_ref()).clicked() {
-                    run(app, "shape.line", json!({key: v}));
+        let combo = craft_ui::ComboBox::from_id_salt(("fmt-line", key))
+            .icon(crate::nexus_combo::chevron)
+            .selected_text(tl(ui, shown))
+            .width(120.0)
+            .show_ui(ui, |ui| {
+                for ((_, v), l) in items.iter().zip(&names) {
+                    if ui.selectable_label(*v == current, l.as_ref()).clicked() {
+                        run(app, "shape.line", json!({key: v}));
+                    }
                 }
-            }
-        });
+            });
         let _ = combo.response.labelled_by(field.id);
     });
 }
@@ -814,13 +818,16 @@ fn picture_fill_options(app: &mut SlideApp, ui: &mut Ui, id: u32, pf: &deckcraft
                     let field = ui.label_cell(FIELD_W, tl(ui, label));
                     let shown = opts.iter().find(|(k, _)| k == cur).map_or(opts[0].1, |(_, l)| *l);
                     let names: Vec<_> = opts.iter().map(|(_, l)| tl(ui, l)).collect();
-                    let combo = craft_ui::ComboBox::from_id_salt(("picfill", id, key)).selected_text(tl(ui, shown)).show_ui(ui, |ui| {
-                        for ((k, _), l) in opts.iter().zip(&names) {
-                            if ui.selectable_label(*k == cur.as_str(), l.as_ref()).clicked() {
-                                run(app, "shape.fill", json!({"pictureProps": {key: k}}));
+                    let combo = craft_ui::ComboBox::from_id_salt(("picfill", id, key))
+                        .icon(crate::nexus_combo::chevron)
+                        .selected_text(tl(ui, shown))
+                        .show_ui(ui, |ui| {
+                            for ((k, _), l) in opts.iter().zip(&names) {
+                                if ui.selectable_label(*k == cur.as_str(), l.as_ref()).clicked() {
+                                    run(app, "shape.fill", json!({"pictureProps": {key: k}}));
+                                }
                             }
-                        }
-                    });
+                        });
                     let _ = combo.response.labelled_by(field.id);
                 });
             }
@@ -873,13 +880,18 @@ fn three_d_combo(app: &mut SlideApp, ui: &mut Ui, id: u32, label: &str, key: &st
             t => t.into_owned(),
         };
         let names: Vec<String> = options.iter().map(|o| name(o)).collect();
-        let combo = craft_ui::ComboBox::from_id_salt(("3d", id, key)).selected_text(name(cur)).width(150.0).truncate().show_ui(ui, |ui| {
-            for (o, name) in options.iter().zip(names) {
-                if ui.selectable_label(*o == cur, name).clicked() {
-                    run(app, "shape.effects", json!({"threeD": {key: o}}));
+        let combo = craft_ui::ComboBox::from_id_salt(("3d", id, key))
+            .icon(crate::nexus_combo::chevron)
+            .selected_text(name(cur))
+            .width(150.0)
+            .truncate()
+            .show_ui(ui, |ui| {
+                for (o, name) in options.iter().zip(names) {
+                    if ui.selectable_label(*o == cur, name).clicked() {
+                        run(app, "shape.effects", json!({"threeD": {key: o}}));
+                    }
                 }
-            }
-        });
+            });
         let _ = combo.response.labelled_by(field.id);
     });
 }

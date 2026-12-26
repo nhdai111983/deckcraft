@@ -111,7 +111,7 @@ fn combo_rows(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart, i: usize) {
     let names = COMBO_TYPES.map(|k| crate::ribbon::chart_name(ui, k).into_owned());
     let shown = crate::ribbon::chart_name(ui, kind).into_owned();
     let said = crate::i18n::current(ui.ctx()).fill("Chart type of {name}", &[("name", &s.name)]);
-    let combo = craft_ui::ComboBox::from_id_salt("kind").selected_text(shown).width(190.0).show_ui(ui, |ui| {
+    let combo = craft_ui::ComboBox::from_id_salt("kind").icon(crate::nexus_combo::chevron).selected_text(shown).width(190.0).show_ui(ui, |ui| {
         for (k, name) in COMBO_TYPES.iter().zip(&names) {
             if ui.selectable_label(*k == kind, name.as_str()).clicked() {
                 pick = Some(json!({"type": format!("{k:?}")}));

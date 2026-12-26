@@ -19,13 +19,17 @@ pub(super) fn gif_options(app: &SlideApp, ui: &mut Ui, d: &mut Dialog) -> Result
     ui.add_space(4.0);
     let name = tl(ui, "Size:");
     crate::nexus_dialog::field_row(ui, &name, false, |ui, width, field| {
-        let combo = craft_ui::ComboBox::from_id_salt("gif_size").width(width).selected_text(tl(ui, size_label(&size))).show_ui(ui, |ui| {
-            for k in SIZE_PRESETS.iter().map(|(k, _)| *k).chain(["custom"]) {
-                if ui.selectable_label(size == k, tl(ui, size_label(k))).clicked() {
-                    d.fields.insert("gifSize".into(), k.into());
+        let combo = craft_ui::ComboBox::from_id_salt("gif_size")
+            .icon(crate::nexus_combo::chevron)
+            .width(width)
+            .selected_text(tl(ui, size_label(&size)))
+            .show_ui(ui, |ui| {
+                for k in SIZE_PRESETS.iter().map(|(k, _)| *k).chain(["custom"]) {
+                    if ui.selectable_label(size == k, tl(ui, size_label(k))).clicked() {
+                        d.fields.insert("gifSize".into(), k.into());
+                    }
                 }
-            }
-        });
+            });
         let _ = combo.response.labelled_by(field);
     });
     if size == "custom" {

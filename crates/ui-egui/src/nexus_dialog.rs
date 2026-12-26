@@ -109,7 +109,10 @@ const TITLE_PAD: i8 = 6;
 pub fn window<'a>(ctx: &egui::Context, title: String, id: egui::Id) -> egui::Window<'a> {
     // egui gives the title bar this margin above and below the title: a full one made it half as
     // high again as the other apps'. [`body`] adds the rest around the contents.
-    let frame = egui::Frame::window(&ctx.global_style()).inner_margin(egui::Margin::symmetric(GAP_L as i8, TITLE_PAD));
+    // White under the tinted title bar, as in the other apps.
+    let t = Tokens::get(ctx);
+    let fill = if t.dark { t.card } else { Color32::WHITE };
+    let frame = egui::Frame::window(&ctx.global_style()).fill(fill).inner_margin(egui::Margin::symmetric(GAP_L as i8, TITLE_PAD));
     // A tall dialog moves up as far as it needs to fit (its last height, from the previous frame).
     let screen = ctx.content_rect().height();
     let last = ctx.memory(|m| m.area_rect(id)).map_or(0.0, |r| r.height());
@@ -117,6 +120,7 @@ pub fn window<'a>(ctx: &egui::Context, title: String, id: egui::Id) -> egui::Win
     // Room before the title as wide as the close button after it: egui centres a title in what the
     // button leaves, which stands it left of the middle.
     let heading = egui::TextStyle::Heading.resolve(&ctx.global_style());
+    let title = RichText::new(title).font(theme::bold(heading.size));
     let side = ctx.fonts_mut(|f| f.row_height(&heading));
     let balance = egui::Atom::custom(egui::IdSalt::new("nexus_title_balance"), egui::Vec2::splat(side));
     egui::Window::new((balance, title)).id(id).collapsible(false).resizable(false).frame(frame).anchor(egui::Align2::CENTER_TOP, vec2(0.0, top))

@@ -350,7 +350,7 @@ fn save_state(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
         ui.painter().rect_filled(r, 6.0, t.hover);
     }
     if saved {
-        icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + 16.0, r.center().y), vec2(15.0, 15.0)), Icon::Check, color, false);
+        icons::paint_mono(ui.painter(), Rect::from_center_size(pos2(r.min.x + 16.0, r.center().y), vec2(15.0, 15.0)), Icon::Check, color);
     }
     let x = r.min.x + 8.0 + icon_w;
     ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, &text, font, color);
