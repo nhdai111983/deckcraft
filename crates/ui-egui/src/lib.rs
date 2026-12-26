@@ -41,6 +41,7 @@ pub mod nexus_wordart;
 #[cfg(test)]
 mod nexus_wordart_tests;
 pub mod nexus_wps;
+mod nexus_zoom;
 pub mod opening;
 pub mod presenter;
 pub mod ribbon;
