@@ -71,6 +71,12 @@ pub(super) fn chart(s: &mut Session, p: &Value) -> Result<Value> {
     if kind == ChartType::Waterfall && p.get("categories").is_none() && p.get("series").is_none() {
         nexus_chart::start_waterfall(&mut c);
     }
+    if kind == ChartType::Funnel {
+        c.data_labels = true;
+        if p.get("categories").is_none() && p.get("series").is_none() {
+            nexus_chart::start_funnel(&mut c);
+        }
+    }
     let free = nexus_chart::unchosen_formats(&c);
     nexus_chart::dress(&mut c, &free);
     let size = s.doc()?.doc.slide_size;
@@ -100,6 +106,9 @@ pub(super) fn chart_type_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         }
         if c.kind != k && nexus_chart::role_fills(c).is_some() {
             nexus_chart::repaint(c, Some(Default::default()));
+        }
+        if k == ChartType::Funnel && c.kind != k {
+            c.data_labels = true;
         }
         c.kind = k;
         let roles = nexus_chart::role_fills(c);

@@ -153,6 +153,9 @@ fn chart_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
         ("Horizontal Axis Title", "category", c.axis_titles.0.clone()),
         ("Vertical Axis Title", "value", c.axis_titles.1.clone()),
     ] {
+        if key != "title" && !super::nexus_chart_series::has_axes(c.kind) {
+            continue;
+        }
         let now = now.unwrap_or_default();
         let memo = egui::Id::unique(("nx_chart_title", id, key));
         // The draft lives while its box has focus; otherwise the box shows what the chart has.
@@ -172,7 +175,7 @@ fn chart_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape) {
         ui.add_space(4.0);
     }
     ui.add_space(4.0);
-    if ui.button(tl(ui, "Axis Options…")).clicked() {
+    if super::nexus_chart_series::has_axes(c.kind) && ui.button(tl(ui, "Axis Options…")).clicked() {
         app.dialog = Some(crate::dialogs::Dialog::new("chartAxis"));
     }
     super::nexus_chart_series::show(app, ui, id, c);

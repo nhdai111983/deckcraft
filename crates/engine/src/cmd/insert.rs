@@ -138,7 +138,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Format Chart Series",
             ["Chart Design", "Type"],
             None,
-            "{index: series, type?: column|stackedColumn|line|lineMarkers|area, secondaryAxis?: bool (both only in a combo chart), color?: #RRGGBB|accent1…6|null for the palette's, role?: increase|decrease|total (a waterfall's bars the colour is for), dataLabels?: bool|null for the chart's, markers?: bool (a dot at each point of a radar), numberFormat?: string|null, id?}",
+            "{index: series, type?: column|stackedColumn|line|lineMarkers|area, secondaryAxis?: bool (both only in a combo chart), color?: #RRGGBB|accent1…6|null for the palette's, role?: increase|decrease|total (a waterfall's bars the colour is for), point?: index (the one point the colour is for), dataLabels?: bool|null for the chart's, markers?: bool (a dot at each point of a radar), numberFormat?: string|null, id?}",
             has_selection,
             nexus_chart::series
         ),
