@@ -66,7 +66,15 @@ pub fn specs() -> Vec<CommandSpec> {
             has_selection,
             move_by
         ),
-        cmd!("shape.resize", "Size", ["Shape Format", "Size"], None, "{w?: pt, h?: pt, lockAspect?: bool, ids?}", has_selection, resize),
+        cmd!(
+            "shape.resize",
+            "Size",
+            ["Shape Format", "Size"],
+            None,
+            "{w?: pt, h?: pt, lockAspect?: bool (default: with one side given, the shape's own Lock aspect ratio), ids?}",
+            has_selection,
+            resize
+        ),
         cmd!("shape.setBounds", "Position and Size", [], None, "{x, y, w, h, ids?}", has_selection, set_bounds),
         cmd!(
             "shape.rotate",
@@ -82,7 +90,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Size and Position…",
             ["Shape Format", "Size"],
             None,
-            "{x?, y?: pt, w?, h?: pt, rot?: deg, scaleW?, scaleH?: percent of the current size (100 = unchanged), lockAspect?: bool, ids?} — with none of those keys, opens the dialog",
+            "{x?, y?: pt, w?, h?: pt, rot?: deg, scaleW?, scaleH?: percent of the current size (100 = unchanged), lockAspect?: bool (default: with one side given, the shape's own), setLock?: true (keeps `lockAspect` as the shape's own), ids?} — with none of those keys, opens the dialog",
             has_selection,
             size_position
         ),
@@ -145,6 +153,16 @@ pub fn specs() -> Vec<CommandSpec> {
             "{locked?: bool (default: toggle), ids?} (a group locks or unlocks with everything in it)",
             has_selection,
             lock
+        ),
+        // NexusOffice: Lock aspect ratio is kept with the shape.
+        cmd!(
+            "shape.lockAspect",
+            "Lock aspect ratio",
+            ["Shape Format", "Size"],
+            None,
+            "{on?: bool (default: toggle), ids?}: the shape's width and height change together, also when a corner is dragged",
+            has_selection,
+            size::lock_aspect
         ),
         cmd!("shape.setDefault", "Set as Default Shape", [], None, "{}", has_selection, set_default),
         cmd!(
@@ -218,8 +236,10 @@ fn move_by(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn resize(s: &mut Session, p: &Value) -> Result<Value> {
     let (w, h) = (f64_param(p, "w").map(|v| v.max(0.0)), f64_param(p, "h").map(|v| v.max(0.0)));
-    let lock = bool_or(p, "lockAspect", false);
+    let asked = bool_param(p, "lockAspect");
     edit_geometry(s, p, "shape.resize", |sh| {
+        // NexusOffice: one side given follows the shape's own Lock aspect ratio; both are both.
+        let lock = asked.unwrap_or(sh.keeps_aspect() && w.is_some() != h.is_some());
         if let Some(x) = sh.xfrm.as_mut() {
             let ar = if x.h > 0.0 { x.w / x.h } else { 1.0 };
             let (cx, cy) = (x.x + x.w / 2.0, x.y + x.h / 2.0);

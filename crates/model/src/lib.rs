@@ -344,6 +344,10 @@ pub struct Shape {
     pub text: Option<TextBody>,
     pub hidden: bool,
     pub locked: bool,
+    /// NexusOffice: Lock aspect ratio. `None`: as its kind has it, on for pictures and clips, off
+    /// for the others ([`Shape::keeps_aspect`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lock_aspect: Option<bool>,
     /// Text box (`txBox="1"`): no fill, autosize, wrap off by default.
     pub text_box: bool,
     /// Alt text.
@@ -427,6 +431,7 @@ impl Default for Shape {
             text: None,
             hidden: false,
             locked: false,
+            lock_aspect: None,
             text_box: false,
             descr: String::new(),
             title: String::new(),
@@ -445,6 +450,10 @@ impl Shape {
     /// the master's other-text style as PowerPoint's does.
     pub fn table_cell(body: text::TextBody) -> Shape {
         Shape { text: Some(body), kind: ShapeKind::Table(Table::default()), ..Default::default() }
+    }
+    /// NexusOffice: whether a change of its width changes its height with it, and the other way round.
+    pub fn keeps_aspect(&self) -> bool {
+        self.lock_aspect.unwrap_or(matches!(self.kind, ShapeKind::Picture { .. } | ShapeKind::Media(_)))
     }
     pub fn is_placeholder(&self) -> bool {
         self.ph.is_some()

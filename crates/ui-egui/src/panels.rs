@@ -432,3 +432,7 @@ mod tests {
 
 #[cfg(test)]
 mod thesaurus_tests;
+
+#[cfg(test)]
+#[path = "panels/nexus_aspect_tests.rs"]
+mod nexus_aspect_tests;

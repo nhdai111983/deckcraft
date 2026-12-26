@@ -1900,6 +1900,7 @@ fn shape_from(s: craft_pptx::Shape) -> deckcraft_model::Shape {
         text: s.text.map(text_body_from),
         hidden: s.hidden,
         locked: s.locked,
+        lock_aspect: None,
         text_box: s.text_box,
         descr: s.descr,
         title: s.title,
