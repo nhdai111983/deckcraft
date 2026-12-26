@@ -72,16 +72,12 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
         if lbl.clicked() {
             let _ = app.run("view.zoomDialog", json!({}));
         }
-        if small_icon(&mut right, Icon::ZoomIn, "Zoom In", false).clicked() {
+        if small_icon(&mut right, Icon::Plus, "Zoom In", false).clicked() {
             let _ = app.run("view.zoomIn", json!({}));
         }
         // Slider 10%–400% (log scale).
         let mut zp = crate::zoom_percent(app.ui.zoom.unwrap_or(app.canvas_scale)).clamp(*crate::ZOOM_PERCENT.start(), *crate::ZOOM_PERCENT.end());
-        // egui 0.37 gives a slider its own width and the theme's control height; ask for exactly
-        // those so the status row stays consistent with every other control without hard-coding
-        // a size the slider would override anyway.
-        let slider_size = vec2(right.spacing().slider_width, right.spacing().interact_size.y);
-        let s = right.add_sized(slider_size, egui::Slider::new(&mut zp, crate::ZOOM_PERCENT).logarithmic(true).show_value(false));
+        let s = crate::nexus_zoom::slider(&mut right, egui::Slider::new(&mut zp, crate::ZOOM_PERCENT).logarithmic(true).show_value(false));
         // The status bar has no room for a visible "Zoom" label; name the slider for assistive
         // technology only, leaving its geometry unchanged. Its value is the percentage shown.
         let shown = format!("{}%", zp.round());
@@ -90,7 +86,7 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
         if s.changed() {
             app.ui.zoom = Some(crate::zoom_scale(zp));
         }
-        if small_icon(&mut right, Icon::ZoomOut, "Zoom Out", false).clicked() {
+        if small_icon(&mut right, Icon::Minus, "Zoom Out", false).clicked() {
             let _ = app.run("view.zoomOut", json!({}));
         }
         right.add_space(8.0);
