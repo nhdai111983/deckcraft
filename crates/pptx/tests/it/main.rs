@@ -17,6 +17,7 @@ mod malformed;
 mod master_text_styles;
 mod math_ns;
 mod media_timing;
+mod nexus_chart_style;
 mod nexus_chart_workbook;
 mod notes;
 mod ole;
