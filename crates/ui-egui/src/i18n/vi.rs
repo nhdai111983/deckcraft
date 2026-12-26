@@ -1634,7 +1634,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Rounded", "Bo góc"),
     ("Simple, white", "Đơn giản, trắng"),
     ("Captions under pictures", "Chú thích dưới ảnh"),
-    ("ALL pictures black and white", "TẤT CẢ ảnh đen trắng"),
+    ("ALL pictures black and white", "Tất cả ảnh đen trắng"),
     ("Album theme", "Chủ đề album"),
     ("Update", "Cập nhật"),
     ("Select a picture to rotate it or change brightness and contrast", "Chọn một ảnh để xoay hoặc đổi độ sáng, độ tương phản"),

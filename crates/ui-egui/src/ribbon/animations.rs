@@ -163,7 +163,8 @@ pub(super) fn animations(app: &mut SlideApp, ui: &mut Ui) {
                     deckcraft_model::AnimStart::WithPrevious => "With Previous",
                     deckcraft_model::AnimStart::AfterPrevious => "After Previous",
                 });
-                dropdown(ui, "Start", s.unwrap_or(""), 112.0, cur.is_some(), |ui| {
+                let shown = s.map_or_else(String::new, |s| crate::i18n::tr(ui.ctx(), s).to_string());
+                dropdown(ui, "Start", &shown, 112.0, cur.is_some(), |ui| {
                     for (l, v) in [("On Click", "onClick"), ("With Previous", "withPrevious"), ("After Previous", "afterPrevious")] {
                         if ui.button(crate::i18n::tl(ui, l)).clicked() {
                             run(app, "animation.timing", json!({"start": v}));
