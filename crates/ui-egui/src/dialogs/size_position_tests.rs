@@ -71,3 +71,28 @@ fn lock_aspect_from_the_dialog_scales_height() {
     h.run_steps(2);
     assert_eq!(box_of(h.state(), id), (40.0, 50.0, 288.0, 144.0, 0.0));
 }
+
+#[test]
+fn ok_leaves_the_other_shapes_own_lock_alone() {
+    let mut h = harness();
+    let insert = |h: &mut Harness<'static, SlideApp>, x: f64| {
+        h.state_mut().session.execute("shape.insert", &json!({"preset": "rect", "rect": [x, 50.0, 200.0, 100.0]})).unwrap()["id"].as_u64().unwrap()
+    };
+    let (a, b) = (insert(&mut h, 40.0), insert(&mut h, 300.0));
+    let s = &mut h.state_mut().session;
+    s.execute("shape.lockAspect", &json!({"ids": [a], "on": true})).unwrap();
+    s.execute("edit.select", &json!({"ids": [a, b]})).unwrap();
+    let locked = |app: &SlideApp, id: u64| app.session.active().unwrap().shape(deckcraft_model::ShapeId(id as u32)).unwrap().keeps_aspect();
+    assert!(locked(h.state(), a) && !locked(h.state(), b));
+    h.state_mut().run("shape.sizePosition", json!({})).unwrap();
+    h.run_steps(2);
+    assert_eq!(h.state().dialog.as_ref().unwrap().fields.get("lock").map(String::as_str), Some("1"), "the box shows the first shape's lock");
+    h.state_mut().dialog.as_mut().unwrap().fields.insert("w".into(), "4".into());
+    h.run_steps(1);
+    h.get_by_label("OK").click_accesskit();
+    h.run_steps(2);
+    assert!(h.state().dialog.is_none());
+    assert!(box_of(h.state(), b).2 > 200.0, "the size was applied");
+    assert!(!locked(h.state(), b), "a lock the reader did not touch is not written on the other shape");
+    assert!(locked(h.state(), a));
+}
