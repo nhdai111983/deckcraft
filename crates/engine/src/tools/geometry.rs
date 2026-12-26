@@ -277,9 +277,10 @@ impl Session {
         nx
     }
 
-    /// NexusOffice: after the snap, a box that keeps its aspect (width ÷ height, `ratio`) follows the
+    /// NexusOffice: after the snap, a box that keeps its aspect (width ÷ height, `ratio`; none when it is free) follows the
     /// side whose edge moved the least to its line; the other side comes along, off its own line.
-    pub(super) fn keep_ratio(&mut self, before: &Xfrm, snapped: Xfrm, handle: u8, ratio: f64) -> Xfrm {
+    pub(super) fn keep_ratio(&mut self, before: &Xfrm, snapped: Xfrm, handle: u8, ratio: Option<f64>) -> Xfrm {
+        let Some(ratio) = ratio else { return snapped };
         let (dw, dh) = ((snapped.w - before.w).abs(), (snapped.h - before.h).abs());
         if !matches!(handle, 0 | 2 | 4 | 6) || !ratio.is_finite() || ratio <= 1e-9 || (dw <= 1e-9 && dh <= 1e-9) {
             return snapped;

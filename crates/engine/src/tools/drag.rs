@@ -38,7 +38,7 @@ impl Session {
                 let keep_aspect = mods.shift || self.keeps_aspect(id);
                 let nx = resize_box(&orig, handle, p - start, keep_aspect, mods.alt);
                 let snapped = self.snap_resize(nx, handle, &ids, tol);
-                let nx = if keep_aspect { self.keep_ratio(&nx, snapped, handle, orig.w / orig.h) } else { snapped };
+                let nx = self.keep_ratio(&nx, snapped, handle, keep_aspect.then_some(orig.w / orig.h));
                 let sx = if orig.w > 1e-9 { (nx.w / orig.w) * if nx.flip_h != orig.flip_h { -1.0 } else { 1.0 } - 1.0 } else { 0.0 };
                 let sy = if orig.h > 1e-9 { (nx.h / orig.h) * if nx.flip_v != orig.flip_v { -1.0 } else { 1.0 } - 1.0 } else { 0.0 };
                 let div = if mods.alt { 2.0 } else { 1.0 };
