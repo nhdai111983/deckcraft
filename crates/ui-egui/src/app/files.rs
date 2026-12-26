@@ -412,9 +412,18 @@ impl SlideApp {
                 let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                 source["name"] = json!(name);
                 source["data"] = json!(deckcraft_engine::cmd::base64_encode(&bytes));
+                // NexusOffice: read off the window, with a picture of each slide; what went wrong is
+                // said in the dialog.
+                let mut d = dialogs::Dialog::new("reuseSlides");
+                d.params = json!({"path": path, "source": source, "keep": keep, "slides": []});
+                self.reuse_preview = Some(dialogs::nexus_reuse::Preview::start(source["name"].as_str().unwrap_or_default().into(), bytes));
+                self.reuse_target = Some(self.capture_file_target());
+                self.dialog = Some(d);
+                return;
             }
             Some(Err(e)) => {
-                self.set_status(e.to_string());
+                let msg = crate::i18n::open_error(self.ui.language, &e.to_string(), path);
+                self.notify(msg);
                 return;
             }
             None => source["path"] = json!(path),

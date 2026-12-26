@@ -254,6 +254,8 @@ pub struct SlideApp {
     anim_preview: Option<AnimPreview>,
     /// Where the Reuse Slides picker inserts: the presentation and slide current when it opened.
     reuse_target: Option<FileTarget>,
+    /// NexusOffice: the file Reuse Slides is choosing from, with its slides' pictures.
+    reuse_preview: Option<dialogs::nexus_reuse::Preview>,
     /// Audio/video playback (editor control bar, slide show, `media.*` commands).
     pub media: media::MediaHost,
     pub status: Option<(String, f64)>,

@@ -86,7 +86,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Duplicate Selected Slides", "Nhân đôi trang chiếu đã chọn"),
     ("Slides from Outline…", "Trang chiếu từ dàn ý…"),
     ("Reuse Slides…", "Dùng lại trang chiếu…"),
-    ("Reuse Slides (Keep Source Formatting)…", "Dùng lại trang chiếu (giữ định dạng nguồn)…"),
+    ("Reuse Slides (Keep Source Formatting)…", "Dùng lại trang chiếu (giữ định dạng gốc)…"),
     ("Choosing a presentation to reuse needs the desktop app", "Chọn bản trình chiếu để dùng lại cần ứng dụng máy tính"),
     ("Reset", "Đặt lại"),
     ("Section", "Phần"),
@@ -1534,7 +1534,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Preview: {text}", "Xem trước: {text}"),
     ("As:", "Dán dưới dạng:"),
     ("Use Destination Theme", "Dùng chủ đề đích"),
-    ("Keep Source Formatting", "Giữ định dạng nguồn"),
+    ("Keep Source Formatting", "Giữ định dạng gốc"),
     ("Picture (PNG)", "Ảnh (PNG)"),
     ("Keep Text Only", "Chỉ giữ văn bản"),
     // ---- Find and Replace
@@ -2026,8 +2026,13 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Select All", "Chọn tất cả"),
     ("Select None", "Bỏ chọn tất cả"),
     ("{n}  (no title)", "{n}  (không có tiêu đề)"),
-    ("Keep source formatting", "Giữ định dạng nguồn"),
-    ("Tick at least one slide to insert", "Hãy chọn ít nhất một trang chiếu để chèn"),
+    ("Keep source formatting", "Giữ định dạng gốc"),
+    ("{n} of {total} selected", "Đã chọn {n}/{total}"),
+    ("Reading {name}…", "Đang đọc {name}…"),
+    (
+        "{name} has a password. Open it, take its password off, save it, then choose it again.",
+        "“{name}” có mật khẩu. Hãy mở tệp, bỏ mật khẩu, lưu lại rồi chọn lại tệp này.",
+    ),
     // Upstream's Columns dialog (Home › Paragraph › Columns › More Columns…).
     ("Number:", "Số cột:"),
     ("Spacing (in):", "Khoảng cách (cm):"),
