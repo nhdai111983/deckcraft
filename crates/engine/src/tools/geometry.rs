@@ -277,6 +277,31 @@ impl Session {
         nx
     }
 
+    /// NexusOffice: after the snap, a box that keeps its aspect (width ÷ height, `ratio`) follows the
+    /// side whose edge moved the least to its line; the other side comes along, off its own line.
+    pub(super) fn keep_ratio(&mut self, before: &Xfrm, snapped: Xfrm, handle: u8, ratio: f64) -> Xfrm {
+        let (dw, dh) = ((snapped.w - before.w).abs(), (snapped.h - before.h).abs());
+        if !matches!(handle, 0 | 2 | 4 | 6) || !ratio.is_finite() || ratio <= 1e-9 || (dw <= 1e-9 && dh <= 1e-9) {
+            return snapped;
+        }
+        let mut x = snapped;
+        let by_width = dh <= 1e-9 || (dw > 1e-9 && dw <= dh);
+        if by_width {
+            x.h = x.w / ratio;
+            // A top edge that was dragged gives way; the bottom one stays where it is.
+            if matches!(handle, 0 | 2) != x.flip_v {
+                x.y = snapped.y + snapped.h - x.h;
+            }
+        } else {
+            x.w = x.h * ratio;
+            if matches!(handle, 0 | 6) != x.flip_h {
+                x.x = snapped.x + snapped.w - x.w;
+            }
+        }
+        self.tool.guides.retain(|g| g.vertical == by_width);
+        x
+    }
+
     /// One ink sample. No device reading is full pen width (`1`), not the old placeholder `0.5`.
     pub(super) fn ink_sample(&self, p: Point) -> (f64, f64, f32) {
         let pressure = match self.tool.pressure {
