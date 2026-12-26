@@ -46,7 +46,7 @@ pub(super) fn chart_axis_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog)
         ui.add_space(4.0);
         // The problem in the interface's language (the command's own is English).
         let err = crate::i18n::message(crate::i18n::current(ui.ctx()), &err);
-        ui.label(egui::RichText::new(err).color(Color32::from_rgb(0xB0, 0x30, 0x30)));
+        ui.label(crate::nexus_dialog::roomy(egui::RichText::new(err).color(Color32::from_rgb(0xB0, 0x30, 0x30)), 13.0));
     }
     let (ok, cancel) = buttons(ui, "OK");
     if ok {

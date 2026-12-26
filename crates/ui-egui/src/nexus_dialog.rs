@@ -140,10 +140,27 @@ pub fn section(ui: &mut Ui, text: &str) {
     ui.label(RichText::new(tl(ui, text)).color(t.text_dim));
 }
 
+/// From one line of a wrapped sentence to the next, in parts of the text's size. The interface
+/// face's own lines are hardly higher than its letters, so the marks under one line of Vietnamese
+/// touched those over the next.
+const LINE: f32 = 1.5;
+
+/// `text`, drawn `size` points high, with [`LINE`] between its lines.
+pub fn roomy(text: RichText, size: f32) -> RichText {
+    text.line_height(Some((size * LINE).round()))
+}
+
+/// A sentence in a dialog (already in the interface language), which may wrap. egui's labels
+/// take their line height from the text alone, not from the style: a dialog's sentences go here.
+pub fn sentence(ui: &mut Ui, text: impl Into<String>) -> egui::Response {
+    let size = egui::TextStyle::Body.resolve(ui.style()).size;
+    ui.label(roomy(RichText::new(text), size))
+}
+
 /// A smaller muted note under a control.
 pub fn hint(ui: &mut Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
-    ui.add(egui::Label::new(RichText::new(tl(ui, text)).size(11.5).color(t.text_dim)).wrap());
+    ui.add(egui::Label::new(roomy(RichText::new(tl(ui, text)).size(11.5), 11.5).color(t.text_dim)).wrap());
 }
 
 /// The spacing and sizes of a dialog's controls, on the dialog's own `ui`: every control is

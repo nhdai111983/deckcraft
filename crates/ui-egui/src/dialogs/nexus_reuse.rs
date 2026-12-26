@@ -240,7 +240,7 @@ pub(super) fn show(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or(path);
     ui.set_width(TILE_W * COLUMNS as f32 + GAP * (COLUMNS - 1) as f32 + 24.0);
     if let Some(error) = d.params.get("error").and_then(Value::as_str) {
-        ui.label(error);
+        nexus_dialog::sentence(ui, error);
         return nexus_dialog::footer_with(ui, &[], "Close", true).primary;
     }
     if app.reuse_preview.as_ref().is_some_and(|p| p.reading.is_some()) {
@@ -260,7 +260,7 @@ pub(super) fn show(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             Some((usize::try_from(x.get("index")?.as_u64()?).ok()?, x.get("title").and_then(Value::as_str).unwrap_or("").trim().to_string()))
         })
         .collect();
-    ui.label(lang.fill("Insert slides from {name} after the current slide:", &[("name", &name)]));
+    nexus_dialog::sentence(ui, lang.fill("Insert slides from {name} after the current slide:", &[("name", &name)]));
     match d.params.get("lost").and_then(Value::as_u64).unwrap_or(0) {
         0 => {}
         lost => {

@@ -62,7 +62,8 @@ pub(super) fn encrypt_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) ->
     let first = password_box(ui, d, "Password:", "password", true);
     d.fields.insert("focused".into(), "1".into());
     let second = password_box(ui, d, "Reenter password:", "confirm", false);
-    ui.label(tl(ui, "A lost or forgotten password can't be recovered. Saved as .pptx, the presentation opens only with it."));
+    let said = tl(ui, "A lost or forgotten password can't be recovered. Saved as .pptx, the presentation opens only with it.");
+    crate::nexus_dialog::sentence(ui, said);
     if let Some(err) = d.fields.get("error").cloned() {
         ui.colored_label(ui.visuals().error_fg_color, tl(ui, &err));
     }

@@ -65,6 +65,34 @@ fn type_text(h: &mut H, text: &str) {
     h.run_steps(2);
 }
 
+/// The lines of a wrapped sentence stand clear of each other: the marks under one ("ộ", "ệ") don't
+/// touch those over the next ("Ấ", "ẫ").
+#[test]
+fn a_dialogs_sentences_have_room_between_their_lines() {
+    let long = "Ộ ệ Ấ ẫ ".repeat(40);
+    for (id, params) in
+        [("keepInk", json!({})), ("reuseSlides", json!({"path": "a.pptx", "error": long})), ("altText", json!({})), ("encrypt", json!({}))]
+    {
+        let mut h = harness(Language::Vi, "none");
+        let mut d = crate::dialogs::Dialog::new(id);
+        d.params = params;
+        h.state_mut().dialog = Some(d);
+        h.run_steps(6);
+        let mut wrapped = 0;
+        for s in &h.output().shapes {
+            let egui::Shape::Text(t) = &s.shape else { continue };
+            for (a, b) in t.galley.rows.iter().zip(t.galley.rows.iter().skip(1)) {
+                let (above, below) = (a.row.visuals.mesh_bounds.translate(a.pos.to_vec2()), b.row.visuals.mesh_bounds.translate(b.pos.to_vec2()));
+                if above.is_positive() && below.is_positive() {
+                    wrapped += 1;
+                    assert!(above.bottom() < below.top(), "{id}: {:?}: {above:?} and {below:?}", t.galley.text());
+                }
+            }
+        }
+        assert!(wrapped > 0, "{id} has a wrapped sentence");
+    }
+}
+
 /// The input of Insert › Equation has the keyboard when the dialog opens: typing goes straight in.
 #[test]
 fn the_equation_input_has_focus_when_the_dialog_opens() {
