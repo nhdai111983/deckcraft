@@ -74,11 +74,11 @@ fn color_base_from(b: cd_style::ColorBase) -> dm_style::ColorBase {
     }
 }
 
-fn color_ref_to(c: &dm_style::ColorRef) -> cd_style::ColorRef {
+pub(crate) fn color_ref_to(c: &dm_style::ColorRef) -> cd_style::ColorRef {
     cd_style::ColorRef { base: color_base_to(&c.base), mods: c.mods.clone() }
 }
 
-fn color_ref_from(c: cd_style::ColorRef) -> dm_style::ColorRef {
+pub(crate) fn color_ref_from(c: cd_style::ColorRef) -> dm_style::ColorRef {
     dm_style::ColorRef { base: color_base_from(c.base), mods: c.mods }
 }
 
@@ -1344,7 +1344,11 @@ fn chart_to(c: &dm_chart::Chart) -> cd_chart::Chart {
             dst.refs = src.refs;
         }
     }
-    crate::nexus_chart::complete(c, &mut out);
+    if c.kind.is_chartex() {
+        crate::nexus_chartex::complete(c, &mut out, chart_from);
+    } else {
+        crate::nexus_chart::complete(c, &mut out);
+    }
     out
 }
 
@@ -1419,6 +1423,11 @@ fn chart_from(c: cd_chart::Chart) -> dm_chart::Chart {
     };
     if let Some(raw) = &out.raw {
         apply_series_dlbls_delete(raw, &mut out.series);
+    }
+    if out.kind.is_chartex()
+        && let Some(raw) = out.raw.clone()
+    {
+        crate::nexus_chartex::read(&raw, &mut out);
     }
     out
 }

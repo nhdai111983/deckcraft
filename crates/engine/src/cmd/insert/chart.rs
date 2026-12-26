@@ -68,6 +68,9 @@ pub(super) fn chart(s: &mut Session, p: &Value) -> Result<Value> {
         nexus_chart::start_combo(&mut c);
     }
     c.lang = str_param(p, "language").map(String::from);
+    if kind == ChartType::Waterfall && p.get("categories").is_none() && p.get("series").is_none() {
+        nexus_chart::start_waterfall(&mut c);
+    }
     nexus_chart::dress(&mut c);
     let size = s.doc()?.doc.slide_size;
     let rect = rect_param(p, "rect").unwrap_or(Xfrm::new(size.width * 0.15, size.height * 0.15, size.width * 0.7, size.height * 0.7));
@@ -93,7 +96,12 @@ pub(super) fn chart_type_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         if k == ChartType::Combo && c.kind != k && c.series.iter().all(|s| s.kind.is_none()) {
             nexus_chart::start_combo(c);
         }
+        if c.kind != k && nexus_chart::role_fills(c).is_some() {
+            nexus_chart::repaint(c, Some(Default::default()));
+        }
         c.kind = k;
+        let roles = nexus_chart::role_fills(c);
+        nexus_chart::repaint(c, roles);
         nexus_chart::dress(c);
         c.vary_colors =
             matches!(k, ChartType::Pie | ChartType::Doughnut | ChartType::Funnel | ChartType::Treemap | ChartType::Sunburst | ChartType::Waterfall)
@@ -128,7 +136,10 @@ pub(super) fn chart_data(s: &mut Session, p: &Value) -> Result<Value> {
             })
             .collect()
     });
+    let subtotals: Option<Vec<usize>> =
+        p.get("subtotals").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(|i| i as usize).collect());
     with_chart(s, p, "chart.data", |c| {
+        let roles = nexus_chart::role_fills(c);
         if let Some(cs) = &cats {
             c.categories = cs.clone();
         }
@@ -152,6 +163,8 @@ pub(super) fn chart_data(s: &mut Session, p: &Value) -> Result<Value> {
         if c.lang.is_none() {
             c.lang = str_param(p, "language").map(String::from);
         }
+        apply_subtotals_and_bars(c, &Value::Null, subtotals.as_deref());
+        nexus_chart::repaint(c, roles);
         nexus_chart::dress(c);
         c.raw = None;
         Ok(())
@@ -339,7 +352,9 @@ pub(super) fn chart_options(s: &mut Session, p: &Value) -> Result<Value> {
             c.legend_entries.iter_mut().for_each(|e| e.color = None);
         }
         apply_bin_options(c, bin_count, bin_size);
+        let roles = nexus_chart::role_fills(c);
         apply_subtotals_and_bars(c, p, subtotals.as_deref());
+        nexus_chart::repaint(c, roles);
         if bin_count.is_some() || bin_size.is_some() || subtotals.is_some() {
             c.raw = None;
         }

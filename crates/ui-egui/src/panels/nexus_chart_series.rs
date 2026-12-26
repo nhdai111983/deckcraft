@@ -17,13 +17,17 @@ const MOST: usize = 24;
 
 pub(super) fn show(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart) {
     // One value per point: these colour their points, not their series.
-    let by_point = matches!(c.kind, ChartType::Pie | ChartType::Doughnut | ChartType::Treemap | ChartType::Sunburst | ChartType::Waterfall);
+    let by_point = matches!(c.kind, ChartType::Pie | ChartType::Doughnut | ChartType::Treemap | ChartType::Sunburst);
     if by_point || c.series.is_empty() {
         return;
     }
     ui.add_space(8.0);
     ui.separator();
     ui.label(egui::RichText::new(tl(ui, "Chart Series")).font(theme::bold(13.0)));
+    if c.kind == ChartType::Waterfall {
+        waterfall_rows(app, ui, id, c);
+        return;
+    }
     for (i, s) in c.series.iter().enumerate().take(MOST) {
         ui.push_id(("chart-series", i), |ui| {
             ui.add_space(4.0);
@@ -34,10 +38,34 @@ pub(super) fn show(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart) {
             let line = s.line.as_ref().and_then(|l| l.fill.as_ref());
             let now = match line.or(s.fill.as_ref()) {
                 Some(deckcraft_model::Fill::Solid { color }) => Some(theme::to_color32(color.resolve(&super::scheme(app), None))),
-                _ => None,
+                _ => Some(palette(app, i)),
             };
             color_button(app, ui, "Color", now, Some("The chart's colors"), |color| {
                 ("chart.series".into(), json!({"id": id, "index": i, "color": color.as_ref().map(cref_param)}))
+            });
+        });
+    }
+}
+
+/// The colour the theme gives series (or kind of bar) `i`.
+fn palette(app: &SlideApp, i: usize) -> egui::Color32 {
+    use deckcraft_color::SchemeSlot as S;
+    let slot = [S::Accent1, S::Accent2, S::Accent3, S::Accent4, S::Accent5, S::Accent6].get(i % 6).copied().unwrap_or(S::Accent1);
+    theme::to_color32(deckcraft_model::ColorRef::scheme(slot).resolve(&super::scheme(app), None))
+}
+
+/// A waterfall's three kinds of bars, each with its colour.
+fn waterfall_rows(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart) {
+    let roles = c.waterfall_roles();
+    let fills = c.series.first().map_or(&[][..], |s| s.point_fills.as_slice());
+    for (role, (name, label)) in [("increase", "Increase"), ("decrease", "Decrease"), ("total", "Total")].into_iter().enumerate() {
+        let now = match fills.iter().find(|(i, _)| roles.get(*i) == Some(&role)) {
+            Some((_, deckcraft_model::Fill::Solid { color })) => theme::to_color32(color.resolve(&super::scheme(app), None)),
+            _ => palette(app, role),
+        };
+        ui.push_id(("chart-role", role), |ui| {
+            color_button(app, ui, label, Some(now), Some("The chart's colors"), |color| {
+                ("chart.series".into(), json!({"id": id, "index": 0, "role": name, "color": color.as_ref().map(cref_param)}))
             });
         });
     }
@@ -62,6 +90,10 @@ fn combo_rows(app: &mut SlideApp, ui: &mut Ui, id: u32, c: &Chart, i: usize) {
     let mut on = s.secondary_axis;
     if ui.check_box(&mut on, tl(ui, "Secondary axis")).changed() {
         pick = Some(json!({"secondaryAxis": on}));
+    }
+    let mut labels = c.series_data_labels(s);
+    if ui.check_box(&mut labels, tl(ui, "Data Labels")).changed() {
+        pick = Some(json!({"dataLabels": labels}));
     }
     if let Some(mut p) = pick {
         p["id"] = json!(id);
@@ -117,5 +149,39 @@ mod tests {
         h.run_steps(3);
         let c = chart(&h);
         assert_eq!(c.series_kind(&c.series[1]), ChartType::LineMarkers);
+    }
+
+    /// Chart Data ticks a waterfall's totals; a row emptied is a point taken out, and the totals
+    /// stay with their rows.
+    #[test]
+    fn chart_data_ticks_totals_and_drops_empty_rows() {
+        let mut app = SlideApp::new(Session::with_new(), Services::default());
+        app.ui.language = Language::Vi;
+        app.run("insert.chart", json!({"type": "Waterfall"})).unwrap();
+        app.dialog = Some(crate::dialogs::Dialog::new("chartData"));
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_ui_state(
+            |ui, app: &mut SlideApp| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            },
+            app,
+        );
+        h.run_steps(4);
+        let before = chart(&h);
+        assert_eq!(before.subtotals, [0, 3]);
+        // The third point becomes a total, and the second one goes.
+        h.query_all_by_role_and_label(Role::CheckBox, "Tổng").nth(2).unwrap().click();
+        h.run_steps(3);
+        let d = h.state_mut().dialog.as_mut().unwrap();
+        for cell in d.params["grid"][2].as_array_mut().unwrap() {
+            *cell = json!("");
+        }
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(4);
+        assert!(h.state().dialog.is_none());
+        let after = chart(&h);
+        assert_eq!(after.categories, [0, 2, 3].map(|i: usize| before.categories[i].clone()));
+        assert_eq!(after.subtotals, [0, 1, 2]);
     }
 }

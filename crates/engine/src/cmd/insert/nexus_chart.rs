@@ -72,7 +72,72 @@ pub(super) fn start_combo(c: &mut Chart) {
         let line = i == last && last > 0;
         s.kind = Some(if line { ChartType::Line } else { ChartType::Column });
         s.secondary_axis = line;
+        // Its numbers are the ones the columns' axis doesn't show.
+        s.data_labels = line.then_some(true);
     }
+}
+
+/// A new waterfall: an opening value, what came in and went out, and the closing total.
+pub(super) fn start_waterfall(c: &mut Chart) {
+    let vi = c.lang.as_deref().is_some_and(|l| l.to_ascii_lowercase().starts_with("vi"));
+    let names = if vi { ["Đầu kỳ", "Thu", "Chi", "Cuối kỳ"] } else { ["Opening", "Income", "Spending", "Closing"] };
+    c.categories = names.map(String::from).to_vec();
+    if let Some(s) = c.series.first_mut() {
+        s.values = [120.0, 45.0, -30.0, 135.0].map(Some).to_vec();
+    }
+    c.subtotals = vec![0, 3];
+    repaint(c, Some([None, None, Some(total_fill())]));
+}
+
+/// The names of a waterfall's kinds of bars, as [`Chart::waterfall_roles`] numbers them.
+const ROLES: [&str; 3] = ["increase", "decrease", "total"];
+
+/// Totals are grey unless chosen otherwise: neither an increase nor a decrease.
+fn total_fill() -> Fill {
+    Fill::Solid { color: deckcraft_model::ColorRef::rgb(deckcraft_color::Rgba::rgb(0x7F, 0x7F, 0x7F)) }
+}
+
+/// The colours of a waterfall's increases, decreases and totals, when every bar of a kind has the
+/// kind's; `None` when bars were coloured one by one, or it is no waterfall.
+pub(super) fn role_fills(c: &Chart) -> Option<[Option<Fill>; 3]> {
+    if c.kind != ChartType::Waterfall {
+        return None;
+    }
+    let points = &c.series.first()?.point_fills;
+    let mut fills: [Option<Option<Fill>>; 3] = Default::default();
+    for (i, role) in c.waterfall_roles().into_iter().enumerate() {
+        let own = points.iter().find(|(k, _)| *k == i).map(|(_, f)| f.clone());
+        let slot = fills.get_mut(role)?;
+        match slot {
+            Some(f) if *f != own => return None,
+            _ => *slot = Some(own),
+        }
+    }
+    let [up, down, total] = fills;
+    // Without a total there is no telling: the first one will be grey.
+    Some([up.flatten(), down.flatten(), total.unwrap_or_else(|| Some(total_fill()))])
+}
+
+/// Gives each bar of a waterfall its kind's colour again, after the bars changed.
+pub(super) fn repaint(c: &mut Chart, fills: Option<[Option<Fill>; 3]>) {
+    let Some(fills) = fills else { return };
+    let roles = c.waterfall_roles();
+    if let Some(s) = c.series.first_mut() {
+        s.point_fills = roles.into_iter().enumerate().filter_map(|(i, r)| Some((i, fills.get(r)?.clone()?))).collect();
+    }
+}
+
+/// The colour of one kind of a waterfall's bars.
+fn paint_role(c: &mut Chart, role: usize, color: Option<deckcraft_model::ColorRef>) -> Result<()> {
+    if c.kind != ChartType::Waterfall {
+        return Err(bad(ID, "only a waterfall chart has increases, decreases and totals"));
+    }
+    let mut fills = role_fills(c).unwrap_or_default();
+    if let Some(f) = fills.get_mut(role) {
+        *f = color.map(|color| Fill::Solid { color });
+    }
+    repaint(c, Some(fills));
+    Ok(())
 }
 
 fn is_line(k: ChartType) -> bool {
@@ -106,6 +171,10 @@ fn given<T>(p: &Value, key: &str, read: impl Fn(&Value) -> Option<T>) -> Result<
 
 pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
     let index = p.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok()).ok_or_else(|| bad(ID, "`index` is required"))?;
+    let role = match str_param(p, "role") {
+        None => None,
+        Some(r) => Some(ROLES.iter().position(|n| *n == r).ok_or_else(|| bad(ID, "`role` is increase, decrease or total"))?),
+    };
     let kind = match str_param(p, "type") {
         None => None,
         Some(t) => Some(
@@ -131,6 +200,11 @@ pub(super) fn series(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(on) = second {
             sr.secondary_axis = on;
         }
+        if let (Some(role), Some(color)) = (role, &color) {
+            c.raw = None;
+            return paint_role(c, role, color.clone());
+        }
+        let Some(sr) = c.series.get_mut(index) else { return Err(bad(ID, "no such series")) };
         if let Some(color) = &color {
             paint(sr, kind.unwrap_or(shown), color.clone());
         }
@@ -176,6 +250,7 @@ mod tests {
             [(ChartType::Column, false), (ChartType::Column, false), (ChartType::Line, true)]
         );
         assert_eq!(c.data_label(&c.series[0], 1234.5), "1.234,5");
+        assert_eq!(c.series.iter().map(|x| c.series_data_labels(x)).collect::<Vec<_>>(), [false, false, true], "only the line's numbers show");
         // Big whole numbers lose the decimals and keep the grouping.
         s.execute("chart.data", &json!({"categories": ["A"], "series": [{"name": "x", "values": [1_500_000]}, {"name": "y", "values": [2_000_000]}, {"name": "z", "values": [0.25]}]})).unwrap();
         let c = chart_of(&s);
@@ -209,6 +284,32 @@ mod tests {
         assert!(s.execute(ID, &json!({"index": 0, "type": "line"})).is_err());
         assert!(s.execute(ID, &json!({"index": 9, "color": null})).is_err());
         assert_eq!(chart_of(&s), before);
+    }
+
+    /// A waterfall's colours belong to its increases, decreases and totals, and follow the data.
+    #[test]
+    fn a_waterfalls_colours_follow_its_bars() {
+        let mut s = deck();
+        s.execute("insert.chart", &json!({"type": "waterfall", "language": "vi-VN"})).unwrap();
+        let c = chart_of(&s);
+        assert_eq!(c.waterfall_roles(), [2, 0, 1, 2]);
+        assert_eq!(c.waterfall_bars().last().map(|b| b.1), c.waterfall_bars().get(2).map(|b| b.1), "the closing total is what the bars add up to");
+        s.execute(ID, &json!({"index": 0, "role": "decrease", "color": "#C00000"})).unwrap();
+        let colored = |s: &Session| chart_of(s).series[0].point_fills.iter().map(|p| p.0).collect::<Vec<_>>();
+        assert_eq!(colored(&s), [0, 2, 3], "and the totals are grey");
+        assert_ne!(chart_of(&s).series[0].point_fills[0].1, chart_of(&s).series[0].point_fills[1].1);
+        s.execute(
+            "chart.data",
+            &json!({"categories": ["a", "b", "c", "d", "e"], "series": [{"name": "x", "values": [10, -2, -3, 4, 9]}], "subtotals": [4]}),
+        )
+        .unwrap();
+        assert_eq!(chart_of(&s).subtotals, [4]);
+        assert_eq!(colored(&s), [1, 2, 4]);
+        s.execute("chart.options", &json!({"subtotals": [1, 4]})).unwrap();
+        assert_eq!(colored(&s), [1, 2, 4]);
+        s.execute("chart.type", &json!({"type": "column"})).unwrap();
+        assert!(colored(&s).is_empty());
+        assert!(s.execute(ID, &json!({"index": 0, "role": "total", "color": "#C00000"})).is_err());
     }
 
     #[test]

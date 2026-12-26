@@ -11,6 +11,7 @@ mod cfb;
 mod convert;
 mod nexus_aspect;
 mod nexus_chart;
+mod nexus_chartex;
 mod xml;
 
 pub use craft_pptx::MAX_TAG_BYTES;

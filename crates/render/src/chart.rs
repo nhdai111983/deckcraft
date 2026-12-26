@@ -12,6 +12,7 @@ use kurbo::{Affine, BezPath, Point, Rect, Shape as _};
 use vello_cpu::RenderContext;
 
 use crate::color;
+use crate::nexus_labels::{BarLabel, Labels, Look, PointLabel};
 
 const SLOTS: [SchemeSlot; 6] =
     [SchemeSlot::Accent1, SchemeSlot::Accent2, SchemeSlot::Accent3, SchemeSlot::Accent4, SchemeSlot::Accent5, SchemeSlot::Accent6];
@@ -454,25 +455,12 @@ fn draw_inner(ctx: &mut RenderContext, rctx: &Ctx, c: &Chart, frame: ChartFrame<
         Some((b, _)) => to_v(b.powf(min)),
         None => to_v(clamp_soft(0.0, min, max)),
     };
+    let mut labels = Labels::default();
     // Error bars, drawn over every series: (position across the value axis, from, to, cap length, cap).
     let mut err_marks = draw_bars(
         ctx,
-        &BarDrawing {
-            rctx,
-            chart: c,
-            transform: m,
-            plot,
-            band,
-            horiz,
-            ncat,
-            bar_kind,
-            waterfall,
-            slot: &slot,
-            to_v: &to_v,
-            to_axis: &to_axis,
-            base,
-            text_color: text_col,
-        },
+        &BarDrawing { rctx, chart: c, transform: m, plot, band, horiz, ncat, bar_kind, waterfall, slot: &slot, to_v: &to_v, to_axis: &to_axis, base },
+        &mut labels,
     );
     // A stock chart's high-low lines and up/down bars (or close dashes) stand in for its series.
     if c.kind == ChartType::Stock {
@@ -494,9 +482,9 @@ fn draw_inner(ctx: &mut RenderContext, rctx: &Ctx, c: &Chart, frame: ChartFrame<
             to_axis: &to_axis,
             zero,
             base,
-            text_color: text_col,
             error_marks: &mut err_marks,
         },
+        &mut labels,
     );
     // A category position (0-based, fractional) as a slot, the way `slot` places the bars.
     let slot_at = |x: f64| if backwards { ncat as f64 - 1.0 - x + fwd } else { x + back };
@@ -533,6 +521,9 @@ fn draw_inner(ctx: &mut RenderContext, rctx: &Ctx, c: &Chart, frame: ChartFrame<
     ctx.set_paint(color(Rgba::rgb(0xBF, 0xBF, 0xBF), 1.0));
     ctx.set_stroke(kurbo::Stroke::new(0.75));
     ctx.stroke_path(&ax);
+    // NexusOffice: the values last, none over another. They may reach a little past the plot.
+    let bounds = Rect::new(plot.x0 - base * 2.0, plot.y0 - base * 1.5, plot.x1 + base * 2.0, plot.y1);
+    crate::nexus_labels::draw(ctx, rctx, &labels, &Look { transform: m, bounds, size: base * 0.9, level: horiz, text: text_col });
 }
 
 struct LegendDraw<'a, 'ctx> {
@@ -605,7 +596,15 @@ fn draw_legend(ctx: &mut RenderContext, draw: &LegendDraw<'_, '_>, mut area: Rec
 
 fn build_legend_items(rctx: &Ctx, c: &Chart, pie: bool, waterfall: bool) -> Vec<(String, Paint, Option<(Rgba, f64)>)> {
     if waterfall {
-        ["Increase", "Decrease", "Total"].iter().enumerate().map(|(i, n)| (n.to_string(), Paint::Color(series_color(rctx, c, i)), None)).collect()
+        // NexusOffice: in the chart's language, each key in the colour of its bars.
+        let vi = c.lang.as_deref().is_some_and(|l| l.to_ascii_lowercase().starts_with("vi"));
+        let names = if vi { ["Tăng", "Giảm", "Tổng"] } else { ["Increase", "Decrease", "Total"] };
+        let roles = c.waterfall_roles();
+        let own = |role: usize| {
+            let fills = c.series.first().map_or(&[][..], |s| s.point_fills.as_slice());
+            fills.iter().find(|(i, _)| roles.get(*i) == Some(&role)).map(|(_, f)| f)
+        };
+        names.iter().enumerate().map(|(i, n)| (n.to_string(), paint_of(rctx, own(i), series_color(rctx, c, i)), None)).collect()
     } else if matches!(c.kind, ChartType::Treemap | ChartType::Sunburst) {
         // A hierarchy's legend names its top-level groups.
         c.category_tree().iter().enumerate().map(|(i, n)| (n.name.clone(), Paint::Color(series_color(rctx, c, i)), None)).collect()
@@ -872,7 +871,6 @@ struct BarDrawing<'a, 'ctx> {
     to_v: &'a dyn Fn(f64) -> f64,
     to_axis: &'a dyn Fn(bool, f64) -> f64,
     base: f64,
-    text_color: Rgba,
 }
 
 struct LineDrawing<'a, 'ctx> {
@@ -887,11 +885,10 @@ struct LineDrawing<'a, 'ctx> {
     to_axis: &'a dyn Fn(bool, f64) -> f64,
     zero: f64,
     base: f64,
-    text_color: Rgba,
     error_marks: &'a mut Vec<(f64, f64, f64, f64, bool)>,
 }
 
-fn draw_lines(ctx: &mut RenderContext, draw: &mut LineDrawing<'_, '_>) {
+fn draw_lines(ctx: &mut RenderContext, draw: &mut LineDrawing<'_, '_>, labels: &mut Labels) {
     let c = draw.chart;
     let rctx = draw.rctx;
     let m = draw.transform;
@@ -981,21 +978,15 @@ fn draw_lines(ctx: &mut RenderContext, draw: &mut LineDrawing<'_, '_>) {
         // area), and scatter and bubble series, which also come here, are left as they were.
         if matches!(kind, ChartType::Line | ChartType::LineMarkers | ChartType::StackedLine) && c.series_data_labels(s) {
             let gap = base * 0.3 + 3.5;
-            for (q, v) in pts.iter().zip(&values) {
-                label(
-                    ctx,
-                    rctx,
-                    m,
-                    &c.data_label(s, *v),
-                    Rect::new(q.x - 40.0, q.y - gap - base * 1.4, q.x + 40.0, q.y - gap),
-                    LabelStyle { size: base * 0.9, align: Align::Center, anchor: Anchor::Bottom, col: draw.text_color, bold: false },
-                );
-            }
+            labels.points.extend(pts.iter().zip(&values).map(|(q, v)| PointLabel { text: c.data_label(s, *v), at: *q, gap }));
+        }
+        if !area_kind && kind != ChartType::Scatter {
+            labels.drawn_lines.extend(pts.windows(2).filter_map(|w| Some((*w.first()?, *w.get(1)?))));
         }
     }
 }
 
-fn draw_bars(ctx: &mut RenderContext, draw: &BarDrawing<'_, '_>) -> Vec<(f64, f64, f64, f64, bool)> {
+fn draw_bars(ctx: &mut RenderContext, draw: &BarDrawing<'_, '_>, labels: &mut Labels) -> Vec<(f64, f64, f64, f64, bool)> {
     let c = draw.chart;
     let rctx = draw.rctx;
     let m = draw.transform;
@@ -1009,7 +1000,6 @@ fn draw_bars(ctx: &mut RenderContext, draw: &BarDrawing<'_, '_>) -> Vec<(f64, f6
     let to_v = draw.to_v;
     let to_axis = draw.to_axis;
     let base = draw.base;
-    let text_col = draw.text_color;
     let mut err_marks: Vec<(f64, f64, f64, f64, bool)> = vec![];
     if let Some(bk) = bar_kind {
         let bars: Vec<(usize, &deckcraft_model::chart::Series)> =
@@ -1082,7 +1072,7 @@ fn draw_bars(ctx: &mut RenderContext, draw: &BarDrawing<'_, '_>) -> Vec<(f64, f6
                     } else {
                         0
                     };
-                    Paint::Color(series_color(rctx, c, slot))
+                    paint_of(rctx, point_fills.get(bi).and_then(|m| m.get(&i)).copied(), series_color(rctx, c, slot))
                 } else {
                     bar_paint(rctx, c, *si, i, s, point_fills.get(bi))
                 };
@@ -1109,26 +1099,10 @@ fn draw_bars(ctx: &mut RenderContext, draw: &BarDrawing<'_, '_>) -> Vec<(f64, f6
                         err_marks.push((mid, p0, p1, bar.min(base * 0.8) * 0.5, e.end_cap));
                     }
                 }
-                if let Some(t) = bar_data_label(c, s, i) {
-                    let lr = if horiz {
-                        Rect::new(r.x1 + 2.0, r.y0, r.x1 + 40.0, r.y1)
-                    } else {
-                        Rect::new(r.x0 - 10.0, r.y0 - base * 1.4, r.x1 + 10.0, r.y0)
-                    };
-                    label(
-                        ctx,
-                        rctx,
-                        m,
-                        &t,
-                        lr,
-                        LabelStyle {
-                            size: base * 0.9,
-                            align: if horiz { Align::Left } else { Align::Center },
-                            anchor: if horiz { Anchor::Middle } else { Anchor::Bottom },
-                            col: text_col,
-                            bold: false,
-                        },
-                    );
+                labels.drawn_bars.push(r);
+                if let Some(text) = bar_data_label(c, s, i) {
+                    let fill = if let Paint::Color(c) = &paint { *c } else { Rgba::WHITE };
+                    labels.bars.push(BarLabel { text, bar: r, fill, stacked: stacked && ns > 1 });
                 }
             }
         }
