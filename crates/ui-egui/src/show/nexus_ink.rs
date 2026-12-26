@@ -265,29 +265,60 @@ pub(super) fn input(ui: &mut Ui, show: &mut Show, doc: &Presentation, doc_uid: u
     true
 }
 
+/// One line as every window of the show draws it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct InkLine {
+    /// In parts of the slide's width and height.
+    points: Vec<[f32; 2]>,
+    /// In parts of the slide's width.
+    width: f32,
+    /// Red, green, blue and opacity.
+    color: [u8; 4],
+}
+
+/// The lines on the slide (or the black or white screen) the audience sees.
+fn lines(show: &Show, doc: &Presentation, doc_uid: u64) -> Vec<InkLine> {
+    let pen = theme::to_color32(doc.show.pen_color);
+    let across = (doc.slide_size.width as f32).max(1.0);
+    let line = |m: &Mark| {
+        let (width, color) = look(m, pen);
+        InkLine { points: m.points.iter().map(|p| [p.x, p.y]).collect(), width: width / across, color: color.to_srgba_unmultiplied() }
+    };
+    show.ink.marks(doc_uid, show.written_on(doc)).iter().map(line).collect()
+}
+
+/// The lines for the presenter's own window; none on the end screen.
+pub(super) fn presenter_lines(show: &Show, doc: &Presentation) -> Vec<InkLine> {
+    if show.ended { vec![] } else { lines(show, doc, show.ink.doc) }
+}
+
+/// Draws `lines` on the slide in `area`, of which `uv` shows.
+pub(crate) fn paint_lines(painter: &egui::Painter, area: Rect, uv: Rect, lines: &[InkLine]) {
+    let clip = painter.with_clip_rect(area.intersect(painter.clip_rect()));
+    let across = area.width() / uv.width().max(1e-4);
+    for l in lines {
+        let [r, g, b, a] = l.color;
+        let (width, color) = (l.width * across, Color32::from_rgba_unmultiplied(r, g, b, a));
+        let line: Vec<Pos2> = l.points.iter().map(|[x, y]| slide_to_screen(area, uv, *x, *y)).collect();
+        match line.as_slice() {
+            [dot] => {
+                clip.circle_filled(*dot, width * 0.5, color);
+            }
+            _ => {
+                clip.add(egui::Shape::line(line, Stroke::new(width, color)));
+            }
+        }
+    }
+}
+
 /// Draw the marks of the slide on screen, and the eraser's reach.
 pub(super) fn paint(ctx: &egui::Context, show: &Show, doc: &Presentation, doc_uid: u64, srect: Rect, painter: &egui::Painter) {
     if show.ended {
         return;
     }
-    let uv = show.zoom_uv();
     // A slide still coming in shows its marks once it has arrived.
     if show.trans.is_none() || show.blank.is_some() {
-        let pen = theme::to_color32(doc.show.pen_color);
-        let scale = srect.width() / (doc.slide_size.width as f32).max(1.0) / uv.width().max(1e-4);
-        let clip = painter.with_clip_rect(srect);
-        for m in show.ink.marks(doc_uid, show.written_on(doc)) {
-            let (width, color) = look(m, pen);
-            let line: Vec<Pos2> = m.points.iter().map(|q| slide_to_screen(srect, uv, q.x, q.y)).collect();
-            match line.as_slice() {
-                [dot] => {
-                    clip.circle_filled(*dot, width * scale * 0.5, color);
-                }
-                _ => {
-                    clip.add(egui::Shape::line(line, Stroke::new(width * scale, color)));
-                }
-            }
-        }
+        paint_lines(painter, srect, show.zoom_uv(), &lines(show, doc, doc_uid));
     }
     if show.uses(Tool::Mark(Tip::Eraser))
         && !show.grid
@@ -341,6 +372,20 @@ pub(crate) fn ask(app: &mut SlideApp, show: &mut Show) {
         let mut d = Dialog::new("keepInk");
         d.params = params;
         app.dialog = Some(d);
+    }
+}
+
+impl SlideApp {
+    /// For a host window about to close this presentation's tab, or itself: ends a running Slide
+    /// Show and, when slides were written on, asks whether to keep the ink. Returns whether that
+    /// question is open: the host keeps the tab until it is answered (then this returns false, and
+    /// kept ink makes the presentation a changed one, which the host asks about as usual).
+    pub fn end_show_for_close(&mut self, ctx: &egui::Context) -> bool {
+        if let Some(show) = self.show.take() {
+            super::ui::close(self, show, ctx, ctx.input(|i| i.time));
+            ctx.request_repaint();
+        }
+        self.dialog.as_ref().is_some_and(|d| d.id == "keepInk")
     }
 }
 

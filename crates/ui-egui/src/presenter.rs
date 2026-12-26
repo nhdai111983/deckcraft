@@ -52,6 +52,9 @@ pub struct Snapshot {
     /// All slides is open in the presenter window (#1866); the audience keeps the current slide.
     pub grid: bool,
     pub zoom_armed: bool,
+    /// NexusOffice: what was written on the current slide during the show.
+    #[serde(default)]
+    pub ink: Vec<crate::show::nexus_ink::InkLine>,
     pub current: Option<Preview>,
     pub next: Option<Preview>,
     /// The All slides thumbnails, in slide order, while `grid` is on. `None` in a sent delta
@@ -254,6 +257,8 @@ impl View {
                     let color = if blank == "white" { egui::Color32::WHITE } else { egui::Color32::BLACK };
                     left.painter().rect_filled(response.rect, 0.0, color);
                 }
+                let whole = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+                crate::show::nexus_ink::paint_lines(left.painter(), response.rect, whole, &snapshot.ink);
                 if snapshot.zoom_armed
                     && response.clicked()
                     && let Some(point) = response.interact_pointer_pos()
@@ -358,6 +363,7 @@ mod tests {
             blank: None,
             grid: false,
             zoom_armed: false,
+            ink: vec![],
             current: Some(Preview { width: 1, height: 1, rgba: vec![255; 4] }),
             next: Some(Preview { width: 1, height: 1, rgba: vec![0; 4] }),
             slides: None,
@@ -495,6 +501,7 @@ mod tests {
             blank: None,
             grid: false,
             zoom_armed: false,
+            ink: vec![],
             current: None,
             next: None,
             slides: None,

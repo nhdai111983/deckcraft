@@ -179,6 +179,7 @@ pub fn ui(app: &mut SlideApp, ui: &mut Ui) {
                 blank: show.blank_name().map(str::to_owned),
                 grid: show.presenter_grid,
                 zoom_armed: show.zoom_arm,
+                ink: if show.presenter_grid { vec![] } else { nexus_ink::presenter_lines(&show, &doc) },
                 // The grid replaces both previews in the popup; leaving them out keeps one message small.
                 current: show.remote_preview.clone().filter(|_| !show.presenter_grid),
                 next: show.remote_next.as_ref().filter(|(n, _)| Some(*n) == next && !show.presenter_grid).map(|(_, image)| image.clone()),
@@ -899,33 +900,38 @@ fn draw_extras(show: &mut Show, f: &Fr, painter: &egui::Painter, out: &mut Out) 
     }
 }
 
-fn finish(app: &mut SlideApp, mut show: Show, f: &Fr, keep: bool) {
+fn finish(app: &mut SlideApp, show: Show, f: &Fr, keep: bool) {
     let Fr { ctx, now, .. } = *f;
     if keep {
         app.show = Some(show);
     } else {
-        if let Some(host) = app.services.presenter.as_mut() {
-            host.close();
-        }
-        app.media.stop_owned(crate::media::Owner::Show);
-        if !show.reading {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
-            if let Some(at) = show.editor_at.take() {
-                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(at));
-            }
-        }
-        if show.rehearse {
-            if let Some((_, tl)) = &show.timeline {
-                let _ = tl;
-            }
-            show.timings.push((show.state.slide, now - show.slide_start));
-            for (i, secs) in show.timings.clone() {
-                let _ = app.run("transition.timing", json!({"index": i, "after": (secs * 1000.0).round() as u64}));
-            }
-            app.set_status(crate::i18n::tr(ctx, "Slide timings recorded.").into_owned());
-        }
-        let last = show.state.slide;
-        let _ = app.run("slide.go", json!({"index": last}));
-        nexus_ink::ask(app, &mut show);
+        close(app, show, ctx, now);
     }
+}
+
+/// Leaves `show`: back to the window and the slide it ended on, with its timings and its ink.
+pub(super) fn close(app: &mut SlideApp, mut show: Show, ctx: &egui::Context, now: f64) {
+    if let Some(host) = app.services.presenter.as_mut() {
+        host.close();
+    }
+    app.media.stop_owned(crate::media::Owner::Show);
+    if !show.reading {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+        if let Some(at) = show.editor_at.take() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(at));
+        }
+    }
+    if show.rehearse {
+        if let Some((_, tl)) = &show.timeline {
+            let _ = tl;
+        }
+        show.timings.push((show.state.slide, now - show.slide_start));
+        for (i, secs) in show.timings.clone() {
+            let _ = app.run("transition.timing", json!({"index": i, "after": (secs * 1000.0).round() as u64}));
+        }
+        app.set_status(crate::i18n::tr(ctx, "Slide timings recorded.").into_owned());
+    }
+    let last = show.state.slide;
+    let _ = app.run("slide.go", json!({"index": last}));
+    nexus_ink::ask(app, &mut show);
 }
