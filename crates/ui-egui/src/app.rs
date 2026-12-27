@@ -59,6 +59,7 @@ impl SlideApp {
             media: media::MediaHost::new(audio_out),
             status: None,
             opening: None,
+            video_job: None,
             toast: None,
             fonts_noted: Default::default(),
             perf: Perf { frame_ms: 0.0, render_ms: 0.0, fps: 0.0 },
@@ -567,6 +568,7 @@ impl SlideApp {
         canvas::trackpad_twist(self, &ctx);
         eyedropper::tick(self, &ctx);
         self.opening_ui(&ctx);
+        self.video_ui(&ctx);
         if self.show.is_some() {
             self.anim_preview = None;
             show::ui(self, ui);

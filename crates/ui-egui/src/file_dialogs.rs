@@ -185,6 +185,10 @@ impl SlideApp {
             AfterPick::Export { format, ext, all, extra } => {
                 // The dialog may keep another type's extension; the copy is written as `ext`.
                 let path = std::path::Path::new(&path).with_extension(&ext).to_string_lossy().into_owned();
+                if crate::nexus_video::is_video(&format) {
+                    self.export_video(&path, &format, extra);
+                    return;
+                }
                 let mut params = json!({"path": path, "format": format, "all": all});
                 if let (Some(o), Some(x)) = (params.as_object_mut(), extra.as_object()) {
                     o.extend(x.clone());

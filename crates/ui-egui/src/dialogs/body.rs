@@ -4,7 +4,7 @@ use super::chart_axis::chart_axis_dialog;
 use super::columns::columns_dialog;
 use super::date_time::{date_rows, date_time_dialog};
 use super::equation::pretty_equation;
-use super::export::gif_options;
+use super::export::{gif_options, video_options};
 use super::find::find_dialog;
 use super::font::font_dialog;
 use super::grid_options::grid_options;
@@ -661,7 +661,7 @@ fn dlg_rename_section(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
 }
 
 /// Export…: the format (PDF, PNG or JPEG of the current slide or of every slide, PowerPoint,
-/// outline, animated GIF, RTF) and its options; Export hands them to [`SlideApp::export_as`].
+/// outline, video, animated GIF, RTF) and its options; Export hands them to [`SlideApp::export_as`].
 /// Returns true when the dialog should close.
 fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     ui.label(tl(ui, "Export the presentation as:"));
@@ -674,6 +674,8 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         ("JPEG images (all slides)", "jpegAll"),
         ("PowerPoint Presentation (.pptx)", "pptx"),
         ("Outline (.txt)", "outline"),
+        ("Video (.mp4)", "mp4"),
+        ("Video for the web (.webm)", "webm"),
         ("Animated GIF (.gif)", "gif"),
         ("Outline/RTF (.rtf)", "rtf"),
     ] {
@@ -737,7 +739,11 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             d.fields.insert("pngTransparent".into(), clear.to_string());
         }
     }
-    let gif_params = if fmt == "gif" { gif_options(app, ui, d) } else { Ok(Value::Null) };
+    let gif_params = match fmt.as_str() {
+        "gif" => gif_options(app, ui, d),
+        "mp4" | "webm" => video_options(app, ui, d),
+        _ => Ok(Value::Null),
+    };
     if let Err(e) = &gif_params {
         ui.label(crate::nexus_dialog::roomy(egui::RichText::new(e).color(Tokens::get(ui.ctx()).text_dim), 13.0));
     }
@@ -761,7 +767,7 @@ fn dlg_export(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         };
         let extra = match fmt.as_str() {
             "pdf" => pdf_params,
-            "gif" => gif_params,
+            "gif" | "mp4" | "webm" => gif_params,
             _ if png && d.get("pngTransparent", "false") == "true" => json!({"transparentBackground": true}),
             _ => json!({}),
         };

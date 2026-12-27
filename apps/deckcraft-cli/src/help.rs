@@ -52,7 +52,7 @@ OUT-t0.250.png and so on. Prints each image's path, size, transition and time.
         summary: "save a presentation in the format OUT's extension names",
         details: "Opens IN (.deckcraft or .pptx) and writes it to OUT, in the format OUT's extension names:
 .deckcraft, .pptx, .pdf, .txt or .md for the outline, .png or .jpg for the first slide, .gif for an
-animated GIF with one frame per slide. Other extensions are refused. Prints OUT.
+animated GIF with one frame per slide, .mp4 or .webm for a video of the slide show. Other extensions are refused. Prints OUT.
 
   nexus-slide-cli convert deck.deckcraft deck.pptx",
     },
@@ -64,7 +64,7 @@ animated GIF with one frame per slide. Other extensions are refused. Prints OUT.
 else a new one with an empty title slide. Then --save writes the presentation: .deckcraft keeps
 everything; .pptx, .pdf and .md (the outline) are written as convert writes them. --export writes the
 current slide as .png or .jpg, or the presentation as .pdf, .pptx or an animated .gif (one frame per
-slide). --export-params passes file.export options as one JSON object, such as
+slide) or a video (.mp4, .webm). --export-params passes file.export options as one JSON object, such as
 '{\"width\": \"large\", \"secondsPerSlide\": 3, \"loop\": false, \"slides\": [0, 1, 2]}' for a GIF
 (`nexus-slide-cli describe file.export` lists them).
 

@@ -181,7 +181,7 @@ pub fn frame_size(doc: &Presentation, width: u32) -> (u32, u32) {
 
 /// Straight RGBA of a premultiplied render composited onto white (GIF has no partial alpha, and
 /// fully transparent pixels would otherwise become see-through).
-fn on_white(img: &deckcraft_render::Image, w: u32, h: u32) -> Vec<u8> {
+pub(crate) fn on_white(img: &deckcraft_render::Image, w: u32, h: u32) -> Vec<u8> {
     let len = (w as usize).saturating_mul(h as usize).saturating_mul(4);
     if img.width != w || img.height != h || img.pixels.len() != len {
         log::error!("GIF export: a slide rendered at {}×{} instead of {w}×{h}; writing a blank frame", img.width, img.height);

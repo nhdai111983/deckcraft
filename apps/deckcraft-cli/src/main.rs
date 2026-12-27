@@ -456,7 +456,7 @@ fn convert(args: &[String]) -> Result<(), String> {
     open(&mut s, Some(input), false)?;
     let r = if matches!(fmt, "png" | "jpeg") {
         s.execute("file.export", &json!({"path": out, "slide": 0}))
-    } else if fmt == "gif" {
+    } else if matches!(fmt, "gif" | "mp4" | "webm") {
         s.execute("file.export", &json!({"path": out}))
     } else {
         s.execute("file.saveAs", &json!({"path": out}))

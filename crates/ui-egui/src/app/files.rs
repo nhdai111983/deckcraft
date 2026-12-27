@@ -204,6 +204,8 @@ impl SlideApp {
             "rtf" => ("rtf", "rtf", false),
             "deckcraft" => ("deckcraft", "deckcraft", false),
             "gif" => ("gif", "gif", false),
+            "mp4" => ("mp4", "mp4", false),
+            "webm" => ("webm", "webm", false),
             other => {
                 self.set_status(format!("Nexus Slide can't export “{other}”"));
                 return false;
@@ -217,6 +219,10 @@ impl SlideApp {
         }
         if let Some(pick) = self.services.pick_save.as_mut() {
             let Some(path) = pick(&suggested) else { return false };
+            if crate::nexus_video::is_video(format) {
+                self.export_video(&path, format, extra);
+                return true;
+            }
             let mut params = json!({"path": path, "format": format, "all": all});
             if let (Some(o), Some(x)) = (params.as_object_mut(), extra.as_object()) {
                 o.extend(x.clone());
@@ -246,6 +252,7 @@ impl SlideApp {
             }
             "pdf" => deckcraft_engine::cmd::file::pdf_bytes(&doc, &extra),
             "gif" => deckcraft_engine::cmd::file::gif_bytes(&doc, &extra),
+            "mp4" | "webm" => deckcraft_engine::cmd::file::video_bytes(&doc, format, &extra),
             other => deckcraft_engine::cmd::file::save_bytes(&doc, other),
         };
         self.download(&suggested, bytes)

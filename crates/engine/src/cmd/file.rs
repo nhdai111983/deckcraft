@@ -46,7 +46,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!(noundo "file.saveAs", "Save As…", ["File"], Some("Cmd+Shift+S"), "{path, format?}", has_doc, save_as),
         cmd!(noundo "file.saveTemplate", "Save as Template…", ["File"], None, "{path}", has_doc, save_as),
         cmd!(query "file.saveBytes", "Save to Data", [], None, "{format?: deckcraft|pptx} → {data: base64}", has_doc, save_bytes_cmd),
-        cmd!(noundo "file.export", "Export…", ["File"], None, "{path, format?: png|jpeg|pptx|deckcraft|outline|rtf|pdf|gif (else by path), slide?: index, all?: bool, scale?: px per pt, layout?: slides|notes|handouts (pdf), perPage?: 1|2|3|4|6|9, paper?: letter|a4|legal|a3 (pdf), orientation?: portrait|landscape (pdf), dpi?, slides?: [index]|range (\"1-3,5\"), includeHidden?, textLayer?, frame?, transparentBackground?: bool (png: leave the slide background out), width?: px 16-3840|small|medium|large|extraLarge (gif), secondsPerSlide?: 0.1-600 (gif; 5), loop?: bool (gif; true: forever)} → {path, bytes} or {files} (png, jpeg); gif adds frames, width, height, secondsPerSlide", has_doc, export),
+        cmd!(noundo "file.export", "Export…", ["File"], None, "{path, format?: png|jpeg|pptx|deckcraft|outline|rtf|pdf|gif|mp4|webm (else by path), slide?: index, all?: bool, scale?: px per pt, layout?: slides|notes|handouts (pdf), perPage?: 1|2|3|4|6|9, paper?: letter|a4|legal|a3 (pdf), orientation?: portrait|landscape (pdf), dpi?, slides?: [index]|range (\"1-3,5\"), includeHidden?, textLayer?, frame?, transparentBackground?: bool (png: leave the slide background out), width?: px 16-3840|small|medium|large|extraLarge (gif, mp4, webm), secondsPerSlide?: 0.1-600 (gif, mp4, webm; 5), loop?: bool (gif; true: forever), sound?: bool, useTimings?: bool (mp4, webm; true)} → {path, bytes} or {files} (png, jpeg); gif adds frames, width, height, secondsPerSlide; mp4 and webm add slides, width, height, seconds", has_doc, export),
         cmd!(
             query "file.info",
             "Info",
@@ -466,7 +466,7 @@ fn report_damage(s: &mut Session, damaged: &Damage) -> Result<()> {
     Ok(())
 }
 
-/// Encode the presentation in `format` (`deckcraft`, `pptx`, `potx`, `ppsx`, `outline`, `pdf`, `gif`).
+/// Encode the presentation in `format` (`deckcraft`, `pptx`, `potx`, `ppsx`, `outline`, `pdf`, `gif`, `mp4`, `webm`).
 pub fn save_bytes(doc: &Presentation, format: &str) -> Result<Vec<u8>> {
     match format {
         f @ ("pptx" | "potx" | "ppsx") => deckcraft_pptx::export_as(doc, f).map_err(|e| EngineError::Other(e.to_string())),
@@ -474,6 +474,7 @@ pub fn save_bytes(doc: &Presentation, format: &str) -> Result<Vec<u8>> {
         "rtf" => Ok(deckcraft_format::rtf::slides_to_rtf(doc).into_bytes()),
         "pdf" => deckcraft_pdf::export(doc, &Default::default()).map_err(|e| EngineError::Other(e.to_string())),
         "gif" => gif_bytes(doc, &Value::Null),
+        "mp4" | "webm" => video_bytes(doc, format, &Value::Null),
         "png" | "jpeg" | "jpg" => Err(EngineError::Other("saving a presentation as a single image isn't supported; use file.export".into())),
         _ => deckcraft_format::save(doc).map_err(|e| EngineError::Other(e.to_string())),
     }
@@ -559,7 +560,8 @@ pub fn pdf_bytes(doc: &Presentation, p: &Value) -> Result<Vec<u8>> {
 }
 
 /// The output extensions [`format_for_path`] maps to a writer of that format.
-pub const WRITABLE_EXTENSIONS: &[&str] = &["deckcraft", "pptx", "potx", "ppsx", "pdf", "png", "jpg", "jpeg", "gif", "txt", "md", "rtf"];
+pub const WRITABLE_EXTENSIONS: &[&str] =
+    &["deckcraft", "pptx", "potx", "ppsx", "pdf", "png", "jpg", "jpeg", "gif", "mp4", "webm", "txt", "md", "rtf"];
 
 /// The format a file named `path` is written in, or `None` when its extension names no format
 /// DeckCraft writes (`.odp`, `.svg`, no extension …): [`format_for_path`] would save
@@ -572,6 +574,41 @@ pub fn writable_format_for_path(path: &str) -> Option<&'static str> {
 /// Animated GIF bytes for `doc` with the options in `p` (see [`crate::gif_export::GifOptions::from_params`]).
 pub fn gif_bytes(doc: &Presentation, p: &Value) -> Result<Vec<u8>> {
     Ok(crate::gif_export::encode(doc, &crate::gif_export::GifOptions::from_params(p)?)?.bytes)
+}
+
+/// `p` with `slides` as a list when it is a range, as for PDF ("1-3,5").
+fn with_slide_list(p: &Value, count: usize) -> Result<Value> {
+    let mut p = p.clone();
+    if let Some(text) = p.get("slides").and_then(Value::as_str) {
+        p["slides"] = json!(parse_slide_range(text, count)?);
+    }
+    Ok(p)
+}
+
+/// NexusOffice: write `doc` as a video (`format`: `mp4` or `webm`) with the options in `p`, telling
+/// `progress` how far it is (see [`crate::nexus_video::encode`]). The export window runs it on a thread.
+pub fn write_video(doc: &Presentation, path: &str, format: &str, p: &Value, progress: &mut dyn FnMut(f64) -> bool) -> Result<Value> {
+    let out = video(doc, format, p, progress)?;
+    write_file(path, &out.bytes)?;
+    Ok(json!({
+        "path": path,
+        "bytes": out.bytes.len(),
+        "slides": out.slides,
+        "width": out.width,
+        "height": out.height,
+        "seconds": out.seconds,
+    }))
+}
+
+/// Video bytes for `doc` (`format`: `mp4` or `webm`) with the options in `p`.
+pub fn video_bytes(doc: &Presentation, format: &str, p: &Value) -> Result<Vec<u8>> {
+    Ok(video(doc, format, p, &mut |_| true)?.bytes)
+}
+
+fn video(doc: &Presentation, format: &str, p: &Value, progress: &mut dyn FnMut(f64) -> bool) -> Result<crate::nexus_video::VideoOutput> {
+    use crate::nexus_video::{VideoOptions, Wrap, encode};
+    let wrap = if format == "webm" { Wrap::WebM } else { Wrap::Mp4 };
+    encode(doc, &VideoOptions::from_params(wrap, &with_slide_list(p, doc.slides.len())?)?, progress)
 }
 
 pub fn format_for_path(path: &str) -> &'static str {
@@ -590,6 +627,10 @@ pub fn format_for_path(path: &str) -> &'static str {
         "pdf"
     } else if l.ends_with(".gif") {
         "gif"
+    } else if l.ends_with(".mp4") {
+        "mp4"
+    } else if l.ends_with(".webm") {
+        "webm"
     } else if l.ends_with(".txt") || l.ends_with(".md") {
         "outline"
     } else if l.ends_with(".rtf") {
@@ -786,11 +827,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
             Ok(json!({"path": path, "bytes": bytes.len()}))
         }
         "gif" => {
-            // `slides` may be a range, as for PDF ("1-3,5").
-            let mut gp = p.clone();
-            if let Some(text) = p.get("slides").and_then(Value::as_str) {
-                gp["slides"] = json!(parse_slide_range(text, st.doc.slides.len())?);
-            }
+            let gp = with_slide_list(p, st.doc.slides.len())?;
             let out = crate::gif_export::encode(&st.doc, &crate::gif_export::GifOptions::from_params(&gp)?)?;
             write_file(&path, &out.bytes)?;
             Ok(json!({
@@ -802,6 +839,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
                 "secondsPerSlide": f64::from(out.delay_cs) / 100.0,
             }))
         }
+        "mp4" | "webm" => write_video(&st.doc, &path, &format, p, &mut |_| true),
         "pptx" | "potx" | "ppsx" | "deckcraft" | "outline" | "txt" | "rtf" => {
             let bytes = save_doc_bytes(st, &format)?;
             write_file(&path, &bytes)?;
