@@ -245,6 +245,9 @@ pub fn build_in(name: &str, size: Size, language: Option<&str>) -> Result<Presen
         }
         doc.slides.push(Arc::new(slide));
     }
+    if starter.name.starts_with("vi.") {
+        crate::nexus_templates_vi::look::dress(&mut doc);
+    }
     Ok(doc)
 }
 

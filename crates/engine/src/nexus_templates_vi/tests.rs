@@ -35,3 +35,24 @@ fn the_vietnamese_templates_stay_out_of_upstreams_gallery() {
     assert!(crate::templates::starters().iter().all(|t| !t.name.starts_with("vi.")));
     assert!(crate::templates::find("vi.giaoban").is_some());
 }
+
+/// Every template has our drawn look on the layouts it uses, under the text, and the look is saved.
+#[test]
+fn every_template_is_dressed_and_keeps_its_look_in_a_pptx() {
+    for t in super::CATALOG {
+        let doc = crate::templates::build(t.id, deckcraft_model::defaults::WIDE).unwrap();
+        let bytes = crate::cmd::file::save_bytes(&doc, "pptx").unwrap();
+        let back = deckcraft_pptx::import(&bytes).unwrap();
+        for d in [&doc, &back] {
+            for l in &d.masters[0].layouts {
+                let drawn = l.shapes.iter().take_while(|s| s.ph.is_none()).count();
+                assert!(drawn >= 3 && l.shapes.iter().skip(drawn).all(|s| s.ph.is_some()), "{} {}: {drawn}", t.id, l.name);
+            }
+        }
+        let mut ids: Vec<u32> = doc.masters[0].layouts.iter().flat_map(|l| &l.shapes).map(|s| s.id.0).collect();
+        let all = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), all, "{}: ids are unique", t.id);
+    }
+}
