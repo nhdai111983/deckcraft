@@ -1,7 +1,7 @@
 //! NexusOffice: Insert ▸ Equation, as Office Math in the text.
 
 use deckcraft_model::edit as ed;
-use deckcraft_model::text::{RunKind, RunProps};
+use deckcraft_model::text::{Run, RunKind, RunProps};
 use deckcraft_pptx::nexus_math;
 use serde_json::{Value, json};
 
@@ -35,15 +35,26 @@ pub(super) fn equation(s: &mut Session, p: &Value) -> Result<Value> {
         let at = ed::delete(body, a, b);
         let props = RunProps { italic: Some(true), font: Some(FONT.into()), ..ed::props_at(body, at) };
         let end = ed::insert(body, at, &eq.shown, Some(props));
-        // The text just put in is a run of its own: it becomes the equation.
+        // The text just put in becomes the equation, a run of its own, also where it joined words
+        // that look the same (an older deck's italic serif "equation").
         let Some(para) = body.paragraphs.get_mut(at.0) else { return };
+        let n = eq.shown.chars().count();
         let mut from = 0;
-        for r in &mut para.runs {
-            if from == at.1 && r.text == eq.shown {
-                r.kind = RunKind::Math { omml: eq.omml.clone() };
+        for i in 0..para.runs.len() {
+            let Some(r) = para.runs.get(i) else { break };
+            let len = r.char_len();
+            if r.kind == RunKind::Text && from <= at.1 && at.1 + n <= from + len {
+                let k = at.1 - from;
+                let before: String = r.text.chars().take(k).collect();
+                let after: String = r.text.chars().skip(k + n).collect();
+                let props = r.props.clone();
+                let math = Run { text: eq.shown.clone(), props: props.clone(), kind: RunKind::Math { omml: eq.omml.clone() } };
+                para.runs.splice(i..=i, [Run::with(before, props.clone()), math, Run::with(after, props)]);
+                // Takes out the empty pieces; an equation never joins the words beside it.
+                para.normalize();
                 break;
             }
-            from += r.char_len();
+            from += len;
         }
         (t.anchor, t.caret) = (end, end);
     })?;
@@ -104,5 +115,17 @@ mod tests {
         s.execute("edit.undo", &json!({})).unwrap();
         s.execute("text.delete", &json!({"dir": "backward"})).unwrap();
         assert!(runs(&s).iter().all(|(_, math)| !math), "{:?}", runs(&s));
+    }
+
+    #[test]
+    fn after_words_that_look_like_an_equation_it_is_still_one() {
+        let mut s = deck();
+        s.execute("insert.textBox", &json!({"text": ""})).unwrap();
+        // Words in the face and slant an equation's letters get (how older decks wrote them).
+        s.execute("format.font", &json!({"family": FONT})).unwrap();
+        s.execute("format.italic", &json!({"on": true})).unwrap();
+        s.execute("text.insert", &json!({"text": "x = "})).unwrap();
+        s.execute("insert.equation", &json!({"text": "a^2"})).unwrap();
+        assert!(runs(&s).iter().any(|(t, math)| *math && t.contains('²')), "{:?}", runs(&s));
     }
 }
