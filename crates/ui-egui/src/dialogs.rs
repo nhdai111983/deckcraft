@@ -115,6 +115,7 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
     };
     // NexusOffice: the dialog's numbers and lengths read in the interface's language (`lang_of`).
     d.fields.insert(LANG_FIELD.into(), lang.code().into());
+    crate::nexus_kept::fill(&mut d, &app.ui.kept_choices);
     // NexusOffice: the shared dialog look (sized to the content, 16 px padding).
     let mut window = crate::nexus_dialog::window(ctx, shown, egui::Id::unique(("dialog", d.id.clone()))).open(&mut open);
     // Two columns of colour rows must fit the first frame (Theme Colors); the height is the contents'.
@@ -134,6 +135,7 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
         })
     });
     let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    crate::nexus_kept::keep(&d, &mut app.ui.kept_choices);
     if open && !close && !escape {
         app.dialog = Some(d);
     } else if !close && d.id == "keepInk" {

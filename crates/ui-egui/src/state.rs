@@ -109,6 +109,9 @@ pub struct UiState {
     /// longer chooses it ([`crate::SlideApp::language_defaults`]). `false` writes no key.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub units_chosen: bool,
+    /// NexusOffice: what dialogs open with again ([`crate::nexus_kept`]). Empty writes no key.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub kept_choices: crate::nexus_kept::Choices,
 }
 
 fn lenient_accent<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
@@ -150,6 +153,7 @@ impl Default for UiState {
             accent: None,
             language: i18n::Language::En,
             units_chosen: false,
+            kept_choices: Default::default(),
         }
     }
 }
