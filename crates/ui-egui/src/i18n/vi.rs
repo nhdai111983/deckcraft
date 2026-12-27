@@ -1560,6 +1560,11 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Gõ phương trình dạng tuyến tính (ví dụ a^2+b^2=c^2, x=(-b±√(b^2-4ac))/2a).",
     ),
     ("Preview: {text}", "Xem trước: {text}"),
+    ("this isn't an equation", "đây không phải phương trình"),
+    (
+        "PowerPoint shows it built up; the slide here shows it on one line.",
+        "PowerPoint hiện phân số, căn, số mũ đúng dạng toán; trên trang ở đây hiện thành một dòng.",
+    ),
     ("As:", "Dán dưới dạng:"),
     ("Use Destination Theme", "Dùng chủ đề đích"),
     ("Keep Source Formatting", "Giữ định dạng gốc"),

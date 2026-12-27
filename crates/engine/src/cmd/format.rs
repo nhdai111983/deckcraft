@@ -271,7 +271,7 @@ fn on_param(p: &Value, current: Option<bool>) -> bool {
 }
 
 /// The effective run props at the selection (first selected run).
-fn current_run(s: &Session) -> RunProps {
+pub(super) fn current_run(s: &Session) -> RunProps {
     let Ok(st) = s.doc() else { return RunProps::default() };
     let ctx = super::text::ctx_for(&st.doc, &st.selection);
     let (shape, para, run) = match &st.selection.text {
