@@ -7,6 +7,7 @@ use deckcraft_model::{Paragraph, Shape, ShapeKind, Slide, TextBody};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, bool_or, cmd, has_doc, str_param};
+use crate::nexus_marks::Compare;
 use crate::{Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -16,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Find",
             ["Home", "Editing"],
             None,
-            "{text, matchCase?: bool, wholeWords?: bool} → [{slide, shape (null = notes), cell?: [row, col], para, start, end}] (char offsets in the paragraph)",
+            "{text, matchCase?: bool, wholeWords?: bool, matchDiacritics?: bool (default false: text without marks also finds letters with them)} → [{slide, shape (null = notes), cell?: [row, col], para, start, end}] (char offsets in the paragraph)",
             has_doc,
             find
         ),
@@ -25,7 +26,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Replace",
             ["Home", "Editing"],
             None,
-            "{text, with, matchCase?, wholeWords?, at?: a text.find match (replace just that one; default: replace all)} → {replaced}",
+            "{text, with, matchCase?, wholeWords?, matchDiacritics?: bool (default true), at?: a text.find match (replace just that one; default: replace all)} → {replaced}",
             has_doc,
             replace
         ),
@@ -69,38 +70,27 @@ fn bodies(slide: &mut Slide, f: &mut dyn FnMut(Loc, &mut TextBody)) {
 
 struct Opts {
     pat: Vec<char>,
-    case: bool,
+    /// NexusOffice: case and diacritics.
+    by: Compare,
     whole: bool,
 }
 
 impl Opts {
-    fn from(p: &Value, cmd: &str) -> Result<Self> {
-        let pat: Vec<char> = str_param(p, "text").unwrap_or("").chars().collect();
-        if pat.is_empty() {
+    /// `marks`: compare diacritics when `matchDiacritics` isn't given.
+    fn from(p: &Value, cmd: &str, marks: bool) -> Result<Self> {
+        let text = str_param(p, "text").unwrap_or("");
+        if text.is_empty() {
             return Err(bad(cmd, "missing `text`"));
         }
-        Ok(Opts { pat, case: bool_or(p, "matchCase", false), whole: bool_or(p, "wholeWords", false) })
-    }
-    fn eq(&self, a: char, b: char) -> bool {
-        a == b || (!self.case && a.to_lowercase().eq(b.to_lowercase()))
+        let by = Compare::new(text, bool_or(p, "matchCase", false), bool_or(p, "matchDiacritics", marks));
+        Ok(Opts { pat: text.chars().collect(), by, whole: bool_or(p, "wholeWords", false) })
     }
     /// Non-overlapping matches as char ranges.
     fn matches(&self, text: &[char]) -> Vec<(usize, usize)> {
-        let n = self.pat.len();
         let word = |c: Option<&char>| c.is_some_and(|c| c.is_alphanumeric() || *c == '_');
-        let mut out = vec![];
-        let mut i = 0;
-        while i + n <= text.len() {
-            let hit = text[i..i + n].iter().zip(&self.pat).all(|(a, b)| self.eq(*a, *b))
-                && (!self.whole || (!word(i.checked_sub(1).and_then(|j| text.get(j))) && !word(text.get(i + n))));
-            if hit {
-                out.push((i, i + n));
-                i += n;
-            } else {
-                i += 1;
-            }
-        }
-        out
+        let mut hits = crate::nexus_marks::find(text, &self.pat, self.by);
+        hits.retain(|&(a, b)| !self.whole || (!word(a.checked_sub(1).and_then(|j| text.get(j))) && !word(text.get(b))));
+        hits
     }
 }
 
@@ -142,7 +132,7 @@ fn splice(p: &mut Paragraph, a: usize, b: usize, with: &str) {
 }
 
 fn find(s: &mut Session, p: &Value) -> Result<Value> {
-    let o = Opts::from(p, "text.find")?;
+    let o = Opts::from(p, "text.find", false)?;
     let st = s.doc()?;
     let mut out = vec![];
     for (i, sl) in st.doc.slides.iter().enumerate() {
@@ -159,7 +149,7 @@ fn find(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn replace(s: &mut Session, p: &Value) -> Result<Value> {
-    let o = Opts::from(p, "text.replace")?;
+    let o = Opts::from(p, "text.replace", true)?;
     let with = str_param(p, "with").unwrap_or("").to_string();
     let at = p.get("at").filter(|v| v.is_object()).map(|v| -> Result<(usize, Loc, usize, usize)> {
         let n = |k: &str| v.get(k).and_then(Value::as_u64).map(|x| x as usize).ok_or_else(|| bad("text.replace", format!("`at` needs `{k}`")));
@@ -211,7 +201,7 @@ mod tests {
     use deckcraft_model::{Run, RunProps};
 
     fn opts(t: &str, case: bool, whole: bool) -> Opts {
-        Opts { pat: t.chars().collect(), case, whole }
+        Opts { pat: t.chars().collect(), by: Compare::new(t, case, false), whole }
     }
 
     #[test]
@@ -220,6 +210,19 @@ mod tests {
         assert_eq!(opts("cat", false, false).matches(&t).len(), 3);
         assert_eq!(opts("cat", true, false).matches(&t).len(), 2);
         assert_eq!(opts("cat", false, true).matches(&t), vec![(0, 3), (4, 7)]);
+    }
+
+    #[test]
+    fn find_ignores_marks_and_replace_keeps_to_them() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        s.execute("insert.textBox", &json!({"text": "Công văn, cong van, công ván"})).unwrap();
+        let n = |s: &mut Session, p: Value| s.execute("text.find", &p).unwrap().as_array().unwrap().len();
+        assert_eq!(n(&mut s, json!({"text": "cong van"})), 3);
+        assert_eq!(n(&mut s, json!({"text": "cong van", "matchDiacritics": true})), 1);
+        assert_eq!(n(&mut s, json!({"text": "công văn"})), 1);
+        assert_eq!(s.execute("text.replace", &json!({"text": "cong van", "with": "x"})).unwrap()["replaced"], 1);
+        assert_eq!(s.execute("text.replace", &json!({"text": "cong van", "with": "x", "matchDiacritics": false})).unwrap()["replaced"], 2);
     }
 
     fn text_run(t: &str) -> Run {

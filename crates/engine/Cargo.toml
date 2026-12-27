@@ -33,6 +33,8 @@ thiserror = { workspace = true }
 log = { workspace = true }
 image = { workspace = true }
 chrono = { workspace = true }
+# NexusOffice: Find without diacritics. Already in the tree through deckcraft-collate.
+icu_normalizer = { workspace = true }
 
 [dev-dependencies]
 zip = { workspace = true }

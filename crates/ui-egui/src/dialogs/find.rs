@@ -36,8 +36,12 @@ pub(super) fn find_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bo
     }
     let case = check(ui, d, "Match case", "matchCase", false);
     let whole = check(ui, d, "Find whole words only", "wholeWords", false);
+    // NexusOffice: off in Find, so "cong van" finds "Công văn"; on in Replace, where taking more
+    // than what was typed would change the wrong words.
+    let marks_key = if replace_mode { "replaceMarks" } else { "findMarks" };
+    let marks = check(ui, d, "Match diacritics", marks_key, replace_mode);
     let text = d.get("text", "");
-    let q = json!({"text": text, "matchCase": case, "wholeWords": whole});
+    let q = json!({"text": text, "matchCase": case, "wholeWords": whole, "matchDiacritics": marks});
     let status = d.get("status", "");
     if !status.is_empty() {
         ui.label(status);

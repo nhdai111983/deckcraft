@@ -1570,6 +1570,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("Replace with:", "Thay bằng:"),
     ("Match case", "Khớp chữ hoa/thường"),
     ("Find whole words only", "Chỉ tìm nguyên từ"),
+    ("Match diacritics", "Phân biệt dấu"),
     ("Find Next", "Tìm tiếp"),
     ("Replace All", "Thay thế tất cả"),
     ("Replace…", "Thay thế…"),
