@@ -1,5 +1,6 @@
 //! File menu: new, open, save, export, close, properties.
 
+use deckcraft_pptx::nexus_macro::without_macros;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -190,11 +191,42 @@ fn decrypt(name: &str, bytes: &[u8], password: Option<&str>) -> Result<Vec<u8>> 
 /// presentation's password when it has one and the format can carry it (`.pptx`, `.potx`,
 /// `.ppsx`).
 pub fn save_doc_bytes(st: &crate::DocState, format: &str) -> Result<Vec<u8>> {
-    let bytes = save_bytes(&st.doc, format)?;
+    let mut bytes = save_bytes(&st.doc, format)?;
+    if let (Some(_), Some(m)) = (without_macros(format), &st.macros) {
+        bytes = deckcraft_pptx::nexus_macro::write(&bytes, format, Some(m)).map_err(|e| EngineError::Other(e.to_string()))?;
+    }
     match (&st.password, format) {
-        (Some(pw), "pptx" | "potx" | "ppsx") => craft_offcrypto::encrypt(&bytes, pw.as_str()).map_err(|e| EngineError::Other(e.to_string())),
+        (Some(pw), f) if is_powerpoint(f) => craft_offcrypto::encrypt(&bytes, pw.as_str()).map_err(|e| EngineError::Other(e.to_string())),
         _ => Ok(bytes),
     }
+}
+
+/// The PowerPoint formats: those that can carry a password.
+fn is_powerpoint(format: &str) -> bool {
+    matches!(without_macros(format).unwrap_or(format), "pptx" | "potx" | "ppsx")
+}
+
+/// The macro project in the file `bytes` (as opened: possibly protected with `password`).
+fn macros_of(bytes: &[u8], password: Option<&str>) -> Option<Arc<Vec<u8>>> {
+    let plain;
+    let bytes = if deckcraft_pptx::is_encrypted(bytes) {
+        plain = craft_offcrypto::decrypt(bytes, Some(password?)).ok()?;
+        &plain
+    } else {
+        bytes
+    };
+    deckcraft_pptx::sniff(bytes).then(|| deckcraft_pptx::nexus_macro::read(bytes)).flatten().map(Arc::new)
+}
+
+/// Keep the macros a file came with, and say what becomes of them.
+fn keep_macros(s: &mut Session, macros: Option<Arc<Vec<u8>>>) -> Result<()> {
+    if macros.is_some() {
+        s.doc_mut()?.macros = macros;
+        s.ui_requests.push(crate::UiRequest::Message {
+            text: "This presentation contains macros. Nexus Slide does not run them, and keeps them when you save as .pptm.".into(),
+        });
+    }
+    Ok(())
 }
 
 /// Recognise and read presentation bytes (native, PPTX).
@@ -345,6 +377,8 @@ pub struct LoadedFile {
     pub damaged: Damage,
     /// NexusOffice: the password it was opened with, kept for saving.
     pub password: Option<Password>,
+    /// NexusOffice: its macro project, kept for saving.
+    pub macros: Option<Arc<Vec<u8>>>,
 }
 
 /// Read and parse the presentation at `path`.
@@ -372,18 +406,20 @@ pub fn loaded_file_with(path: &str, bytes: &[u8], password: Option<&str>) -> Res
     let (doc, damaged) = open_checked_with(path, bytes, password)?;
     let encrypted = deckcraft_pptx::is_encrypted(bytes) && password.is_some();
     let native = deckcraft_format::sniff(bytes) || deckcraft_pptx::sniff(bytes) || encrypted;
+    let macros = macros_of(bytes, password);
     let password = password.filter(|_| encrypted).map(Password::new);
-    Ok(LoadedFile { path: path.to_string(), doc, native, damaged, password })
+    Ok(LoadedFile { path: path.to_string(), doc, native, damaged, password, macros })
 }
 
 /// Add a loaded presentation as the active document: the shared end of `file.open` and
 /// `file.adopt`. A damaged file opens as an untitled repaired copy, so Save can't overwrite the
 /// original with the empty media.
 fn adopt_loaded(s: &mut Session, f: LoadedFile) -> Result<Value> {
-    let LoadedFile { path, doc, native, damaged, password } = f;
+    let LoadedFile { path, doc, native, damaged, password, macros } = f;
     let keep_path = native && damaged.is_empty();
     let i = add_opened(s, &path, keep_path.then(|| path.clone()), doc);
     s.doc_mut()?.password = password;
+    keep_macros(s, macros)?;
     report_damage(s, &damaged)?;
     let st = s.doc()?;
     Ok(json!({
@@ -426,6 +462,7 @@ fn open_bytes(s: &mut Session, p: &Value) -> Result<Value> {
     if deckcraft_pptx::is_encrypted(&data) {
         s.doc_mut()?.password = password.map(Password::new);
     }
+    keep_macros(s, macros_of(&data, password))?;
     report_damage(s, &damaged)?;
     Ok(
         json!({"document": i, "missingFonts": s.doc()?.missing_fonts, "damagedMedia": damaged.media, "lostSlides": damaged.slides, "importWarnings": damaged.warnings}),
@@ -469,6 +506,10 @@ fn report_damage(s: &mut Session, damaged: &Damage) -> Result<()> {
 /// Encode the presentation in `format` (`deckcraft`, `pptx`, `potx`, `ppsx`, `outline`, `pdf`, `gif`, `mp4`, `webm`).
 pub fn save_bytes(doc: &Presentation, format: &str) -> Result<Vec<u8>> {
     match format {
+        f @ ("pptm" | "potm" | "ppsm") => {
+            let bytes = save_bytes(doc, without_macros(f).unwrap_or("pptx"))?;
+            deckcraft_pptx::nexus_macro::write(&bytes, f, None).map_err(|e| EngineError::Other(e.to_string()))
+        }
         f @ ("pptx" | "potx" | "ppsx") => deckcraft_pptx::export_as(doc, f).map_err(|e| EngineError::Other(e.to_string())),
         "outline" | "txt" => Ok(deckcraft_format::slides_to_outline(doc).into_bytes()),
         "rtf" => Ok(deckcraft_format::rtf::slides_to_rtf(doc).into_bytes()),
@@ -561,7 +602,7 @@ pub fn pdf_bytes(doc: &Presentation, p: &Value) -> Result<Vec<u8>> {
 
 /// The output extensions [`format_for_path`] maps to a writer of that format.
 pub const WRITABLE_EXTENSIONS: &[&str] =
-    &["deckcraft", "pptx", "potx", "ppsx", "pdf", "png", "jpg", "jpeg", "gif", "mp4", "webm", "txt", "md", "rtf"];
+    &["deckcraft", "pptx", "potx", "ppsx", "pptm", "potm", "ppsm", "pdf", "png", "jpg", "jpeg", "gif", "mp4", "webm", "txt", "md", "rtf"];
 
 /// The format a file named `path` is written in, or `None` when its extension names no format
 /// DeckCraft writes (`.odp`, `.svg`, no extension …): [`format_for_path`] would save
@@ -619,6 +660,12 @@ pub fn format_for_path(path: &str) -> &'static str {
         "potx"
     } else if l.ends_with(".ppsx") {
         "ppsx"
+    } else if l.ends_with(".pptm") {
+        "pptm"
+    } else if l.ends_with(".potm") {
+        "potm"
+    } else if l.ends_with(".ppsm") {
+        "ppsm"
     } else if l.ends_with(".png") {
         "png"
     } else if l.ends_with(".jpg") || l.ends_with(".jpeg") {
@@ -670,12 +717,16 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
     let format = str_param(p, "format").unwrap_or(format_for_path(&path));
     let bytes = save_doc_bytes(s.doc()?, format)?;
     // A password only a .pptx can carry: say so rather than leave the file open to anyone.
-    let unprotected = s.doc()?.password.is_some() && !matches!(format, "pptx" | "potx" | "ppsx");
+    let unprotected = s.doc()?.password.is_some() && !is_powerpoint(format);
+    let macros_left = s.doc()?.macros.is_some() && without_macros(format).is_none();
     write_file(&path, &bytes)?;
     mark_saved(s, Some(path.clone()))?;
     if unprotected {
         s.ui_requests
             .push(crate::UiRequest::Message { text: "Only a PowerPoint file (.pptx) keeps the password; this file opens without one.".into() });
+    }
+    if macros_left {
+        s.ui_requests.push(crate::UiRequest::Message { text: "The macros are not in this file: only .pptm, .potm and .ppsm keep them.".into() });
     }
     Ok(json!({"path": path, "bytes": bytes.len(), "protected": !unprotected && s.doc()?.password.is_some()}))
 }
@@ -695,7 +746,7 @@ fn encrypt(s: &mut Session, p: &Value) -> Result<Value> {
         // Unsaved until written: the file on disk still opens the old way.
         st.saved_doc = Arc::new((*st.saved_doc).clone());
     }
-    let pptx = st.path.as_deref().is_some_and(|p| matches!(format_for_path(p), "pptx" | "potx" | "ppsx"));
+    let pptx = st.path.as_deref().is_some_and(|p| is_powerpoint(format_for_path(p)));
     Ok(json!({"protected": st.password.is_some(), "appliesOnSave": "pptx", "savedAsPptx": pptx}))
 }
 
@@ -840,7 +891,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
             }))
         }
         "mp4" | "webm" => write_video(&st.doc, &path, &format, p, &mut |_| true),
-        "pptx" | "potx" | "ppsx" | "deckcraft" | "outline" | "txt" | "rtf" => {
+        "pptx" | "potx" | "ppsx" | "pptm" | "potm" | "ppsm" | "deckcraft" | "outline" | "txt" | "rtf" => {
             let bytes = save_doc_bytes(st, &format)?;
             write_file(&path, &bytes)?;
             Ok(json!({"path": path, "bytes": bytes.len()}))

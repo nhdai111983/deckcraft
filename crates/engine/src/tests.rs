@@ -6104,6 +6104,7 @@ fn background_loads_are_adopted_through_a_command() {
         native: true,
         damaged: Default::default(),
         password: None,
+        macros: None,
     });
     s.execute("file.adopt", &json!({"path": path, "token": other})).unwrap();
     assert_eq!(s.doc().unwrap().doc.slides.len(), 2);

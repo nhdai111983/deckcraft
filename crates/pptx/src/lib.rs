@@ -13,6 +13,7 @@ mod nexus_aspect;
 mod nexus_chart;
 mod nexus_chart_style;
 mod nexus_chartex;
+pub mod nexus_macro;
 mod nexus_workbook;
 mod xml;
 

@@ -38,10 +38,10 @@ pub fn open_filters(purpose: &str) -> Vec<(&'static str, &'static [&'static str]
         "picture" => vec![("Pictures", &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "svg"])],
         "audio" => vec![("Audio", &["wav", "mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "aif", "aiff", "wma", "weba", "mka"])],
         "video" => vec![("Video", &["mp4", "m4v", "mov", "webm", "mkv", "wmv"])],
-        "theme" => vec![("Themes and presentations", &["thmx", "pptx", "potx", "ppsx"])],
+        "theme" => vec![("Themes and presentations", &["thmx", "pptx", "potx", "ppsx", "pptm", "potm", "ppsm"])],
         _ => vec![
-            ("Presentations", &["pptx", "deckcraft", "potx", "ppsx"]),
-            ("PowerPoint", &["pptx", "potx", "ppsx"]),
+            ("Presentations", &["pptx", "deckcraft", "potx", "ppsx", "pptm", "potm", "ppsm"]),
+            ("PowerPoint", &["pptx", "potx", "ppsx", "pptm", "potm", "ppsm"]),
             ("Nexus Slide", &["deckcraft"]),
             ("Outline", &["txt", "md"]),
         ],
@@ -53,7 +53,8 @@ pub fn open_filters(purpose: &str) -> Vec<(&'static str, &'static [&'static str]
 /// presentation unsaved).
 pub(crate) fn with_presentation_extension(path: String) -> String {
     let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-    if ext.is_some_and(|e| PRESENTATION_TYPES.contains(&e.as_str())) { path } else { format!("{path}.pptx") }
+    let kept = |e: String| PRESENTATION_TYPES.contains(&e.as_str()) || matches!(e.as_str(), "pptm" | "potm" | "ppsm");
+    if ext.is_some_and(kept) { path } else { format!("{path}.pptx") }
 }
 
 /// The file name of `path`, for a message (the whole path when it has none).
@@ -225,6 +226,7 @@ mod tests {
         assert_eq!(w("Họp giao ban"), "Họp giao ban.pptx");
         assert_eq!(w("Họp giao ban.PPTX"), "Họp giao ban.PPTX");
         assert_eq!(w("Họp giao ban.deckcraft"), "Họp giao ban.deckcraft");
+        assert_eq!(w("Họp giao ban.pptm"), "Họp giao ban.pptm", "a file with macros stays one");
         assert_eq!(w("Họp giao ban.pdf"), "Họp giao ban.pdf.pptx", "Save keeps a presentation, not a copy");
     }
 
