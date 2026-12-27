@@ -229,6 +229,11 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
         "Only a PowerPoint file (.pptx) keeps the password; this file opens without one.",
         "Chỉ tệp PowerPoint (.pptx) giữ được mật khẩu; tệp này mở được mà không cần mật khẩu.",
     ),
+    (
+        "This presentation contains macros. Nexus Slide does not run them, and keeps them when you save as .pptm.",
+        "Bản trình chiếu này có macro. Nexus Slide không chạy macro, và giữ nguyên chúng khi lưu thành .pptm.",
+    ),
+    ("The macros are not in this file: only .pptm, .potm and .ppsm keep them.", "Tệp này không có macro: chỉ .pptm, .potm và .ppsm giữ được chúng."),
     ("Select an area of the screen; it is inserted on the slide.", "Chọn một vùng màn hình; vùng đó được chèn vào trang chiếu."),
     ("Screen clipping inserted", "Đã chèn ảnh cắt màn hình"),
     ("The screen clipping couldn't be inserted.", "Không chèn được ảnh cắt màn hình."),

@@ -81,6 +81,7 @@ fn is_presentation_name(lower: &str) -> bool {
         || lower.ends_with(".pptx")
         || lower.ends_with(".potx")
         || lower.ends_with(".ppsx")
+        || [".pptm", ".potm", ".ppsm"].iter().any(|e| lower.ends_with(e))
         || lower.ends_with(".ppt")
         || lower.ends_with(".pot")
         || lower.ends_with(".pps")
@@ -364,7 +365,7 @@ impl SlideApp {
         }
         if last.is_some_and(|p| {
             let p = p.to_ascii_lowercase();
-            p.ends_with(".ppsx") || p.ends_with(".pps")
+            p.ends_with(".ppsx") || p.ends_with(".ppsm") || p.ends_with(".pps")
         }) {
             self.start_show(self.show_start_index(), false);
         }
@@ -519,7 +520,13 @@ impl SlideApp {
 
     pub fn save_as_dialog(&mut self, format: &str) {
         let name = self.session.active().map(|d| d.title()).unwrap_or_else(|| "Presentation".into());
-        let ext = if format == "pptx" { "pptx" } else { "deckcraft" };
+        let macros = self.session.active().is_some_and(|d| d.macros.is_some());
+        let ext = match format {
+            // NexusOffice: a presentation with macros keeps them unless another type is picked.
+            "pptx" if macros => "pptm",
+            "pptx" => "pptx",
+            _ => "deckcraft",
+        };
         // NexusOffice: the host's dialog offers only presentation types, the asked-for one first,
         // and answers later; the save happens then.
         let types: Vec<String> =

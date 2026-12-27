@@ -34,6 +34,8 @@ pub mod sample;
 pub mod sounds;
 pub mod spell;
 pub mod templates;
+#[cfg(test)]
+mod tests_nexus_macro;
 pub mod thesaurus;
 pub mod tools;
 
@@ -249,6 +251,9 @@ pub struct DocState {
     /// Presentation, or the one it was opened with). Saving as `.pptx` encrypts with it; never
     /// written anywhere else.
     pub password: Option<cmd::file::Password>,
+    /// NexusOffice: the macro project of the file it was opened from, kept for saving with macros;
+    /// never run.
+    pub macros: Option<Arc<Vec<u8>>>,
 }
 
 static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -279,6 +284,7 @@ impl DocState {
             last_duplicate: None,
             auto_list: None,
             password: None,
+            macros: None,
         }
     }
     pub fn is_dirty(&self) -> bool {

@@ -111,12 +111,6 @@ Detail in [file-format-parity.md](file-format-parity.md).
 - **Impact:** SVG icons show only their raster fallback, and SVG files can't be inserted.
 - **Estimate:** 4–8 h (an SVG renderer through `resvg`-style crates).
 
-### Macro-enabled variants aren't recognized
-- **Evidence:** `.pptx`, `.potx` and `.ppsx` open and save with their own main content types
-  (`crates/pptx/src/lib.rs` `export_as`); `.pptm`/`.potm`/`.ppsm` aren't recognized.
-- **Impact:** macro decks can't be opened even to view.
-- **Estimate:** 2–4 h (content types; keep `vbaProject.bin` untouched without running it).
-
 ### Legacy `.ppt` import is partial
 - **Evidence:** `crates/ppt` opens PowerPoint 97–2003 files (slides, masters, text and styles, shapes,
   pictures, notes) but leaves out transitions, animations, hyperlinks and actions, sounds and
