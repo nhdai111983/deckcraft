@@ -1591,6 +1591,7 @@ dependencies = [
  "deckcraft-render",
  "deckcraft-text",
  "i_overlay",
+ "icu_normalizer",
  "image",
  "js-sys",
  "log",
