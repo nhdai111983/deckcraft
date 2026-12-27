@@ -14,6 +14,7 @@ mod nexus_chart;
 mod nexus_chart_style;
 mod nexus_chartex;
 pub mod nexus_macro;
+pub mod nexus_math;
 mod nexus_workbook;
 mod xml;
 

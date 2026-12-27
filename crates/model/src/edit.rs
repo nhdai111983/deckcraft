@@ -53,6 +53,19 @@ fn split_at(p: &mut Paragraph, at: usize) -> usize {
     p.runs.len()
 }
 
+/// `at`, or where the field or equation it is inside starts: those are one piece.
+fn piece_start(p: &Paragraph, at: usize) -> usize {
+    let mut pos = 0;
+    for r in &p.runs {
+        let end = pos + r.char_len();
+        if at < end {
+            return if r.kind == RunKind::Text { at } else { pos };
+        }
+        pos = end;
+    }
+    at
+}
+
 /// The explicit run properties in effect at `pos` (the run before the caret, or the end mark).
 pub fn props_at(body: &TextBody, pos: Pos) -> RunProps {
     let (pi, ch) = clamp(body, pos);
@@ -73,6 +86,28 @@ pub fn props_at(body: &TextBody, pos: Pos) -> RunProps {
     last.cloned().unwrap_or_else(|| p.end_props.clone())
 }
 
+/// The properties of text typed at `pos`: those there, or after an equation, whose letters have
+/// a look of their own, those of the text before it.
+fn typing_props(body: &TextBody, pos: Pos) -> RunProps {
+    let Some(p) = body.paragraphs.get(pos.0) else { return props_at(body, pos) };
+    let mut end = 0;
+    let mut text: Option<&RunProps> = None;
+    for r in &p.runs {
+        end += r.char_len();
+        let equation = matches!(r.kind, RunKind::Math { .. });
+        if end >= pos.1 && equation {
+            return text.unwrap_or(&p.end_props).clone();
+        }
+        if end >= pos.1 {
+            break;
+        }
+        if !equation {
+            text = Some(&r.props);
+        }
+    }
+    props_at(body, pos)
+}
+
 /// Insert `text` at `pos` (with `props`, else the props at `pos`). `\n` starts a new paragraph
 /// (same level and paragraph props); `\u{b}` inserts a line break. Returns the caret after it.
 pub fn insert(body: &mut TextBody, pos: Pos, text: &str, props: Option<RunProps>) -> Pos {
@@ -80,7 +115,7 @@ pub fn insert(body: &mut TextBody, pos: Pos, text: &str, props: Option<RunProps>
         body.paragraphs.push(Paragraph::default());
     }
     let (pi0, mut ch) = clamp(body, pos);
-    let props = props.unwrap_or_else(|| props_at(body, (pi0, ch)));
+    let props = props.unwrap_or_else(|| typing_props(body, (pi0, ch)));
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     // Work on the paragraph being edited apart from the body, so each new paragraph is pushed to a
     // list and the body's vector is spliced once instead of shifted for every `\n`.
@@ -142,6 +177,8 @@ pub fn delete(body: &mut TextBody, a: Pos, b: Pos) -> Pos {
     if s == e {
         return s;
     }
+    // Backspace after a field or an equation starts inside it: the whole of it goes.
+    let s = (s.0, body.paragraphs.get(s.0).map_or(s.1, |p| piece_start(p, s.1)));
     if s.0 == e.0 {
         if let Some(p) = body.paragraphs.get_mut(s.0) {
             let end_props = props_of_range(p, s.1);

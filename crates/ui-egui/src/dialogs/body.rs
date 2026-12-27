@@ -3,7 +3,6 @@ use super::alt_text::alt_text_starts_decorative;
 use super::chart_axis::chart_axis_dialog;
 use super::columns::columns_dialog;
 use super::date_time::{date_rows, date_time_dialog};
-use super::equation::pretty_equation;
 use super::export::{gif_options, video_options};
 use super::find::find_dialog;
 use super::font::font_dialog;
@@ -863,6 +862,7 @@ fn dlg_symbol(app: &mut SlideApp, ui: &mut Ui, _d: &mut Dialog) -> bool {
 
 fn dlg_equation(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
     crate::nexus_dialog::hint(ui, "Type an equation in linear form (e.g. a^2+b^2=c^2, x=(-b±√(b^2-4ac))/2a).");
+    crate::nexus_dialog::hint(ui, "PowerPoint shows it built up; the slide here shows it on one line.");
     ui.add_space(crate::nexus_dialog::GAP_S);
     let mut v = d.get("eq", "");
     // NexusOffice: the input has the keyboard when the dialog opens; a live preview under it.
@@ -881,20 +881,13 @@ fn dlg_equation(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
         input.request_focus();
     }
     d.fields.insert("eq".into(), v.clone());
-    let pretty = pretty_equation(v.trim());
-    let shown = if pretty.is_empty() { "—" } else { pretty.as_str() };
-    let preview = lang_of(d).fill("Preview: {text}", &[("text", shown)]);
+    let shown = deckcraft_engine::equation_shown(&v);
+    let preview = lang_of(d).fill("Preview: {text}", &[("text", shown.as_deref().unwrap_or("—"))]);
     ui.add_space(crate::nexus_dialog::GAP_S);
     ui.label(egui::RichText::new(preview).font(theme::font(15.0)).color(Tokens::get(ui.ctx()).text_dim));
-    let (ok, cancel) = crate::nexus_dialog::footer(ui, "Insert", !v.trim().is_empty());
-    if ok && !v.trim().is_empty() {
-        let pretty = pretty_equation(&v);
-        let size = app.session.active().map(|s| s.doc.slide_size).unwrap_or(deckcraft_model::defaults::WIDE);
-        run(app, "insert.textBox", json!({"rect": [size.width / 2.0 - 150.0, size.height / 2.0 - 25.0, 300, 50], "text": pretty}));
-        run(app, "text.exit", json!({}));
-        run(app, "format.font", json!({"family": "Liberation Serif"}));
-        run(app, "format.italic", json!({"on": true}));
-        run(app, "format.size", json!({"size": 28}));
+    let (ok, cancel) = crate::nexus_dialog::footer(ui, "Insert", shown.is_some());
+    if ok && shown.is_some() {
+        run(app, "insert.equation", json!({"text": v}));
     }
     ok || cancel
 }

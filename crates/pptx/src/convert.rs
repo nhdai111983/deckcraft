@@ -807,8 +807,13 @@ fn run_to(r: &dm_text::Run) -> cd_text::Run {
 }
 
 fn run_from(r: cd_text::Run) -> dm_text::Run {
+    // NexusOffice: an equation shows its linear form ("1/2"), not its letters run together ("12").
+    let equation = match &r.kind {
+        cd_text::RunKind::Math { omml } => crate::nexus_math::shown(omml),
+        _ => None,
+    };
     dm_text::Run {
-        text: r.text,
+        text: equation.unwrap_or(r.text),
         props: run_props_from(r.props),
         kind: match r.kind {
             cd_text::RunKind::Text => dm_text::RunKind::Text,

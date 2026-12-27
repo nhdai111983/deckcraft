@@ -18,6 +18,8 @@ mod album;
 mod chart;
 mod links;
 pub mod nexus_chart;
+mod nexus_equation;
+pub use nexus_equation::shown as equation_shown;
 mod picture;
 mod text_fields;
 
@@ -103,6 +105,15 @@ pub fn specs() -> Vec<CommandSpec> {
             "{format?: datetime1..datetime13, update?: bool, language?: en-US|en-GB|fr-FR|ja-JP|sv-SE|vi-VN} — no keys opens the dialog; in the Handout or Notes Master view it fills the selected date placeholder (else the master's own) and answers where: \"master\"",
             has_slide,
             date_time
+        ),
+        cmd!(
+            "insert.equation",
+            "Equation",
+            ["Insert", "Symbols"],
+            None,
+            "{text: linear format} — at the caret, or in a text box of its own",
+            has_slide,
+            nexus_equation::equation
         ),
         cmd!("insert.symbol", "Symbol", ["Insert", "Symbols"], None, "{text: character(s)}", has_slide, symbol),
         cmd!(

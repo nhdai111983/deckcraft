@@ -26,6 +26,8 @@ craft-proof = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef
 # SVG pictures: bounded parsing and drawing (usvg/resvg behind craft-libs' limits).
 craft-svg = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef92da80fb3ce5a056d59ca591ee66faf1", version = "0.1.0", features = ["tree-render"] }
 # PresentationML PPTX/POTX/PPSX reader and writer (craft-libs#778).
+# NexusOffice: equations (tree, linear format, OMML); its dependencies are already here.
+craft-math = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef92da80fb3ce5a056d59ca591ee66faf1", version = "0.1.0" }
 craft-pptx = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef92da80fb3ce5a056d59ca591ee66faf1", version = "0.1.0" }
 # NexusOffice: the workbook embedded beside a chart (its data, for other software to edit).
 craft-xlsx = { git = "https://github.com/storytold/craft-libs", rev = "8048f8ef92da80fb3ce5a056d59ca591ee66faf1", version = "0.1.0" }
