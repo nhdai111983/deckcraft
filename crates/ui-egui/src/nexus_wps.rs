@@ -25,6 +25,9 @@ use serde_json::json;
 
 use crate::i18n::{self, Language};
 use crate::icons::{self, Icon};
+#[cfg(test)]
+use crate::nexus_tab_row::fit_tabs;
+use crate::nexus_tab_row::{CLOSER, GAP, Plan, Row, SEARCH_BUTTON, Step, Tab};
 use crate::theme::{self, Tokens};
 use crate::{SlideApp, widgets};
 
@@ -42,9 +45,9 @@ const CONTROL_H: f32 = 28.0;
 const OVERFLOW_W: f32 = 30.0;
 /// Width of the » button that holds the tabs the top row has no room for.
 const MORE_TABS_W: f32 = 26.0;
-/// Below this window width the top row drops the word "Comments" (the icon stays) and narrows the
-/// search box, so more tabs fit.
-const NARROW_W: f32 = 1200.0;
+/// The save state's short form when it is a tick alone, and Comments and Share as buttons.
+const ICON_W: f32 = 32.0;
+const SHARE_ICON_W: f32 = 38.0;
 
 /// The File (Tệp) button.
 pub fn file_button_id() -> Id {
@@ -83,6 +86,80 @@ pub fn share_id() -> Id {
 /// for (Shape Format, Table Design…).
 pub fn shown_tabs(app: &SlideApp) -> Vec<&'static str> {
     crate::ribbon::TABS.iter().copied().chain(crate::ribbon::contextual(app)).collect()
+}
+
+/// What the top row knows from the frame before.
+#[derive(Clone, Default, PartialEq)]
+struct Known {
+    /// The width of the Quick Access buttons, which is known only once they are drawn.
+    quick: f32,
+    plan: Option<Plan>,
+}
+
+fn row_id() -> Id {
+    Id::unique("nexus_wps_row")
+}
+
+/// Where the last frame drew the items of the top row.
+#[cfg(test)]
+type Items = Vec<(String, Rect)>;
+#[cfg(test)]
+fn items_id() -> Id {
+    Id::unique("nexus_wps_row_items")
+}
+
+/// Notes for the tests where an item of the top row is.
+fn drawn(ui: &Ui, name: &str, r: Rect) {
+    #[cfg(test)]
+    ui.data_mut(|d| d.get_temp_mut_or_default::<Items>(items_id()).push((name.to_owned(), r)));
+    #[cfg(not(test))]
+    let _ = (ui, name, r);
+}
+
+fn text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
+    ui.painter().layout_no_wrap(text.to_owned(), font, Color32::PLACEHOLDER).size().x
+}
+
+/// Whether the document is saved as it is.
+fn is_saved(app: &SlideApp) -> bool {
+    app.session.active().is_some_and(|d| !d.is_dirty() && d.path.is_some())
+}
+
+/// The save state's width, whole or short: "Saved" is its tick alone then, "Not saved" loses its
+/// arrow.
+fn save_width(ui: &Ui, text: &str, saved: bool, short: bool) -> f32 {
+    let tw = text_width(ui, text, theme::font(12.0));
+    match (short, saved) {
+        (true, true) => ICON_W,
+        (true, false) => tw + 12.0,
+        (false, _) => 8.0 + if saved { 20.0 } else { 0.0 } + tw + 4.0 + 10.0 + 8.0,
+    }
+}
+
+/// The widths of the top row's items. The save state counts at its widest, so that saving doesn't
+/// move the tabs.
+fn row_widths(ui: &Ui, app: &SlideApp, tabs: &[&'static str], quick: f32) -> Row {
+    let lang = app.ui.language;
+    let states = [("Saved", true), ("Not saved", false)];
+    let save = |short: bool| states.iter().map(|(text, saved)| save_width(ui, &lang.tr(text), *saved, short)).fold(0.0, f32::max);
+    let word = |text: &str, font: egui::FontId, around: f32| text_width(ui, &lang.tr(text), font) + around;
+    let contextual = crate::ribbon::contextual(app);
+    Row {
+        tabs: tabs
+            .iter()
+            .map(|tab| Tab {
+                width: word(crate::ribbon::tab_label(tab), theme::bold(13.0), 20.0),
+                contextual: contextual.contains(tab),
+                active: *tab == app.ui.tab,
+            })
+            .collect(),
+        fixed: CONTROL_H + GAP + 6.0 + 12.0,
+        quick,
+        save: [save(false), save(true)],
+        comments: [word("Comments", theme::font(12.5), 38.0), CONTROL_H],
+        share: [word("Share", theme::bold(12.5), 44.0), SHARE_ICON_W],
+        play: CONTROL_H,
+    }
 }
 
 /// Draw the layout's top panels: the top row, and the command strip unless the ribbon is
@@ -143,29 +220,53 @@ fn bar(app: &mut SlideApp, ui: &mut Ui, t: &Tokens, tabs: &[&'static str]) {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
                 }
             }
-            let narrow = ui.ctx().content_rect().width() < NARROW_W;
+            let last: Known = ui.data(|d| d.get_temp(row_id())).unwrap_or_default();
+            #[cfg(test)]
+            ui.data_mut(|d| d.insert_temp(items_id(), Items::new()));
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing = vec2(2.0, 0.0);
                 file_button(ui, app, t);
-                ui.add_space(8.0);
-                quick_access(app, ui);
-                ui.add_space(6.0);
-                let (d, _) = ui.allocate_exact_size(vec2(1.0, 20.0), Sense::hover());
-                ui.painter().rect_filled(d, 0.0, t.border);
-                ui.add_space(8.0);
+                let room = ui.available_width();
+                let mut row = row_widths(ui, app, tabs, last.quick);
+                let mut plan = row.plan(room, MORE_TABS_W, last.plan.as_ref());
+                if plan.at(Step::NoQuick) {
+                    ui.add_space(8.0);
+                } else {
+                    let left = ui.cursor().min.x;
+                    ui.add_space(8.0);
+                    quick_access(app, ui);
+                    ui.add_space(6.0);
+                    let (d, _) = ui.allocate_exact_size(vec2(1.0, 20.0), Sense::hover());
+                    ui.painter().rect_filled(d, 0.0, t.border);
+                    drawn(ui, "Quick Access", Rect::from_x_y_ranges(left + 8.0..=d.max.x, d.y_range()));
+                    ui.add_space(8.0);
+                    row.quick = room - ui.available_width();
+                    plan = row.plan(room, MORE_TABS_W, last.plan.as_ref());
+                }
+                let now = Known { quick: row.quick, plan: Some(plan.clone()) };
+                if now != last {
+                    ui.data_mut(|d| d.insert_temp(row_id(), now));
+                    ui.ctx().request_repaint();
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
-                    more_menu(ui, app, t);
-                    share_button(ui, app, t);
-                    play_button(ui, app, t);
-                    comments_button(ui, app, t, narrow);
-                    search_box(ui, app, t, narrow);
+                    more_menu(ui, app, t, &plan);
+                    share_button(ui, app, t, plan.at(Step::ShareIcon));
+                    if !plan.at(Step::NoPlay) {
+                        play_button(ui, app, t);
+                    }
+                    if !plan.at(Step::NoComments) {
+                        comments_button(ui, app, t, plan.at(Step::CommentsIcon));
+                    }
+                    if !plan.at(Step::NoSearch) {
+                        search_box(ui, app, t, plan.search);
+                    }
                     ui.add_space(6.0);
-                    save_state(ui, app, t);
+                    save_state(ui, app, t, plan.at(Step::SaveShort));
                     ui.add_space(12.0);
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                        tab_row(ui, app, t, tabs, full.height());
+                        tab_row(ui, app, t, tabs, full.height(), (&row, &plan));
                     });
                 });
             });
@@ -201,6 +302,7 @@ fn file_button(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
     let tw = ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.accent).size().x;
     let (r, _) = ui.allocate_exact_size(vec2(10.0 + 16.0 + 6.0 + tw + 12.0, CONTROL_H), Sense::hover());
     let resp = ui.interact(r, file_button_id(), Sense::click());
+    drawn(ui, "File", r);
     let fill = file_fill(t, resp.hovered());
     let ink = file_ink(t, fill);
     ui.painter().rect_filled(r, 6.0, fill);
@@ -244,52 +346,20 @@ fn quick_access(app: &mut SlideApp, ui: &mut Ui) {
     crate::qat::show_items(app, ui, &extra);
 }
 
-/// Which tabs the row shows, given each tab's width and whether it must stay (the current tab and
-/// contextual ones): all when they fit, else as many as fit in order with room kept for the »
-/// button, the pinned ones first.
-pub fn fit_tabs(widths: &[(f32, bool)], room: f32, more_w: f32) -> Vec<bool> {
-    let w = |x: f32| if x.is_finite() { x.max(0.0) } else { 0.0 };
-    if widths.iter().map(|(x, _)| w(*x)).sum::<f32>() <= room + 0.5 {
-        return vec![true; widths.len()];
-    }
-    let mut left = room - more_w - widths.iter().filter(|(_, pinned)| *pinned).map(|(x, _)| w(*x)).sum::<f32>();
-    widths
-        .iter()
-        .map(|(x, pinned)| {
-            if *pinned {
-                return true;
-            }
-            if w(*x) <= left + 0.5 {
-                left -= w(*x);
-                true
-            } else {
-                left = f32::NEG_INFINITY;
-                false
-            }
-        })
-        .collect()
-}
-
 /// The ribbon tabs, left aligned: the active one in the accent, bold, underlined; contextual ones
 /// in the contextual colour. Tabs that don't fit go into a » menu.
-fn tab_row(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, tabs: &[&'static str], height: f32) {
+fn tab_row(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, tabs: &[&'static str], height: f32, (row, plan): (&Row, &Plan)) {
     let lang = app.ui.language;
     let contextual = crate::ribbon::contextual(app);
     let labels: Vec<String> = tabs.iter().map(|tab| lang.tr(crate::ribbon::tab_label(tab)).into_owned()).collect();
-    let widths: Vec<(f32, bool)> = tabs
-        .iter()
-        .zip(&labels)
-        .map(|(tab, shown)| {
-            let w = ui.painter().layout_no_wrap(shown.clone(), theme::bold(13.0), t.text).size().x + 20.0;
-            (w, *tab == app.ui.tab || contextual.contains(tab))
-        })
-        .collect();
-    let fits = fit_tabs(&widths, ui.available_width(), MORE_TABS_W);
-    for (((tab, shown), (w, _)), fit) in tabs.iter().zip(&labels).zip(&widths).zip(&fits) {
+    let fits = &plan.tabs;
+    let side = if plan.at(Step::TabsClose) { 10.0 - CLOSER / 2.0 } else { 10.0 };
+    for (((tab, shown), item), fit) in tabs.iter().zip(&labels).zip(&row.tabs).zip(fits) {
         if !fit {
             continue;
         }
-        let (r, resp) = ui.allocate_exact_size(vec2(*w, height), Sense::click());
+        let (r, resp) = ui.allocate_exact_size(vec2(plan.tab_width(item), height), Sense::click());
+        drawn(ui, tab, r);
         let active = app.ui.tab == *tab;
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, shown));
         if resp.hovered() && !active {
@@ -304,7 +374,7 @@ fn tab_row(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, tabs: &[&'static str], h
         };
         ui.painter().text(r.center(), Align2::CENTER_CENTER, shown, if active { theme::bold(13.0) } else { theme::font(13.0) }, color);
         if active {
-            ui.painter().rect_filled(Rect::from_min_max(pos2(r.min.x + 10.0, r.max.y - 2.0), pos2(r.max.x - 10.0, r.max.y)), 1.0, t.accent);
+            ui.painter().rect_filled(Rect::from_min_max(pos2(r.min.x + side, r.max.y - 2.0), pos2(r.max.x - side, r.max.y)), 1.0, t.accent);
         }
         if resp.double_clicked() {
             app.ui.ribbon_collapsed = !app.ui.ribbon_collapsed;
@@ -314,16 +384,20 @@ fn tab_row(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, tabs: &[&'static str], h
         }
     }
     let left_out: Vec<(&str, &str)> =
-        tabs.iter().zip(&labels).zip(&fits).filter(|(_, fit)| !**fit).map(|((tab, shown), _)| (*tab, shown.as_str())).collect();
+        tabs.iter().zip(&labels).zip(fits).filter(|(_, fit)| !**fit).map(|((tab, shown), _)| (*tab, shown.as_str())).collect();
     if !left_out.is_empty() {
         let (r, _) = ui.allocate_exact_size(vec2(MORE_TABS_W, height), Sense::hover());
         let resp = ui.interact(r, more_tabs_id(), Sense::click());
+        drawn(ui, "More tabs", r);
         if resp.hovered() {
             ui.painter().rect_filled(r.shrink2(vec2(0.0, 6.0)), 6.0, t.hover);
         }
-        icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(15.0, 15.0)), Icon::ChevronDoubleRight, t.text_dim, false);
-        let tip = lang.tr("More tabs");
+        // The tabs of what is selected are in there: said by the colour, and by the button's name.
+        let ink = if plan.hides_contextual(row) { t.accent } else { t.text_dim };
+        icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(15.0, 15.0)), Icon::ChevronDoubleRight, ink, false);
+        let tip = format!("{}: {}", lang.tr("More tabs"), left_out.iter().map(|(_, shown)| *shown).collect::<Vec<_>>().join(", "));
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &tip));
+        let resp = resp.on_hover_text(&tip);
         egui::Popup::menu(&resp).show(|ui| {
             for (tab, shown) in left_out {
                 if ui.selectable_label(false, shown).clicked() {
@@ -337,14 +411,14 @@ fn tab_row(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, tabs: &[&'static str], h
 }
 
 /// The save state: "Saved" with a check, or "Not saved". A click opens Save and Save As.
-fn save_state(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
+fn save_state(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, short: bool) {
     let lang = app.ui.language;
-    let saved = app.session.active().is_some_and(|d| !d.is_dirty() && d.path.is_some());
+    let saved = is_saved(app);
     let (text, color) = if saved { (lang.tr("Saved"), saved_color(t.dark)) } else { (lang.tr("Not saved"), t.text_dim) };
     let font = theme::font(12.0);
-    let tw = ui.painter().layout_no_wrap(text.to_string(), font.clone(), color).size().x;
-    let icon_w = if saved { 20.0 } else { 0.0 };
-    let (r, _) = ui.allocate_exact_size(vec2(8.0 + icon_w + tw + 4.0 + 10.0 + 8.0, CONTROL_H), Sense::hover());
+    let tw = text_width(ui, &text, font.clone());
+    let (r, _) = ui.allocate_exact_size(vec2(save_width(ui, &text, saved, short), CONTROL_H), Sense::hover());
+    drawn(ui, "Save state", r);
     let resp = ui.interact(r, save_state_id(), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(r, 6.0, t.hover);
@@ -352,16 +426,21 @@ fn save_state(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
     if saved {
         icons::paint_mono(ui.painter(), Rect::from_center_size(pos2(r.min.x + 16.0, r.center().y), vec2(15.0, 15.0)), Icon::Check, color);
     }
-    let x = r.min.x + 8.0 + icon_w;
-    ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, &text, font, color);
-    icons::paint(
-        ui.painter(),
-        Rect::from_center_size(pos2(x + tw + 9.0, r.center().y + 1.0), vec2(11.0, 11.0)),
-        Icon::ChevronDown,
-        t.text_dim,
-        false,
-    );
+    let x = r.min.x + if short { 6.0 } else { 8.0 } + if saved { 20.0 } else { 0.0 };
+    if !(short && saved) {
+        ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, &text, font, color);
+    }
+    if !short {
+        icons::paint(
+            ui.painter(),
+            Rect::from_center_size(pos2(x + tw + 9.0, r.center().y + 1.0), vec2(11.0, 11.0)),
+            Icon::ChevronDown,
+            t.text_dim,
+            false,
+        );
+    }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &text));
+    let resp = if short { resp.on_hover_text(text.as_ref()) } else { resp };
     let has_doc = app.session.active().is_some();
     egui::Popup::menu(&resp).show(|ui| {
         ui.set_min_width(200.0);
@@ -377,8 +456,11 @@ fn save_state(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
 }
 
 /// The search box: a click (or its shortcut) opens the command search.
-fn search_box(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, narrow: bool) {
-    let (r, _) = ui.allocate_exact_size(vec2(if narrow { CONTROL_H + 4.0 } else { 220.0 }, CONTROL_H), Sense::hover());
+/// At the width of a button it is the magnifier alone.
+fn search_box(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, width: f32) {
+    let narrow = width <= SEARCH_BUTTON;
+    let (r, _) = ui.allocate_exact_size(vec2(width, CONTROL_H), Sense::hover());
+    drawn(ui, "Search", r);
     let resp = ui.interact(r, search_id(), Sense::click());
     ui.painter().rect(r, 8.0, if resp.hovered() { t.hover } else { t.field_bg }, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     let icon_x = if narrow { r.center().x } else { r.min.x + 16.0 };
@@ -386,10 +468,12 @@ fn search_box(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, narrow: bool) {
     let lang = app.ui.language;
     let ph = lang.tr("Search commands and help");
     if !narrow {
+        // One word where the sentence would be cut.
+        let shown = if text_width(ui, &ph, theme::font(12.0)) <= width - 38.0 { ph.clone() } else { lang.tr("Search") };
         ui.painter().with_clip_rect(r.shrink2(vec2(8.0, 0.0))).text(
             pos2(r.min.x + 30.0, r.center().y),
             Align2::LEFT_CENTER,
-            &ph,
+            &shown,
             theme::font(12.0),
             t.text_dim,
         );
@@ -401,12 +485,13 @@ fn search_box(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, narrow: bool) {
     }
 }
 
-/// Comments: the comments pane. Narrow windows show the icon only.
+/// Comments: the comments pane. `narrow`, the icon only.
 fn comments_button(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, narrow: bool) {
     let label = app.ui.language.tr("Comments");
     let has_doc = app.session.active().is_some();
     let on = app.ui.pane.as_deref() == Some("comments");
     let resp = row_button(ui, t, Icon::CommentsBubble, if narrow { "" } else { &label }, &label, has_doc, on);
+    drawn(ui, "Comments", resp.rect);
     if resp.on_hover_text(label.as_ref()).clicked() {
         let _ = app.run("view.pane", json!({"pane": "comments", "toggle": true}));
     }
@@ -417,6 +502,7 @@ fn play_button(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
     let label = app.ui.language.tr("Start from Beginning");
     let has_doc = app.session.active().is_some();
     let resp = row_button(ui, t, Icon::PlayFromStart, "", &label, has_doc, false);
+    drawn(ui, "Start from Beginning", resp.rect);
     if resp.on_hover_text(format!("{label} (F5)")).clicked() {
         app.start_show(app.show_start_index(), false);
     }
@@ -424,12 +510,13 @@ fn play_button(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
 
 /// Share: the accent fill and its text colour; a menu of the copies to share (PDF, PowerPoint,
 /// a picture of the slide, the outline), as upstream's File › Export has.
-fn share_button(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
+fn share_button(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, short: bool) {
     let lang = app.ui.language;
     let label = lang.tr("Share");
     let font = theme::bold(12.5);
-    let tw = ui.painter().layout_no_wrap(label.to_string(), font.clone(), t.accent_text).size().x;
-    let (r, _) = ui.allocate_exact_size(vec2(12.0 + 14.0 + 6.0 + tw + 12.0, CONTROL_H), Sense::hover());
+    let w = if short { SHARE_ICON_W } else { 12.0 + 14.0 + 6.0 + text_width(ui, &label, font.clone()) + 12.0 };
+    let (r, _) = ui.allocate_exact_size(vec2(w, CONTROL_H), Sense::hover());
+    drawn(ui, "Share", r);
     let resp = ui.interact(r, share_id(), Sense::click());
     let fill = if resp.hovered() { t.accent.lerp_to_gamma(t.text, 0.15) } else { t.accent };
     // White (or dark) text on the hovered fill keeps its contrast: darken toward the text only in
@@ -437,7 +524,9 @@ fn share_button(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
     let fill = if theme::contrast_ratio(t.accent_text, fill) >= 4.5 { fill } else { t.accent };
     ui.painter().rect_filled(r, 8.0, fill);
     icons::paint_mono(ui.painter(), Rect::from_center_size(pos2(r.min.x + 19.0, r.center().y), vec2(15.0, 15.0)), Icon::Share, t.accent_text);
-    ui.painter().text(pos2(r.min.x + 32.0, r.center().y), Align2::LEFT_CENTER, &label, font, t.accent_text);
+    if !short {
+        ui.painter().text(pos2(r.min.x + 32.0, r.center().y), Align2::LEFT_CENTER, &label, font, t.accent_text);
+    }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
     let resp = resp.on_hover_text(lang.tr("Share: export or save a copy"));
     let has_doc = app.session.active().is_some();
@@ -457,9 +546,42 @@ fn share_button(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
     });
 }
 
+/// What the row has no room for, in the "⋯" menu.
+fn dropped_items(ui: &mut Ui, app: &mut SlideApp, plan: &Plan) {
+    let lang = app.ui.language;
+    if plan.at(Step::NoQuick) {
+        if ui.button(lang.tr("Save")).clicked() {
+            app.save();
+            ui.close();
+        }
+        for (label, id) in [("Undo", "edit.undo"), ("Redo", "edit.redo")] {
+            if ui.add_enabled(crate::ribbon::enabled(app, id), egui::Button::new(lang.tr(label))).clicked() {
+                let _ = app.run(id, json!({}));
+                ui.close();
+            }
+        }
+    }
+    if plan.at(Step::NoSearch) && ui.button(lang.tr("Search")).clicked() {
+        app.palette = Some((String::new(), 0));
+        ui.close();
+    }
+    if plan.at(Step::NoComments) && ui.button(lang.tr("Comments")).clicked() {
+        let _ = app.run("view.pane", json!({"pane": "comments", "toggle": true}));
+        ui.close();
+    }
+    if plan.at(Step::NoPlay) {
+        if ui.button(lang.tr("Start from Beginning")).clicked() {
+            app.start_show(app.show_start_index(), false);
+            ui.close();
+        }
+        ui.separator();
+    }
+}
+
 /// "⋯": light or dark, the interface language, Options and About.
-fn more_menu(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
+fn more_menu(ui: &mut Ui, app: &mut SlideApp, t: &Tokens, plan: &Plan) {
     let (r, _) = ui.allocate_exact_size(vec2(CONTROL_H, CONTROL_H), Sense::hover());
+    drawn(ui, "More options", r);
     let resp = ui.interact(r, more_button_id(), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(r, 6.0, t.hover);
@@ -471,6 +593,7 @@ fn more_menu(ui: &mut Ui, app: &mut SlideApp, t: &Tokens) {
     let resp = resp.on_hover_text(tip.as_ref());
     egui::Popup::menu(&resp).show(|ui| {
         ui.set_min_width(220.0);
+        dropped_items(ui, app, plan);
         let dark = app.ui.brightness == theme::Brightness::Dark;
         for (on, text) in [(false, "Light Mode"), (true, "Dark Mode")] {
             if ui.radio_button(dark == on, lang.tr(text)).clicked() {
@@ -977,6 +1100,10 @@ fn group_end(ui: &Ui, slot: &Slot, width: f32) {
         d.insert_temp(gate_id(), gate);
     });
 }
+
+#[cfg(test)]
+#[path = "nexus_wps_row_tests.rs"]
+mod row_tests;
 
 #[cfg(test)]
 #[path = "nexus_wps_tests.rs"]

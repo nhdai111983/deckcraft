@@ -36,6 +36,7 @@ pub mod nexus_save_prompt;
 mod nexus_save_prompt_tests;
 mod nexus_screen_clip;
 mod nexus_search;
+mod nexus_tab_row;
 pub mod nexus_toolbar;
 pub mod nexus_wordart;
 #[cfg(test)]
