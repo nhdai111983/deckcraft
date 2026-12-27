@@ -320,9 +320,8 @@ fn preview(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage, doc: &deckcraft_
     });
 }
 
-/// Export: tasks on the left (Create PDF Document, Create Handouts, Change File Type), the chosen
-/// one's description and button on the right. PowerPoint's video, animated GIF and CD package
-/// exports aren't offered.
+/// Export: tasks on the left (Create PDF Document, Create Handouts, Create a Video, Change File
+/// Type), the chosen one's description and button on the right. A CD package isn't offered.
 pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
     let t = Tokens::get(ui.ctx());
     ui.horizontal_top(|ui| {
@@ -331,6 +330,7 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
             for (task, icon, label) in [
                 (ExportTask::Pdf, Icon::File, "Create PDF Document"),
                 (ExportTask::Handouts, Icon::Notes, "Create Handouts"),
+                (ExportTask::Video, Icon::Video, "Create a Video"),
                 (ExportTask::FileType, Icon::Export, "Change File Type"),
             ] {
                 if place_row(ui, icon, label, bs.export == task, 244.0).clicked() {
@@ -378,6 +378,23 @@ pub(super) fn export(app: &mut SlideApp, ui: &mut Ui, bs: &mut Backstage) {
                     ui.add_space(10.0);
                     if square_button(ui, Icon::Notes, "Create Handouts", true).clicked() {
                         app.export_as("pdf", json!({"layout": "handouts", "perPage": bs.handouts_per_page}));
+                    }
+                }
+                ExportTask::Video => {
+                    ui.label(RichText::new(crate::i18n::tr(ui.ctx(), "Create a Video")).font(theme::font(16.0)).color(t.text));
+                    bullets(
+                        ui,
+                        &[
+                            "Keeps transitions, animations, movies and sound",
+                            "Plays without a presentation app",
+                            "Choose the slides, the size and the time of each slide",
+                        ],
+                    );
+                    if square_button(ui, Icon::Video, "Create Video", true).clicked() {
+                        // The Export window asks for the rest; its first choice is the video.
+                        let mut d = crate::dialogs::Dialog::new("export");
+                        d.fields.insert("fmt".into(), "mp4".into());
+                        app.dialog = Some(d);
                     }
                 }
                 ExportTask::FileType => {
