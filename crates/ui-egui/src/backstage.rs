@@ -160,6 +160,8 @@ pub enum PrintScope {
 pub enum ExportTask {
     Pdf,
     Handouts,
+    /// NexusOffice: a video of the show.
+    Video,
     FileType,
 }
 

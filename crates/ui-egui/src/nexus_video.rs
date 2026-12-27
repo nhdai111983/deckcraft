@@ -165,6 +165,26 @@ mod tests {
     }
 
     #[test]
+    fn the_file_tab_leads_to_a_video() {
+        let dir = folder("page");
+        let mut h = dialog(&dir.join("deck.mp4"));
+        h.state_mut().dialog = None;
+        h.state_mut().run("app.backstage", json!({"page": "export"})).unwrap();
+        h.run_steps(3);
+        h.get_by_label("Create a Video").click();
+        h.run_steps(3);
+        h.get_by_label("Create Video").click();
+        h.run_steps(3);
+        // The Export window is over the page, on the video's own options, and takes a click.
+        h.get_by_label("With sound").click();
+        h.run_steps(2);
+        assert_eq!(h.state().dialog.as_ref().and_then(|d| d.fields.get("fmt")).map(String::as_str), Some("mp4"));
+        let sound = h.state().dialog.as_ref().map(|d| d.fields.values().any(|v| v == "false"));
+        assert_eq!(sound, Some(true), "the click reached the window");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_video_is_written_while_the_window_goes_on() {
         let dir = folder("write");
         let path = dir.join("deck.mp4");
