@@ -38,6 +38,7 @@ mod nexus_screen_clip;
 mod nexus_search;
 mod nexus_tab_row;
 pub mod nexus_toolbar;
+mod nexus_video;
 pub mod nexus_wordart;
 #[cfg(test)]
 mod nexus_wordart_tests;
@@ -264,6 +265,8 @@ pub struct SlideApp {
     pub status: Option<(String, f64)>,
     /// A presentation being read in the background, with its progress window ([`opening`]).
     pub opening: Option<opening::Opening>,
+    /// NexusOffice: a video being written in the background.
+    video_job: Option<nexus_video::VideoJob>,
     /// A brief notice over the bottom of the window (missing fonts on opening a file).
     pub toast: Option<toast::Toast>,
     /// Documents (by uid) whose missing fonts have been mentioned.

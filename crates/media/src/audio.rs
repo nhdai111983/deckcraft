@@ -24,7 +24,7 @@ pub struct Pcm {
     pub samples: Vec<f32>,
 }
 
-const MAX_PCM_SAMPLES: usize = 64 * 1024 * 1024;
+pub(crate) const MAX_PCM_SAMPLES: usize = 64 * 1024 * 1024;
 
 impl Pcm {
     /// Sample frames (samples per channel).
@@ -47,7 +47,7 @@ impl Pcm {
         (self.samples.iter().map(|s| s * s).sum::<f32>() / self.samples.len() as f32).sqrt()
     }
 
-    fn push_planar(planes: &[Vec<f32>], out: &mut Vec<f32>) {
+    pub(crate) fn push_planar(planes: &[Vec<f32>], out: &mut Vec<f32>) {
         let n = planes.iter().map(Vec::len).min().unwrap_or(0);
         let remaining = MAX_PCM_SAMPLES.saturating_sub(out.len());
         let to_push = n.min(remaining / planes.len().max(1));
@@ -71,6 +71,10 @@ impl AsRef<[u8]> for Shared {
 
 /// Decode the audio of `bytes` (an audio file, or the audio track of a video) to PCM.
 pub fn decode(bytes: &Bytes) -> Result<Pcm> {
+    // NexusOffice: Opus in an MP4.
+    if let Some(r) = crate::nexus_opus_mp4::decode(bytes) {
+        return r;
+    }
     match Container::sniff(bytes) {
         Container::Asf => Err(MediaError::Unsupported("Windows Media Audio (WMA)".into())),
         Container::Ogg => match decode_ogg_opus(bytes) {

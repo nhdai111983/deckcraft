@@ -20,6 +20,8 @@ pub mod audio;
 pub mod clip;
 pub mod feed;
 mod mp4guard;
+mod nexus_opus_mp4;
+pub mod nexus_video_out;
 pub mod player;
 pub mod probe;
 pub mod video;
