@@ -83,6 +83,7 @@ fn seed_size_position(app: &SlideApp, d: &mut Dialog) {
     let bit = if lock { "1" } else { "0" };
     d.fields.insert("lock".into(), bit.into());
     d.fields.insert("prevlock".into(), bit.into());
+    d.fields.insert("seedlock".into(), bit.into());
 }
 
 fn scale_of(pt: f64, base: f64) -> f64 {
@@ -238,7 +239,14 @@ fn size_position_value(d: &Dialog) -> Result<Value, String> {
             w = h * ar;
         }
     }
-    Ok(json!({"x": x, "y": y, "w": w, "h": h, "rot": rot, "lockAspect": field_of(d, "lock") == "1", "setLock": true}))
+    let mut out = json!({"x": x, "y": y, "w": w, "h": h, "rot": rot});
+    // NexusOffice: the box shows the first shape's lock; only a lock the reader changed is written,
+    // so the other shapes of the selection keep their own.
+    if edited(d, "lock") {
+        out["lockAspect"] = json!(field_of(d, "lock") == "1");
+        out["setLock"] = json!(true);
+    }
+    Ok(out)
 }
 
 pub(super) fn size_position_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) -> bool {
