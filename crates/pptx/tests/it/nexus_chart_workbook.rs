@@ -457,3 +457,35 @@ fn damaged_workbooks_and_odd_formulas_are_made_again() {
         assert!(workbook(&out).workbook.sheets.iter().any(|s| s.name == "Ghi chú"), "{odd}: the other sheets stay");
     }
 }
+
+/// A shared formula that starts in the chart's data and reaches a cell that isn't the chart's: that
+/// cell keeps its formula, and the new numbers go on a sheet of their own.
+#[test]
+fn a_shared_formula_beyond_the_data_keeps_its_cells() {
+    let shared = |text: &str, range: Option<&str>| CellFormula {
+        kind: craft_xlsx::FormulaKind::Shared,
+        text: text.into(),
+        shared_index: Some(0),
+        range: range.map(|r| Range::parse(r).unwrap()),
+        ..Default::default()
+    };
+    let src = with_workbook(&rich(), |d| {
+        number(d, "B7", 6.0, None);
+        let ws = d.worksheets[0].as_mut().unwrap();
+        for c in ws.rows.iter_mut().flat_map(|r| &mut r.cells) {
+            match c.at.a1().as_str() {
+                "B2" => c.formula = Some(shared("B2", Some("B2:B7"))),
+                "B7" => c.formula = Some(shared("", None)),
+                _ => {}
+            }
+        }
+    });
+    let formula =
+        |d: &Document, a1: &str| d.worksheets[0].iter().flat_map(|w| &w.rows).flat_map(|r| &r.cells).any(|c| c.at.a1() == a1 && c.formula.is_some());
+    assert!(formula(&workbook(&src), "B7"));
+    let out = edited(&src, |c| c.series[0].values[2] = Some(50.0));
+    check(&out);
+    let d = workbook(&out);
+    assert!(formula(&d, "B7"), "a cell that isn't the chart's keeps its formula");
+    assert!(d.workbook.sheets.len() > workbook(&src).workbook.sheets.len(), "the numbers go on a sheet of their own");
+}

@@ -518,6 +518,9 @@ fn in_place(doc: &Document, refs: &[DataRefs], w: &Wanted) -> Option<(Document, 
     if targets.iter().all(|(p, (v, _))| shows(&doc, p, v)) {
         return Some((doc, plan, false));
     }
+    if shared_reaches_out(&doc, &targets) {
+        return None;
+    }
     fix_values(&mut doc, &targets);
     let stale: Targets = targets.iter().filter(|(p, (v, _))| !shows(&doc, p, v)).map(|(p, v)| (*p, v.clone())).collect();
     write_cells(&mut doc, &stale)?;
@@ -551,6 +554,26 @@ fn shows(doc: &Document, place: &Place, v: &Val) -> bool {
 
 /// Turns the formulas of the chart's cells into the values they gave: worked out again from
 /// numbers that changed, they would no longer give what the chart shows.
+/// A shared formula whose first cell holds the chart's data and that reaches cells that aren't:
+/// those cells have no text of their own, so making the first one a number would take their
+/// formulas too.
+fn shared_reaches_out(doc: &Document, targets: &Targets) -> bool {
+    let groups: BTreeSet<(usize, u32)> = targets
+        .keys()
+        .filter_map(|place| {
+            let f = find(doc, place)?.formula.as_ref()?;
+            (f.kind == FormulaKind::Shared && f.range.is_some()).then_some((place.0, f.shared_index?))
+        })
+        .collect();
+    groups.iter().any(|&(sheet, group)| {
+        let Some(ws) = doc.worksheets.get(sheet).and_then(Option::as_ref) else { return false };
+        ws.rows.iter().flat_map(|r| &r.cells).any(|c| {
+            c.formula.as_ref().is_some_and(|f| f.kind == FormulaKind::Shared && f.shared_index == Some(group))
+                && !targets.contains_key(&(sheet, c.at))
+        })
+    })
+}
+
 fn fix_values(doc: &mut Document, targets: &Targets) {
     let mut groups: BTreeSet<(usize, u32)> = BTreeSet::new();
     for place in targets.keys() {
