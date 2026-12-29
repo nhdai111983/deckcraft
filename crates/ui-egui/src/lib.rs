@@ -31,6 +31,7 @@ pub mod nexus;
 mod nexus_button_row;
 mod nexus_combo;
 pub mod nexus_dialog;
+mod nexus_file_page;
 mod nexus_kept;
 pub mod nexus_save_prompt;
 #[cfg(test)]

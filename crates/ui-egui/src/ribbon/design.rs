@@ -13,6 +13,8 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
     group(ui, |ui| {
         let sel = themes.iter().position(|th| th.name == cur);
         let names: Vec<String> = themes.iter().map(|t| t.name.clone()).collect();
+        // NexusOffice: named in the interface's language; the command takes the theme's own name.
+        let shown: Vec<String> = names.iter().map(|n| crate::i18n::tr(ui.ctx(), n).into_owned()).collect();
         if let Some(i) = widgets::gallery(
             ui,
             themes.len(),
@@ -23,7 +25,7 @@ pub(super) fn design(app: &mut SlideApp, ui: &mut Ui) {
                     paint_theme_tile(p, r, th);
                 }
             },
-            |i| names.get(i).cloned().unwrap_or_default(),
+            |i| shown.get(i).cloned().unwrap_or_default(),
         ) && let Some(n) = names.get(i)
         {
             run(app, "design.theme", json!({"name": n}));
