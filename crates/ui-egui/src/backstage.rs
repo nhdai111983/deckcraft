@@ -20,6 +20,7 @@ use crate::theme::{self, Tokens};
 
 mod files;
 mod info;
+mod nexus_page;
 mod print;
 
 pub use files::split_path;
@@ -30,7 +31,7 @@ use print::{export, print};
 pub use print::{print_page_size, print_params, print_slides};
 
 /// Width of the side menu.
-pub const NAV_W: f32 = 160.0;
+pub const NAV_W: f32 = crate::nexus_file_page::NAV_W;
 /// Height of a side-menu entry (the back arrow's row is a little taller).
 const ITEM_H: f32 = 40.0;
 const BACK_H: f32 = 46.0;
@@ -144,7 +145,8 @@ pub fn entries(has_doc: bool) -> (Vec<Nav>, Vec<Nav>) {
     if has_doc {
         top.extend([Nav::Page(Page::Info), Nav::Save, Nav::Page(Page::SaveAs), Nav::Page(Page::Print), Nav::Page(Page::Export), Nav::Close]);
     }
-    (top, vec![Nav::Page(Page::About), Nav::Options])
+    // NexusOffice: Options, then About, as in every Nexus app.
+    (top, vec![Nav::Options, Nav::Page(Page::About)])
 }
 
 /// Print page: which slides.
@@ -336,34 +338,11 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
     let (top, bottom) = entries(has_doc);
     egui::Panel::left("backstage_nav").exact_size(NAV_W).resizable(false).frame(egui::Frame::NONE.fill(nav_bg)).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
-        if has_doc && wps {
-            // A bordered "‹ Back" button, as the suite's other editors have.
-            let (row, _) = ui.allocate_exact_size(vec2(NAV_W, BACK_H), Sense::hover());
-            let back = crate::i18n::tr(ui.ctx(), "Back").into_owned();
-            let font = theme::font(13.0);
-            let tw = ui.painter().layout_no_wrap(back.clone(), font.clone(), t.text).size().x;
-            let r = Rect::from_min_size(pos2(row.left() + 12.0, row.center().y - 14.0), vec2(tw + 36.0, 28.0));
-            let resp = ui.interact(r, ui.scope_id().with("backstage_back"), Sense::click());
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &back));
-            ui.painter().rect(
-                r,
-                CornerRadius::same(6),
-                if resp.hovered() { t.hover } else { page_bg },
-                Stroke::new(1.0, t.border),
-                StrokeKind::Inside,
-            );
-            icons::paint(
-                ui.painter(),
-                Rect::from_center_size(pos2(r.left() + 14.0, r.center().y), vec2(14.0, 14.0)),
-                Icon::ChevronLeft,
-                t.text,
-                false,
-            );
-            ui.painter().text(pos2(r.left() + 26.0, r.center().y), Align2::LEFT_CENTER, &back, font, t.text);
-            if resp.on_hover_text(crate::i18n::tr(ui.ctx(), "Back (Esc)")).clicked() {
-                out.close = true;
-            }
-        } else if has_doc {
+        if wps {
+            nexus_page::side_menu(app, ui, &mut bs, &mut out);
+            return;
+        }
+        if has_doc {
             let (r, resp) = ui.allocate_exact_size(vec2(NAV_W, BACK_H), Sense::click());
             let back = crate::i18n::tr(ui.ctx(), "Back").into_owned();
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &back));
@@ -425,12 +404,21 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
         w.inactive.bg_stroke = Stroke::new(1.0, t.border);
         w.hovered.bg_stroke = Stroke::new(1.0, t.accent);
         w.active.bg_stroke = Stroke::new(1.0, t.accent);
+        let margin = if wps {
+            let side = crate::nexus_file_page::PAGE_X as i8;
+            egui::Margin { left: side, right: side, top: crate::nexus_file_page::PAGE_TOP as i8, bottom: 32 }
+        } else {
+            egui::Margin { left: 48, right: 36, top: 22, bottom: 32 }
+        };
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            egui::Frame::NONE.inner_margin(egui::Margin { left: 48, right: 36, top: 22, bottom: 32 }).show(ui, |ui| {
+            egui::Frame::NONE.inner_margin(margin).show(ui, |ui| {
                 // set_max_width can also widen: in a window narrower than CONTENT_W it would push the
                 // page past the right margin and clip the tiles (#1421).
                 ui.set_max_width(ui.available_width().min(CONTENT_W));
-                if bs.page != Page::Home {
+                if wps {
+                    let title = crate::i18n::tr(ui.ctx(), bs.page.label());
+                    crate::nexus_file_page::title(ui, &nexus_page::look(&t), &title);
+                } else if bs.page != Page::Home {
                     ui.label(RichText::new(crate::i18n::tr(ui.ctx(), bs.page.label())).font(theme::bold(22.0)).color(t.text));
                     ui.add_space(16.0);
                 }
@@ -443,6 +431,8 @@ pub fn show(app: &mut SlideApp, ui: &mut Ui) {
                     ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
                 }
                 match bs.page {
+                    Page::Home if wps => nexus_page::home(app, ui, &mut bs, &mut out),
+                    Page::New if wps => nexus_page::new_page(app, ui, &mut bs),
                     Page::Home => home(app, ui, &mut bs, &mut out),
                     Page::New => new_page(app, ui, &mut bs),
                     Page::Open => open_page(app, ui, &mut bs),

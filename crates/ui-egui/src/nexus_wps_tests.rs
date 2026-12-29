@@ -682,6 +682,10 @@ fn fills(template: &str, text: &str) -> bool {
 /// Text the interface may draw as it is: names (products, fonts, themes, languages), the
 /// presentation's own text, numbers, units and shortcuts.
 fn exempt(text: &str, doc_text: &str) -> bool {
+    // The Vietnamese decks' names and groups, which are written in Vietnamese.
+    if deckcraft_engine::nexus_templates_vi::CATALOG.iter().any(|c| [c.name, c.group].contains(&text)) {
+        return true;
+    }
     let fonts = deckcraft_fonts::FontDb::global().families();
     // Starter decks' names (shown in Vietnamese, from the engine's table) and paper sizes are names.
     let starters: Vec<&str> = deckcraft_engine::templates::starters().iter().map(|t| deckcraft_engine::nexus_vi::text(Some("vi"), t.name)).collect();

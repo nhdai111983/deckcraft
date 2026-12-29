@@ -12,8 +12,8 @@
 //! (`wps-dlg-*.png`, `wps-pane-*.png`, `wps-pane-size-en.png` in English), and the menu-bar
 //! layout's `light.png` and `menu.png`. The prefix defaults to `dc-`. A third argument `dialogs`
 //! writes only the Insert dialogs (`wps-dlg-equation.png`, `wps-dlg-date-time.png`, …), `forms` every
-//! dialog with fields, the Insert menus, the Layout gallery and the show's controls, `strips` the
-//! top row with the Animations and Draw strips and the show's controls at 1600 x 900.
+//! dialog with fields, the Insert menus, the Layout gallery and the show's controls, `file` the File
+//! page's Home, New and Info at 1366 wide, `strips` the top row with the Animations and Draw strips and the show's controls at 1600 x 900.
 
 use deckcraft_engine::Session;
 use deckcraft_ui_egui::{Services, SlideApp};
@@ -83,6 +83,26 @@ fn click_id(h: &mut Harness<'_, SlideApp>, id: egui::Id) {
     h.run_steps(4);
 }
 
+/// File › Home, New and Info at 1366 wide, light and dark, once the tiles have their pictures.
+fn file_shots(dir: &std::path::Path, name: &dyn Fn(&str) -> String) {
+    use deckcraft_ui_egui::backstage::Page;
+    for dark in [false, true] {
+        let mut h = window(1366.0, 726.0, |a| {
+            (a.wps, a.embedded) = (true, true);
+            a.ui.language = deckcraft_ui_egui::i18n::Language::Vi;
+            let _ = a.run("view.dark", serde_json::json!({"on": dark}));
+        });
+        for page in [Page::Home, Page::New, Page::Info] {
+            h.state_mut().open_backstage(page);
+            for _ in 0..60 {
+                h.run_steps(1);
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            shot(&mut h, dir, &name(&format!("{}-{}", page.id(), if dark { "dark" } else { "light" })));
+        }
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let dir = std::path::PathBuf::from(args.next().unwrap_or_else(|| ".".into()));
@@ -96,6 +116,10 @@ fn main() {
     }
     if mode.as_deref() == Some("forms") {
         form_shots(&dir, &name);
+        return;
+    }
+    if mode.as_deref() == Some("file") {
+        file_shots(&dir, &name);
         return;
     }
     if mode.as_deref() == Some("strips") {
