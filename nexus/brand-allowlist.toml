@@ -174,7 +174,7 @@ pattern = 'assert!\(!text\.contains\("DeckCraft"\) && !text\.contains\("http"\),
 reason = "Test (#[cfg(test)]) khẳng định câu Check for Updates… của Nexus không nêu tên upstream"
 
 [[allow]]
-path = ".github/workflows/{nexus-ci.yml,nexus-release.yml}"
+path = ".github/workflows/{nexus-ci.yml,nexus-release.yml,nexus-web.yml}"
 pattern = 'github\.com/storytold/craft-i18n'
 reason = "Bản dịch giao diện (cả tiếng Việt) upstream chuyển ra storytold/craft-i18n (đầu vào build CRAFT_I18N_DIR, ghim ở craft-i18n.rev); workflow lấy về lúc build, không phát hành URL. Giống mục của wordcraft"
 
