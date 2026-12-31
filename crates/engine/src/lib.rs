@@ -23,6 +23,8 @@ pub mod links;
 pub mod media_refs;
 pub mod nexus;
 pub(crate) mod nexus_marks;
+#[cfg(not(target_arch = "wasm32"))]
+mod nexus_save;
 pub mod nexus_templates_vi;
 pub mod nexus_vi;
 pub mod nexus_vi_text;
