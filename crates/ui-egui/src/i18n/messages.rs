@@ -34,6 +34,13 @@ pub fn message(language: Language, raw: &str) -> String {
     if language == Language::En || text.is_empty() {
         return raw.to_string();
     }
+    // A save that failed says that the work is still there and what to do.
+    if let Some((name, error)) = text.strip_prefix("Couldn't save ").and_then(|rest| rest.split_once(": "))
+        && name != "AutoRecover information"
+        && let Some(said) = save_failed(Some(name), error)
+    {
+        return said;
+    }
     if let Some(s) = sentence(language, text).or_else(|| sentences(language, text)) {
         return s;
     }
@@ -452,5 +459,108 @@ fn warn_once(text: &str) {
     };
     if first {
         log::warn!("untranslated message shown as a general one: {text}");
+    }
+}
+
+/// Why a save can't be made, when the person can do something about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SaveTrouble {
+    NoFolder,
+    Full,
+    Denied,
+    Busy,
+}
+
+impl SaveTrouble {
+    /// What the system's error `code` means for a save: other numbers on Windows than elsewhere.
+    fn of(code: i64, windows: bool) -> Option<Self> {
+        Some(match (windows, code) {
+            // The folder, the drive or the network place it is on is gone.
+            (true, 2 | 3 | 15 | 20 | 21 | 53 | 55 | 59 | 64 | 67 | 121 | 1167 | 1222 | 1231 | 1232) | (false, 2 | 6 | 19) => Self::NoFolder,
+            (true, 39 | 112) | (false, 28) => Self::Full,
+            (true, 5 | 19) | (false, 1 | 13 | 30) => Self::Denied,
+            (true, 32 | 33 | 1224) | (false, 16 | 26) => Self::Busy,
+            _ => return None,
+        })
+    }
+
+    /// Why, and what to do. The commands are named as this app's menus name them.
+    fn words(self) -> (&'static str, &'static str) {
+        match self {
+            Self::NoFolder => {
+                ("không thấy thư mục chứa tệp. Có thể USB đã rút hoặc mất kết nối mạng", "cắm lại rồi bấm Lưu, hoặc dùng Lưu thành để lưu chỗ khác")
+            }
+            Self::Full => ("ổ đĩa đã đầy", "xóa bớt tệp rồi bấm Lưu, hoặc dùng Lưu thành để lưu sang ổ khác"),
+            Self::Denied => ("không được phép ghi vào thư mục này", "dùng Lưu thành để lưu chỗ khác"),
+            Self::Busy => ("tệp đang mở ở chương trình khác", "đóng tệp ở đó rồi bấm Lưu, hoặc dùng Lưu thành để lưu chỗ khác"),
+        }
+    }
+}
+
+/// What a save of the file `name` that failed with `error` says in Vietnamese: that it isn't
+/// saved, why, that the document is still there, and what to do. `None` for an error the person
+/// can't act on, which is said as any other. Without a `name` the file is the one `error` starts
+/// with (`{path}: {the system's words} (os error N)`).
+fn save_failed(name: Option<&str>, error: &str) -> Option<String> {
+    said_of_save(name, error, cfg!(windows))
+}
+
+fn said_of_save(name: Option<&str>, error: &str, windows: bool) -> Option<String> {
+    let at = error.rfind("(os error ")?;
+    let (before, rest) = (error.get(..at)?, error.get(at + "(os error ".len()..)?);
+    let (code, after) = rest.split_once(')')?;
+    if !after.trim_matches(['.', ' ']).is_empty() {
+        return None;
+    }
+    let (why, what_now) = SaveTrouble::of(code.trim().parse().ok()?, windows)?.words();
+    log::warn!("a save failed: {error}");
+    let path = name.or_else(|| before.rfind(": ").and_then(|end| before.get(..end))).unwrap_or_default();
+    // Either separator: a Windows path is written with `\` whatever system reads the message.
+    let file = path.rsplit(['/', '\\']).next().unwrap_or_default().trim();
+    let file = if file.is_empty() { String::new() } else { format!(" “{file}”") };
+    Some(format!("Chưa lưu được{file}: {why}. Tài liệu vẫn đang mở: {what_now}."))
+}
+
+#[cfg(test)]
+mod save_tests {
+    use super::*;
+
+    /// Whoever pressed Save is told that it isn't saved, why, that the work is still there, and
+    /// what to do, whichever system says so in whatever language.
+    #[test]
+    fn a_failed_save_says_why_and_what_to_do() {
+        let says = |code: i64, windows: bool| said_of_save(None, &format!("C:\\Sổ sách\\Sổ quỹ.pptx: Lỗi. (os error {code})"), windows);
+        for (codes, windows, why, what_now) in [
+            (&[2, 3, 15, 21, 53, 55, 64, 67, 1167, 1222][..], true, "không thấy thư mục", "cắm lại"),
+            (&[2], false, "không thấy thư mục", "cắm lại"),
+            (&[39, 112], true, "đã đầy", "xóa bớt"),
+            (&[28], false, "đã đầy", "xóa bớt"),
+            (&[5, 19], true, "không được phép ghi", "Lưu thành"),
+            (&[1, 13, 30], false, "không được phép ghi", "Lưu thành"),
+            (&[32, 33], true, "chương trình khác", "đóng tệp"),
+        ] {
+            for &code in codes {
+                let said = says(code, windows).unwrap_or_else(|| panic!("{code} says nothing"));
+                assert!(said.starts_with("Chưa lưu được “Sổ quỹ.pptx”: "), "{said}");
+                assert!(said.contains("Tài liệu vẫn đang mở") && said.contains("Lưu thành"), "{said}");
+                assert!(said.contains(why) && said.contains(what_now), "{code}: {said}");
+            }
+        }
+        assert_eq!(says(9999, true), None, "said as any other error");
+        assert_eq!(said_of_save(None, "Sorting isn't allowed", false), None);
+        assert!(said_of_save(Some("/a/b.pptx"), "No such file (os error 2)", false).is_some_and(|said| said.contains("“b.pptx”")));
+    }
+
+    /// Only a save: opening a file says what it said.
+    #[test]
+    fn a_save_is_told_from_an_open_by_its_message() {
+        let error = "/x/Giới thiệu.pptx: Permission denied (os error 13)";
+        let (saved, opened) = (message(Language::Vi, &format!("Couldn't save Giới thiệu.pptx: {error}")), message(Language::Vi, error));
+        if !cfg!(windows) {
+            assert!(saved.starts_with("Chưa lưu được “Giới thiệu.pptx”: "), "{saved}");
+        }
+        assert!(!opened.contains("Chưa lưu"), "{opened}");
+        assert_eq!(Language::Vi.tr("Save"), "Lưu");
+        assert_eq!(Language::Vi.tr("Save As"), "Lưu thành");
     }
 }
