@@ -29,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
 
 fn split(s: &mut Session, p: &Value) -> Result<Value> {
     let dir = str_param(p, "dir").map(str::trim).filter(|d| !d.is_empty()).ok_or_else(|| bad(ID, "missing `dir`"))?;
-    if !Path::new(dir).is_dir() {
+    if !crate::io::is_folder_to_write_in(dir).map_err(|e| bad(ID, e))? {
         return Err(bad(ID, format!("`{dir}` is not a folder")));
     }
     let every = match p.get("every") {
@@ -49,7 +49,7 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
     let mut files = Vec::new();
     for (label, ids) in groups {
         let part = only(doc, &ids);
-        let path = free_path(Path::new(dir), &format!("{} - {}", safe(&stem), safe(&label)));
+        let path = free_path(Path::new(dir), &format!("{} - {}", safe(&stem), safe(&label))).map_err(|e| bad(ID, e))?;
         let bytes = super::file::save_bytes(&part, "pptx")?;
         crate::io::write_file(&path, &bytes).map_err(|e| bad(ID, e))?;
         files.push(path);
@@ -103,13 +103,13 @@ fn safe(name: &str) -> String {
 }
 
 /// `<dir>/<base>.pptx`, or `<base> (2).pptx`… when that is taken.
-fn free_path(dir: &Path, base: &str) -> String {
+fn free_path(dir: &Path, base: &str) -> std::result::Result<String, String> {
     let mut n = 1;
     loop {
         let file = if n == 1 { format!("{base}.pptx") } else { format!("{base} ({n}).pptx") };
-        let path = dir.join(file);
-        if !path.exists() || n > 999 {
-            return path.to_string_lossy().into_owned();
+        let path = dir.join(file).to_string_lossy().into_owned();
+        if !crate::io::is_taken(&path)? || n > 999 {
+            return Ok(path);
         }
         n += 1;
     }
@@ -199,5 +199,25 @@ mod tests {
         let dir = tmp("bad");
         assert!(s.execute(ID, &json!({"dir": dir.to_string_lossy(), "every": 0})).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An agent held to its folders learns nothing about one outside them, not even whether it is
+    /// there: asking can contact another computer on Windows.
+    #[test]
+    fn a_folder_outside_the_automation_roots_is_refused_unasked() {
+        let (inside, outside) = (tmp("root"), tmp("outside"));
+        let roots = crate::file_access::AutomationRoots::new(std::slice::from_ref(&inside), std::slice::from_ref(&inside)).unwrap();
+        let split = |dir: &Path| {
+            let mut s = Session::with_new();
+            crate::file_access::confine(roots.as_ref(), || s.execute(ID, &json!({"dir": dir.to_string_lossy()})))
+                .map(|_| ())
+                .map_err(|e| e.to_string().replace(&*dir.to_string_lossy(), "DIR"))
+        };
+        assert_eq!(split(&outside), split(&outside.join("missing")), "the same words for a folder that is there and one that isn't");
+        assert!(split(&outside).is_err());
+        assert_eq!(split(&inside), Ok(()));
+        for d in [inside, outside] {
+            let _ = std::fs::remove_dir_all(&d);
+        }
     }
 }
