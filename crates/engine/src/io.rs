@@ -53,7 +53,8 @@ pub fn write_file(path: &str, bytes: &[u8]) -> Result<(), String> {
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
             Ok(f) => break (tmp, f),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempts < 16 => attempts += 1,
-            Err(e) => return Err(err(e)),
+            // NexusOffice: refused here it is the folder, not the file.
+            Err(e) => return Err(format!("{path}: {e}{}", crate::nexus_save::refused_by_folder(&e))),
         }
     };
     if let Some(perms) = existing_perms {

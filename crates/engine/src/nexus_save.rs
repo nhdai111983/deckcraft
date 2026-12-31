@@ -4,6 +4,16 @@
 use std::io;
 use std::time::Duration;
 
+/// What to add to the refusal `e` of a new file beside the old one: on Windows "access denied" (5)
+/// is also what a file open in another program gives, and here it is the folder.
+pub(crate) fn refused_by_folder(e: &io::Error) -> &'static str {
+    folder_refusal(e, cfg!(windows))
+}
+
+fn folder_refusal(e: &io::Error, windows: bool) -> &'static str {
+    if windows && e.raw_os_error() == Some(5) { ". This folder doesn't let the app create files in it" } else { "" }
+}
+
 /// How often, and after how long, a file that is busy is tried again.
 const BUSY_RETRIES: u32 = 4;
 const BUSY_WAIT: Duration = Duration::from_millis(120);
@@ -39,6 +49,14 @@ fn is_busy(e: &io::Error, windows: bool) -> bool {
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    /// Only Windows' "access denied" needs telling apart from a file open elsewhere.
+    #[test]
+    fn a_folder_that_refuses_is_named() {
+        let denied = io::Error::from_raw_os_error(5);
+        assert!(folder_refusal(&denied, true).contains("folder") && folder_refusal(&denied, false).is_empty());
+        assert!(folder_refusal(&io::Error::from_raw_os_error(112), true).is_empty());
+    }
 
     /// A file busy for a moment takes the save; one that stays busy, and any other failure, is
     /// told, the last without waiting.
