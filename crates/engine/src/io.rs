@@ -87,6 +87,20 @@ pub fn file_len(_path: &str) -> Option<u64> {
     None
 }
 
+/// NexusOffice: whether `dir` is a folder that files are about to be written in. Asked only once the
+/// automation write root allows it: on Windows the question alone can contact the host a path names.
+pub fn is_folder_to_write_in(dir: &str) -> Result<bool, String> {
+    crate::file_access::check_write(dir)?;
+    Ok(std::path::Path::new(dir).is_dir())
+}
+
+/// NexusOffice: whether something is at `path` already, where a file is about to be written; asked
+/// like [`is_folder_to_write_in`].
+pub fn is_taken(path: &str) -> Result<bool, String> {
+    crate::file_access::check_write(path)?;
+    Ok(std::path::Path::new(path).exists())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
