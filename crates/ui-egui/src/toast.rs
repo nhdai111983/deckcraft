@@ -67,7 +67,9 @@ pub fn show(app: &mut SlideApp, ctx: &egui::Context) {
     let text = crate::i18n::message(lang, &toast.text);
     let close_label = lang.tr("Close").into_owned();
     let mut close = false;
-    egui::Area::new(egui::Id::unique("toast")).anchor(Align2::CENTER_BOTTOM, vec2(0.0, -44.0)).order(egui::Order::Foreground).show(ctx, |ui| {
+    // NexusOffice: over the box that says why a save failed, never on it.
+    let lift = crate::nexus_failed_save::notice_lift(ctx, 44.0);
+    egui::Area::new(egui::Id::unique("toast")).anchor(Align2::CENTER_BOTTOM, vec2(0.0, -lift)).order(egui::Order::Foreground).show(ctx, |ui| {
         egui::Frame::NONE
             .fill(t.card)
             .stroke(Stroke::new(1.0, t.card_border))

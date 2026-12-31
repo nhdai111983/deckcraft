@@ -340,10 +340,12 @@ impl SlideApp {
     /// (a missing recent file, a failed sample) used to vanish (issue #172).
     pub fn fresh_status(&mut self) -> Option<String> {
         let (msg, at) = self.status.clone()?;
-        if now_ms() - at < STATUS_LINGER_MS {
-            // NexusOffice: the message in the interface's language (an engine error too, never
-            // English in Vietnamese); the control channel still reads `status` as it was raised.
-            Some(crate::i18n::message(self.ui.language, &msg))
+        // NexusOffice: the message in the interface's language (an engine error too, never
+        // English in Vietnamese); the control channel still reads `status` as it was raised.
+        let said = crate::i18n::message(self.ui.language, &msg);
+        let linger = if crate::i18n::is_failed_save(&said) { crate::nexus_failed_save::LINGER_MS } else { STATUS_LINGER_MS };
+        if now_ms() - at < linger {
+            Some(said)
         } else {
             self.status = None;
             None
