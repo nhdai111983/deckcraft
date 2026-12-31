@@ -61,7 +61,7 @@ pub fn write_file(path: &str, bytes: &[u8]) -> Result<(), String> {
     }
     let written = file.write_all(bytes).and_then(|()| file.sync_all());
     drop(file);
-    let result = written.and_then(|()| std::fs::rename(&tmp, &target_path));
+    let result = written.and_then(|()| crate::nexus_save::replace(|| std::fs::rename(&tmp, &target_path)));
     if let Err(e) = result {
         let _ = std::fs::remove_file(&tmp);
         return Err(err(e));
