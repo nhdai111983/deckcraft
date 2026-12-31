@@ -18,7 +18,7 @@ mod messages;
 pub mod units;
 mod vi;
 
-pub use messages::message;
+pub use messages::{is_failed_save, message};
 
 /// The interface language.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

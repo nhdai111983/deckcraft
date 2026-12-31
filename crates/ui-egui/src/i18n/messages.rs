@@ -444,11 +444,11 @@ fn has_extension(word: &str) -> bool {
         .is_some_and(|(stem, ext)| !stem.is_empty() && (1..=5).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
-/// Logs an English message that had no translation, once per message.
-fn warn_once(text: &str) {
+/// Whether `text` is logged for the first time: what is on screen is said again every frame.
+fn first_time(text: &str) -> bool {
     static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     let seen = SEEN.get_or_init(|| Mutex::new(HashSet::new()));
-    let first = match seen.lock() {
+    match seen.lock() {
         Ok(mut s) => {
             if s.len() > 256 {
                 s.clear();
@@ -456,10 +456,23 @@ fn warn_once(text: &str) {
             s.insert(text.to_string())
         }
         Err(_) => false,
-    };
-    if first {
+    }
+}
+
+/// Logs an English message that had no translation, once per message.
+fn warn_once(text: &str) {
+    if first_time(text) {
         log::warn!("untranslated message shown as a general one: {text}");
     }
+}
+
+/// How what [`save_failed`] says begins.
+const NOT_SAVED: &str = "Chưa lưu được";
+
+/// Whether a message already in the interface's language tells of a save that failed, and what
+/// to do about it.
+pub fn is_failed_save(said: &str) -> bool {
+    said.starts_with(NOT_SAVED)
 }
 
 /// Why a save can't be made, when the person can do something about it.
@@ -513,12 +526,14 @@ fn said_of_save(name: Option<&str>, error: &str, windows: bool) -> Option<String
         return None;
     }
     let (why, what_now) = SaveTrouble::of(code.trim().parse().ok()?, windows)?.words();
-    log::warn!("a save failed: {error}");
+    if first_time(error) {
+        log::warn!("a save failed: {error}");
+    }
     let path = name.or_else(|| before.rfind(": ").and_then(|end| before.get(..end))).unwrap_or_default();
     // Either separator: a Windows path is written with `\` whatever system reads the message.
     let file = path.rsplit(['/', '\\']).next().unwrap_or_default().trim();
     let file = if file.is_empty() { String::new() } else { format!(" “{file}”") };
-    Some(format!("Chưa lưu được{file}: {why}. Tài liệu vẫn đang mở: {what_now}."))
+    Some(format!("{NOT_SAVED}{file}: {why}. Tài liệu vẫn đang mở: {what_now}."))
 }
 
 #[cfg(test)]

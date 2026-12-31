@@ -45,17 +45,7 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
                 app.dialog = Some(crate::dialogs::Dialog::new("language"));
             }
         }
-        // Transient status message, clipped before the controls on the right.
-        if let Some(msg) = app.fresh_status() {
-            let mx = (rect.min.x + 290.0).max(lr.max.x + 16.0);
-            let clip = Rect::from_min_max(pos2(mx, rect.min.y), pos2(right_x.max(mx), rect.max.y));
-            let mr = p.with_clip_rect(clip).text(pos2(mx, rect.center().y), Align2::LEFT_CENTER, &msg, theme::font(12.0), t.accent);
-            shown_text(ui, mr.intersect(clip), "status_message", &msg);
-            // A message is news: screen readers say it when it appears (#223).
-            let live = ui.scope_id().with("status_message");
-            ui.ctx().accesskit_node_builder(live, |node| node.set_live(egui::accesskit::Live::Polite));
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
-        }
+        transient_message(app, ui, rect, lr.max.x, right_x);
         let mut right = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(Rect::from_min_max(pos2(right_x, rect.min.y), pos2(rect.max.x - 8.0, rect.max.y)))
@@ -115,6 +105,35 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
         }
         let _ = Stroke::NONE;
     });
+}
+
+/// The transient status message on the bar at `rect`, after what ends at `after` and clipped before
+/// the controls on the right, which begin at `right_x`.
+fn transient_message(app: &mut SlideApp, ui: &Ui, rect: Rect, after: f32, right_x: f32) {
+    let Some(msg) = app.fresh_status() else { return };
+    let t = Tokens::get(ui.ctx());
+    let p = ui.painter();
+    let mx = (rect.min.x + 290.0).max(after + 16.0);
+    let clip = Rect::from_min_max(pos2(mx, rect.min.y), pos2(right_x.max(mx), rect.max.y));
+    // NexusOffice: a message too long for the bar ends in "…"; a failed save, whose end says
+    // what to do, is then shown whole above the bar.
+    let mut job = egui::text::LayoutJob::simple_singleline(msg.clone(), theme::font(12.0), t.accent);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(clip.width());
+    let line = p.layout_job(job);
+    let mr = Align2::LEFT_CENTER.anchor_size(pos2(mx, rect.center().y), line.size());
+    let cut = line.elided;
+    p.with_clip_rect(clip).galley(mr.min, line, t.accent);
+    if cut && crate::i18n::is_failed_save(&msg) {
+        crate::nexus_failed_save::show_whole(ui.ctx(), &msg, mx, rect);
+    }
+    // With no room at all a screen reader still says it.
+    let seen = mr.intersect(clip);
+    let seen = if seen.is_positive() { seen } else { Rect::from_center_size(pos2(mx, rect.center().y), vec2(1.0, 1.0)) };
+    shown_text(ui, seen, "status_message", &msg);
+    // A message is news: screen readers say it when it appears (#223).
+    let live = ui.scope_id().with("status_message");
+    ui.ctx().accesskit_node_builder(live, |node| node.set_live(egui::accesskit::Live::Polite));
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
 }
 
 /// Draw a small status icon with a tooltip and return its interaction response.
