@@ -134,6 +134,18 @@ fn a_backspace_elsewhere_is_a_step() {
     assert_eq!(undone(&mut s, start), ["ac", "abc"]);
 }
 
+/// Backspace and typing right after an Undo keep the step Undo went back to.
+#[test]
+fn typing_on_after_an_undo_keeps_what_undo_went_back_to() {
+    let mut s = text_box();
+    let start = depth(&s);
+    send(&mut s, &["a", "b", "c"]);
+    run(&mut s, "edit.undo", json!({}));
+    send(&mut s, &["<", "x"]);
+    assert_eq!(here(&s), "ax");
+    assert!(undone(&mut s, start).contains(&"ab".to_owned()));
+}
+
 /// Text typed over a selection: taking the typing back leaves the step that removed the selection.
 #[test]
 fn typing_over_a_selection_keeps_its_step() {
