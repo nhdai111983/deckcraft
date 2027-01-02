@@ -727,9 +727,9 @@ impl Session {
             && st.interaction.is_none()
             && spec.undoable
             && outer
-            && !nexus_typed::join_backspace(st, id, params, &old, &sel)
         {
-            push_undo(st, HistoryEntry { label: spec.label.to_string(), doc: old, selection: sel, vertex_kind });
+            let mended = nexus_typed::fold_mended(&mut st.history, id, &old, &sel);
+            push_undo(st, mended.unwrap_or_else(|| HistoryEntry { label: spec.label.to_string(), doc: old, selection: sel, vertex_kind }));
         }
         if spec.journal && outer {
             self.journal.push((id.to_string(), params.clone()));

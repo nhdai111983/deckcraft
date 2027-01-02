@@ -1,70 +1,90 @@
-//! NexusOffice: a Backspace over what was just typed belongs to the typing.
+//! NexusOffice: a syllable mended while it is typed is one undo step.
 //!
-//! A Vietnamese keyboard mends the syllable as it is typed: "Việt" arrives as `V i e`, Backspace,
-//! `ê t`, two Backspaces, `ệt`. Were each Backspace an undo step, Undo would go back through the
-//! half-made syllables.
+//! A Vietnamese keyboard corrects the syllable with Backspace and new letters: "Việt" arrives as
+//! `V i e`, Backspace, `ê t`, two Backspaces, `ệt`. Undo would go back through the half-made syllables,
+//! so when typing goes on after a few Backspaces over just-typed letters, those, the Backspaces and the
+//! new text become one step. Until then a Backspace is a step of its own: Undo right after it brings back
+//! what it took.
 
 use deckcraft_model::Presentation;
 use deckcraft_model::text::TextBody;
-use serde_json::Value;
 
 use crate::cmd::text::body_of_view;
-use crate::{DocState, HistoryEntry, Selection, TextSel};
+use crate::{History, HistoryEntry, Selection, TextSel};
 
-/// The label of a step that typed text.
+/// The labels of `text.insert` and `text.delete`.
 const TYPED: &str = "Type Text";
+const DELETED: &str = "Delete Text";
+/// The most Backspaces that mend a syllable: the longest Vietnamese one has seven letters.
+const MOST: usize = 8;
 
-/// Whether the command `id`, which has just changed `old` (with the selection `sel`) into the
-/// presentation of `st`, was a Backspace that took back only text of the newest typing step. That
-/// step then covers it; one with nothing left of it is dropped.
-pub(crate) fn join_backspace(st: &mut DocState, id: &str, params: &Value, old: &Presentation, sel: &Selection) -> bool {
-    let backward = params.get("dir").and_then(Value::as_str).unwrap_or("backward") == "backward";
-    // After an Undo the steps left are what the user went back to, not typing going on.
-    if id != "text.delete" || !backward || !st.history.redo.is_empty() {
-        return false;
+/// `text` was typed into `old`, with the selection `sel`. When that mends what was just typed, takes the
+/// steps it replaces off `history` and gives the first of them, the step of it all.
+pub(crate) fn fold_mended(history: &mut History, id: &str, old: &Presentation, sel: &Selection) -> Option<HistoryEntry> {
+    if id != "text.insert" {
+        return None;
     }
-    let Some(step) = st.history.undo.last().filter(|step| step.label == TYPED) else { return false };
-    match taken_back(st, step, old, sel) {
-        None => false,
-        Some(Left::Some) => true,
-        Some(Left::Nothing) => {
-            st.history.undo.pop();
-            true
+    let first = first_mended(&history.undo, old, sel)?;
+    let step = history.undo.get(first).cloned();
+    history.undo.truncate(first);
+    step
+}
+
+/// The caret of a selection that is one.
+fn caret(sel: &Selection) -> Option<(&TextSel, (usize, usize))> {
+    sel.text.as_ref().filter(|t| !t.is_range()).map(|t| (t, t.caret))
+}
+
+/// Whether two selections are in the same text.
+fn same_text(a: &Selection, b: &Selection) -> bool {
+    let place = |s: &Selection| (s.slide, s.target, s.text.as_ref().map(|t| (t.shape, t.cell, t.notes)));
+    place(a) == place(b)
+}
+
+/// The first of the typing steps that the Backspaces at the end of `steps` reached into.
+fn first_mended(steps: &[HistoryEntry], old: &Presentation, sel: &Selection) -> Option<usize> {
+    let (_, (para, left)) = caret(sel)?;
+    let presses = steps.iter().rev().take_while(|step| step.label == DELETED).count();
+    if !(1..=MOST).contains(&presses) {
+        return None;
+    }
+    // Each took the one character before the caret.
+    let mut at = steps.len();
+    let mut end = left;
+    for _ in 0..presses {
+        at = at.checked_sub(1)?;
+        let step = steps.get(at)?;
+        end += 1;
+        if caret(&step.selection)?.1 != (para, end) || !same_text(&step.selection, sel) {
+            return None;
         }
     }
+    // Back through the typing, until a step that began at or before where they stopped.
+    loop {
+        let after = steps.get(at).map_or((old, sel), |step| (&*step.doc, &step.selection));
+        at = at.checked_sub(1)?;
+        let step = steps.get(at).filter(|step| step.label == TYPED && same_text(&step.selection, sel))?;
+        let start = typed_from(step, after.0, after.1)?;
+        if start <= left {
+            return Some(at);
+        }
+        // What is before it was typed right before it too.
+        caret(&step.selection)?;
+    }
 }
 
-/// What a Backspace left of a typing step.
-enum Left {
-    Some,
-    Nothing,
-}
-
-fn taken_back(st: &DocState, step: &HistoryEntry, old: &Presentation, sel: &Selection) -> Option<Left> {
-    let (first, typed, now) = (step.selection.text.as_ref()?, sel.text.as_ref()?, st.selection.text.as_ref()?);
-    let owner = |t: &TextSel| (t.shape, t.cell, t.notes);
-    let place = |s: &Selection| (s.slide, s.target);
-    if [owner(typed), owner(now)] != [owner(first); 2] || [place(sel), place(&st.selection)] != [place(&step.selection); 2] {
+/// Where the text a step typed begins, when typing it is all the step did to the paragraph: up to there and
+/// from the caret after it on, `after` reads as before the step.
+fn typed_from(step: &HistoryEntry, after: &Presentation, sel: &Selection) -> Option<usize> {
+    let typed = step.selection.text.as_ref()?;
+    let (now, (para, end)) = caret(sel)?;
+    let (from, to) = typed.ordered();
+    if from.0 != para || end <= from.1 {
         return None;
     }
-    if typed.is_range() || now.is_range() {
-        return None;
-    }
-    let (from, to) = first.ordered();
-    let ((para, caret), (now_para, now_caret)) = (typed.caret, now.caret);
-    if (para, now_para) != (from.0, from.0) || now_caret < from.1 || now_caret >= caret {
-        return None;
-    }
-    // The step put its text where its own caret was and changed nothing else: up to there and from
-    // the caret on, the paragraph reads as before it.
     let empty = TextBody::default();
-    let before = body_of_view(&step.doc, &step.selection, first).unwrap_or(&empty);
-    let after = body_of_view(old, sel, typed)?;
+    let before = body_of_view(&step.doc, &step.selection, typed).unwrap_or(&empty);
     let line = |body: &TextBody, para: usize| -> Vec<char> { body.paragraphs.get(para).map(|p| p.text().chars().collect()).unwrap_or_default() };
-    let (head, tail, whole) = (line(before, from.0), line(before, to.0), line(after, para));
-    if whole.get(..from.1) != head.get(..from.1) || whole.get(caret..) != tail.get(to.1..) {
-        return None;
-    }
-    let same = body_of_view(&st.doc, &st.selection, now).is_some_and(|body| body.paragraphs == before.paragraphs);
-    Some(if same { Left::Nothing } else { Left::Some })
+    let (head, tail, whole) = (line(before, from.0), line(before, to.0), line(body_of_view(after, sel, now)?, para));
+    (whole.get(..from.1) == head.get(..from.1) && whole.get(end..) == tail.get(to.1..)).then_some(from.1)
 }

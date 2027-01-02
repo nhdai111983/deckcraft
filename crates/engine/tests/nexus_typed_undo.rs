@@ -1,5 +1,5 @@
-//! NexusOffice: a Backspace over what was just typed is undone with the typing, so a syllable that a
-//! Vietnamese keyboard mends never comes back half made.
+//! NexusOffice: a syllable that a Vietnamese keyboard mends while it is typed never comes back half made,
+//! and what Backspace took comes back.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use deckcraft_engine::Session;
@@ -82,38 +82,56 @@ fn cells_and_notes_join_too() {
     }
 }
 
+/// Until typing goes on, a Backspace is undone by itself, however many there were.
 #[test]
-fn backspace_past_the_typing_is_a_step_of_its_own() {
+fn undo_right_after_backspaces_brings_back_what_they_took() {
+    let passage = "Một đoạn văn dài vừa gõ xong";
+    let letters: Vec<String> = passage.chars().map(String::from).collect();
+    for presses in [3, 20] {
+        let mut s = text_box();
+        send(&mut s, &letters.iter().map(String::as_str).collect::<Vec<_>>());
+        let typed = depth(&s);
+        send(&mut s, &vec!["<"; presses]);
+        assert_eq!(here(&s).chars().count(), passage.chars().count() - presses);
+        assert_eq!(undone(&mut s, typed).last().map(String::as_str), Some(passage));
+    }
+}
+
+/// More than a syllable taken back is a deletion, and typing on doesn't hide it.
+#[test]
+fn typing_on_after_many_backspaces_folds_nothing() {
+    for (presses, folds) in [(8, true), (9, false)] {
+        let mut s = text_box();
+        let start = depth(&s);
+        send(&mut s, &["abcdefghijkl"]);
+        send(&mut s, &vec!["<"; presses]);
+        send(&mut s, &["x"]);
+        assert_eq!(depth(&s) == start + 1, folds, "{presses}");
+        assert_eq!(undone(&mut s, start).contains(&"abcdefghijkl".to_owned()), !folds);
+    }
+}
+
+#[test]
+fn backspaces_past_the_typing_fold_nothing() {
     let mut s = text_box();
     run(&mut s, "text.insert", json!({"text": "cũ"}));
     // Another command between: the text is there from before.
     run(&mut s, "format.bold", json!({}));
     let start = depth(&s);
-    send(&mut s, &["a", "<"]);
-    assert_eq!((here(&s).as_str(), depth(&s)), ("cũ", start), "typed and taken back: nothing to undo");
-    send(&mut s, &["a", "<", "<"]);
-    assert_eq!(here(&s), "c");
-    assert_eq!(undone(&mut s, start), ["cũ"]);
+    send(&mut s, &["a", "<", "<", "b"]);
+    assert_eq!(here(&s), "cb");
+    assert_eq!(undone(&mut s, start), ["c", "cũ", "cũa", "cũ"]);
 }
 
 #[test]
-fn a_backspace_elsewhere_or_after_undo_is_a_step() {
+fn a_backspace_elsewhere_is_a_step() {
     let mut s = text_box();
     send(&mut s, &["a", "b", "c"]);
     run(&mut s, "text.move", json!({"to": "left"}));
     let start = depth(&s);
-    send(&mut s, &["<"]);
-    assert_eq!((here(&s).as_str(), depth(&s)), ("ac", start + 1));
-    run(&mut s, "edit.undo", json!({}));
-    assert_eq!(here(&s), "abc");
-
-    let mut s = text_box();
-    send(&mut s, &["a", "b", "c"]);
-    run(&mut s, "edit.undo", json!({}));
-    send(&mut s, &["<"]);
-    assert_eq!(here(&s), "a");
-    run(&mut s, "edit.undo", json!({}));
-    assert_eq!(here(&s), "ab", "what Undo went back to can be had again");
+    send(&mut s, &["<", "x"]);
+    assert_eq!((here(&s).as_str(), depth(&s)), ("axc", start + 2));
+    assert_eq!(undone(&mut s, start), ["ac", "abc"]);
 }
 
 /// Text typed over a selection: taking the typing back leaves the step that removed the selection.
@@ -133,13 +151,9 @@ fn letters_with_separate_marks_join_too() {
     let mut s = text_box();
     let start = depth(&s);
     send(&mut s, &["N", "e\u{302}", "<", "e\u{302}\u{303}"]);
-    // Backspace takes a mark at a time here, so the letter without it was there to type on.
+    // Backspace takes a mark at a time here: the letter it left was typed on.
     assert_eq!(here(&s), "Nee\u{302}\u{303}");
-    assert_eq!(undone(&mut s, start), ["Ne", "N", ""]);
-    // A mark typed by itself goes with its own step.
-    send(&mut s, &["e", "\u{302}", "<"]);
-    assert_eq!(here(&s), "e");
-    assert_eq!(undone(&mut s, start), [""]);
+    assert_eq!(undone(&mut s, start), ["N", ""]);
 }
 
 /// A word replaced as it was finished comes back as typed, in one Undo, as before.
