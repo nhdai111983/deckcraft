@@ -135,10 +135,15 @@ pub fn specs() -> Vec<CommandSpec> {
 
 /// The text body a text selection edits.
 pub fn body_of<'a>(st: &'a DocState, t: &TextSel) -> Option<&'a TextBody> {
+    body_of_view(&st.doc, &st.selection, t)
+}
+
+/// [`body_of`] in any presentation, with the page `sel` is on.
+pub(crate) fn body_of_view<'a>(doc: &'a Presentation, sel: &Selection, t: &TextSel) -> Option<&'a TextBody> {
     if t.notes {
-        return st.current_slide().map(|s| &s.notes);
+        return doc.slides.get(sel.slide).map(|s| &s.notes);
     }
-    let sh = st.shape(t.shape)?;
+    let sh = deckcraft_model::find_shape(crate::shapes_in(doc, sel), t.shape)?;
     if let (Some((r, c)), ShapeKind::Table(tb)) = (t.cell, &sh.kind) {
         return tb.cell(r, c).map(|x| &x.text);
     }
