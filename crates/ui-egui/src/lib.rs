@@ -41,6 +41,8 @@ mod nexus_screen_clip;
 mod nexus_search;
 mod nexus_tab_row;
 pub mod nexus_toolbar;
+#[cfg(test)]
+mod nexus_typed_undo_tests;
 mod nexus_video;
 pub mod nexus_wordart;
 #[cfg(test)]
