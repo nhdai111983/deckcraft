@@ -54,6 +54,7 @@ fn restore(s: &mut Session, redo: bool) -> Result<Value> {
     to.push(HistoryEntry { label: e.label.clone(), doc: st.doc.clone(), selection: st.selection.clone(), vertex_kind });
     st.doc = e.doc;
     st.selection = e.selection;
+    st.history.undone_to = st.history.undo.last().map_or(0, |u| Arc::as_ptr(&u.doc) as usize);
     st.interaction = None;
     // A later shape can get an undone copy's id: Duplicate starts over with the usual offset.
     st.last_duplicate = None;

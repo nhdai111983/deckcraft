@@ -6,6 +6,8 @@
 //! new text become one step. Until then a Backspace is a step of its own: Undo right after it brings back
 //! what it took.
 
+use std::sync::Arc;
+
 use deckcraft_model::Presentation;
 use deckcraft_model::text::TextBody;
 
@@ -25,6 +27,11 @@ pub(crate) fn fold_mended(history: &mut History, id: &str, old: &Presentation, s
         return None;
     }
     let first = first_mended(&history.undo, old, sel)?;
+    // The steps an Undo or Redo went back to are not typing that goes on.
+    let fence = history.undone_to;
+    if history.undo.get(first..)?.iter().any(|step| fence != 0 && Arc::as_ptr(&step.doc) as usize == fence) {
+        return None;
+    }
     let step = history.undo.get(first).cloned();
     history.undo.truncate(first);
     step

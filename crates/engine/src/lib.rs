@@ -198,6 +198,8 @@ pub struct History {
     /// Estimated bytes each undo step keeps that the document after it doesn't share, by the
     /// step's document address.
     pub costs: std::collections::HashMap<usize, usize>,
+    /// NexusOffice: the document address of the newest undo step after the last Undo or Redo, 0 for none ([`nexus_typed`]).
+    pub undone_to: usize,
 }
 
 /// A live pointer interaction: the document before it began (one undo step at the end).
